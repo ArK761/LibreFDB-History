@@ -11,7 +11,14 @@ use Illuminate\Support\Carbon;
  */
 class FdbFilter
 {
-    public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days', 'has_vlan'];
+    public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days', 'has_vlan',
+        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not'];
+
+    /** Apply a criterion as-is, or negated ("everything except") when the ≠ checkbox is ticked. */
+    private function maybeNot(Builder $q, string $field, \Closure $criterion): void
+    {
+        ($this->values[$field.'_not'] ?? '') === '1' ? $q->whereNot($criterion) : $q->where($criterion);
+    }
 
     public array $values = [];
 
@@ -49,7 +56,7 @@ class FdbFilter
     public function applyVlans(Builder $q, string $column = 'vlan'): Builder
     {
         if ($in = self::vlanRanges($this->values['vlan_in'] ?? '')) {
-            $q->where(function ($w) use ($in, $column): void {
+            $this->maybeNot($q, 'vlan_in', function ($w) use ($in, $column): void {
                 foreach ($in as [$a, $b]) {
                     $w->orWhereBetween($column, [$a, $b]);
                 }
@@ -69,20 +76,20 @@ class FdbFilter
         if ($v['mac'] !== '') {
             $hex = strtolower(preg_replace('/[^0-9a-fA-F]/', '', $v['mac']));
             if ($hex !== '') {
-                $q->where('mac_address', 'like', "%$hex%");
+                $this->maybeNot($q, 'mac', fn ($w) => $w->where('mac_address', 'like', "%$hex%"));
             }
         }
         if ($v['vendor'] !== '') {
-            self::likeAny($q, ['vendor'], $v['vendor']);
+            $this->maybeNot($q, 'vendor', fn ($w) => self::likeAny($w, ['vendor'], $v['vendor']));
         }
         if ($v['switch'] !== '') {
             // current names + every former name of the switch (renamed / deleted switches too)
-            self::likeAny($q, ['device_display', 'device_sysname', 'device_hostname', 'device_ip'], $v['switch'],
-                ['librenms_device_id', 'device_names', ['hostname', 'sysname', 'display', 'ip']]);
+            $this->maybeNot($q, 'switch', fn ($w) => self::likeAny($w, ['device_display', 'device_sysname', 'device_hostname', 'device_ip'], $v['switch'],
+                ['librenms_device_id', 'device_names', ['hostname', 'sysname', 'display', 'ip']]));
         }
         if ($v['port'] !== '') {
-            self::likeAny($q, ['port_ifalias', 'port_ifname', 'port_ifdescr'], $v['port'],
-                ['librenms_port_id', 'port_names', ['ifname', 'ifdescr', 'ifalias']]);
+            $this->maybeNot($q, 'port', fn ($w) => self::likeAny($w, ['port_ifalias', 'port_ifname', 'port_ifdescr'], $v['port'],
+                ['librenms_port_id', 'port_names', ['ifname', 'ifdescr', 'ifalias']]));
         }
         $this->applyVlans($q);
         if ($v['has_vlan'] === '1') {
@@ -109,11 +116,11 @@ class FdbFilter
         $like = '%'.str_replace(['\\', '%', '_', '*'], ['\\\\', '\\%', '\\_', '%'], mb_strtolower($text)).'%';
         $q->where(function ($w) use ($columns, $like, $history): void {
             foreach ($columns as $col) {
-                $w->orWhereRaw("LOWER($col) LIKE ?", [$like]);
+                $w->orWhereRaw("LOWER(COALESCE($col, '')) LIKE ?", [$like]);
             }
             if ($history) {
                 [$key, $table, $histColumns] = $history;
-                $w->orWhereIn($key, function ($sub) use ($key, $table, $histColumns, $like): void {
+                $w->orWhereIn(new \Illuminate\Database\Query\Expression("COALESCE($key, 0)"), function ($sub) use ($key, $table, $histColumns, $like): void {
                     $sub->select($key)->from($table)->where(function ($h) use ($histColumns, $like): void {
                         foreach ($histColumns as $col) {
                             $h->orWhereRaw("LOWER($col) LIKE ?", [$like]);

@@ -54,12 +54,15 @@
 - Setting "Offline after (minutes)" - free value 1-10080, default 20: a MAC is offline when LibreNMS has not
   seen it for longer than this (FDB collected every 10 min => 20 min = 2 missed collections).
 - Tooltips on every green/red indicator explain online/offline with the configured "Offline after" minutes.
+- "≠" checkbox at MAC, vendor, switch, port and VLAN fields (search and statistics): everything EXCEPT the value.
+  Rows with empty values (e.g. unknown vendor) are kept when negating.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- Missing English text for "Hide MACs without VLAN" (showed translation key).
 - Predictive search suggests only values that have FDB entries in the plugin DB (no vendors from the LibreNMS OUI list, no switches/ports without entries).
 - Quick search buttons (Online, Offline, New today...) keep the other criteria (vendor, switch, VLAN...); active button highlighted, click again to turn it off.
 - Switch search also matches the LibreNMS display name (new plugin DB field `device_display`, filled by sync); port search matches description (ifAlias) and ifDescr; search is always case-insensitive.

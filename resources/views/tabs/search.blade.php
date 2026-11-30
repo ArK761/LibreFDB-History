@@ -6,25 +6,25 @@
             <div class="row">
                 <div class="col-sm-3 form-group">
                     <label>MAC</label>
-                    <div class="input-group"><input name="mac" value="{{ $f['mac'] }}" class="form-control librefdb-suggest" placeholder="00:11:22 / 0011.22 / 001122" data-suggest="mac" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                    <div class="input-group"><span class="input-group-addon" title="{{ $t('search.not_tip') }}" style="padding: 0 6px"><label style="margin: 0; font-weight: normal; cursor: pointer"><input type="checkbox" name="mac_not" value="1" @checked(($f['mac_not'] ?? '') === '1') style="vertical-align: middle"> &ne;</label></span><input name="mac" value="{{ $f['mac'] }}" class="form-control librefdb-suggest" placeholder="00:11:22 / 0011.22 / 001122" data-suggest="mac" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.vendor') }}</label>
-                    <div class="input-group"><input name="vendor" value="{{ $f['vendor'] }}" class="form-control librefdb-suggest" data-suggest="vendor" autocomplete="off" placeholder="Dell"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                    <div class="input-group"><span class="input-group-addon" title="{{ $t('search.not_tip') }}" style="padding: 0 6px"><label style="margin: 0; font-weight: normal; cursor: pointer"><input type="checkbox" name="vendor_not" value="1" @checked(($f['vendor_not'] ?? '') === '1') style="vertical-align: middle"> &ne;</label></span><input name="vendor" value="{{ $f['vendor'] }}" class="form-control librefdb-suggest" data-suggest="vendor" autocomplete="off" placeholder="Dell"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.switch') }}</label>
-                    <div class="input-group"><input name="switch" value="{{ $f['switch'] }}" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="sw-core* / 10.0.0.1"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                    <div class="input-group"><span class="input-group-addon" title="{{ $t('search.not_tip') }}" style="padding: 0 6px"><label style="margin: 0; font-weight: normal; cursor: pointer"><input type="checkbox" name="switch_not" value="1" @checked(($f['switch_not'] ?? '') === '1') style="vertical-align: middle"> &ne;</label></span><input name="switch" value="{{ $f['switch'] }}" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="sw-core* / 10.0.0.1"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.port') }}</label>
-                    <div class="input-group"><input name="port" value="{{ $f['port'] }}" class="form-control librefdb-suggest" data-suggest="port" autocomplete="off" placeholder="Gi1/0/12 / Kancelaria"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                    <div class="input-group"><span class="input-group-addon" title="{{ $t('search.not_tip') }}" style="padding: 0 6px"><label style="margin: 0; font-weight: normal; cursor: pointer"><input type="checkbox" name="port_not" value="1" @checked(($f['port_not'] ?? '') === '1') style="vertical-align: middle"> &ne;</label></span><input name="port" value="{{ $f['port'] }}" class="form-control librefdb-suggest" data-suggest="port" autocomplete="off" placeholder="Gi1/0/12 / Kancelaria"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
             </div>
             <div class="row">
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('search.vlan_in') }}</label>
-                    <div class="input-group"><input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control librefdb-suggest" placeholder="100, 200, 300-310" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                    <div class="input-group"><span class="input-group-addon" title="{{ $t('search.not_tip') }}" style="padding: 0 6px"><label style="margin: 0; font-weight: normal; cursor: pointer"><input type="checkbox" name="vlan_in_not" value="1" @checked(($f['vlan_in_not'] ?? '') === '1') style="vertical-align: middle"> &ne;</label></span><input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control librefdb-suggest" placeholder="100, 200, 300-310" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('search.vlan_out') }}</label>

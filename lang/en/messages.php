@@ -3,7 +3,6 @@
 return [
     'tab' => [
         'overview' => 'Overview',
-        'has_vlan' => 'Hide MACs without VLAN',
         'search' => 'Search',
         'sync' => 'Synchronization',
         'updates' => 'Updates',
@@ -41,6 +40,8 @@ return [
         'new_days' => 'New (days)',
         'today' => 'today',
         'older_days' => 'Not seen for (days)',
+        'has_vlan' => 'Hide MACs without VLAN',
+        'not_tip' => 'Tick = everything EXCEPT this value',
         'search' => 'Search',
         'reset' => 'Reset',
         'quick' => 'Quick',

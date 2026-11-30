@@ -41,6 +41,7 @@ return [
         'today' => 'dnes',
         'older_days' => 'Nevidená viac ako (dní)',
         'has_vlan' => 'Nezobrazovať MAC bez VLAN',
+        'not_tip' => 'Zaškrtni = všetko OKREM tejto hodnoty',
         'search' => 'Hľadať',
         'reset' => 'Vymazať',
         'quick' => 'Rýchlo',
