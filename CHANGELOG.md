@@ -22,6 +22,8 @@
 - Synchronization schedule like cron: interval + start minute (e.g. 5 min from :04 -> :04, :09, :14 ...),
   run times shown in Settings and Synchronization tabs.
 - Overview shows last synchronization with duration and statistics.
+- Update history: every update keeps its own log; expandable list (date, from -> to version, OK/failed).
+- Copy button on every log (updates, manual synchronization).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

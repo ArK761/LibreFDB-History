@@ -85,15 +85,55 @@ class Updater
             && $latest['reference'] !== self::installed()['reference'];
     }
 
+    /** Directory with one log file per update run. */
+    public static function logDir(): string
+    {
+        return storage_path('logs/librefdb-history-updates');
+    }
+
+    /** Newest update log (also the legacy single log of versions <= 0.0.5). */
     public static function logFile(): string
     {
-        return storage_path('logs/librefdb-history-update.log');
+        return self::history(1)[0]['file'] ?? storage_path('logs/librefdb-history-update.log');
     }
 
     /** @return array{running: bool, exit: ?int, log: string} */
     public static function status(): array
     {
         return Background::status(self::logFile());
+    }
+
+    /**
+     * Past update runs, newest first.
+     *
+     * @return array<int, array{file: string, name: string, time: int, running: bool, exit: ?int, log: string, from: string, to: string}>
+     */
+    public static function history(int $limit = 20): array
+    {
+        $files = glob(self::logDir().'/*.log') ?: [];
+        $legacy = storage_path('logs/librefdb-history-update.log');
+        if (is_file($legacy)) {
+            $files[] = $legacy;
+        }
+        usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
+
+        $out = [];
+        foreach (array_slice($files, 0, $limit) as $file) {
+            $st = Background::status($file);
+            preg_match('/from (\S+) to (\S+)/', $st['log'], $m);
+            if (! $m && preg_match('/=== 1\/3 Download (\S+)/', $st['log'], $d)) {
+                $m = [null, '?', $d[1]];
+            }
+            $out[] = $st + [
+                'file' => $file,
+                'name' => basename($file),
+                'time' => (int) filemtime($file),
+                'from' => $m[1] ?? '?',
+                'to' => $m[2] ?? '?',
+            ];
+        }
+
+        return $out;
     }
 
     /** Start the update in the background. */
@@ -103,6 +143,14 @@ class Updater
             return false;
         }
 
+        if (! is_dir(self::logDir())) {
+            mkdir(self::logDir(), 0775, true);
+        }
+        $installed = self::installed();
+        $latest = self::latest();
+        $from = $installed['version'].'@'.substr($installed['reference'], 0, 7);
+        $to = $version.'@'.substr((string) ($latest['reference'] ?? ''), 0, 7);
+
         $php = Background::php();
         Background::run([
             'echo "=== 1/3 Download '.$version.' ==="',
@@ -111,7 +159,7 @@ class Updater
             "$php lnms librefdb:install",
             'echo "=== 3/3 Refresh LibreNMS caches ==="',
             "$php artisan route:cache",
-        ], self::logFile(), 'Update started');
+        ], self::logDir().'/'.date('Ymd-His').'.log', "Update from $from to $to");
         Cache::forget('librefdb-history.latest');
 
         return true;

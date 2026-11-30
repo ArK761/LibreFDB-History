@@ -65,16 +65,33 @@
     </div>
 </div>
 
-@if($update['log'] !== '')
-    <div class="panel {{ $update['exit'] === 0 ? 'panel-success' : ($update['running'] ? 'panel-info' : 'panel-danger') }}">
-        <div class="panel-heading">
-            {{ $t('updates.log') }}
-            @if(! $update['running'])
-                — {{ $update['exit'] === 0 ? $t('updates.done_ok') : $t('updates.done_error') }}
-            @endif
-        </div>
+@if($update['running'])
+    <div class="panel panel-info">
+        <div class="panel-heading"><i class="fa fa-spinner fa-spin"></i> {{ $t('updates.log') }}</div>
+        <div class="panel-body">@include('librefdb-history::partials.log', ['log' => $update['log']])</div>
+    </div>
+@endif
+
+@if(count($history))
+    <div class="panel panel-default">
+        <div class="panel-heading"><i class="fa fa-history"></i> {{ $t('updates.history') }}</div>
         <div class="panel-body">
-            <pre style="max-height: 400px; overflow: auto; font-size: 11px">{{ $update['log'] }}</pre>
+            @foreach($history as $i => $h)
+                <details @if($i === 0 && ! $h['running'] && $status) open @endif style="margin-bottom: 6px">
+                    <summary style="cursor: pointer; padding: 4px 0">
+                        {{ date('d.m.Y H:i:s', $h['time']) }}
+                        &nbsp;<code>{{ $h['from'] }}</code> <i class="fa fa-long-arrow-right"></i> <code>{{ $h['to'] }}</code>
+                        &nbsp;@if($h['running'])
+                            <span class="label label-info"><i class="fa fa-spinner fa-spin"></i> {{ $t('updates.state_running') }}</span>
+                        @elseif($h['exit'] === 0)
+                            <span class="label label-success"><i class="fa fa-check"></i> {{ $t('updates.state_ok') }}</span>
+                        @else
+                            <span class="label label-danger"><i class="fa fa-times"></i> {{ $t('updates.state_error') }}</span>
+                        @endif
+                    </summary>
+                    @include('librefdb-history::partials.log', ['log' => $h['log'], 'height' => 350])
+                </details>
+            @endforeach
         </div>
     </div>
 @endif

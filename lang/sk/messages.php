@@ -57,6 +57,10 @@ return [
         'running' => 'Aktualizácia prebieha... stránka sa obnovuje automaticky.',
         'done_ok' => 'Aktualizácia úspešne dokončená.',
         'done_error' => 'Aktualizácia zlyhala. Pozri log nižšie.',
+        'history' => 'História aktualizácií',
+        'state_running' => 'prebieha',
+        'state_ok' => 'OK',
+        'state_error' => 'chyba',
         'log' => 'Log aktualizácie',
         'error' => 'Nedá sa spojiť s GitHubom',
         'disabled' => 'Kontrola aktualizácií je vypnutá v Nastaveniach.',
@@ -83,5 +87,6 @@ return [
         'admin_only' => 'Nastavenia môže meniť iba administrátor.',
         'stored_in' => 'Nastavenia sú uložené v databáze pluginu',
     ],
+    'log' => ['copy' => 'Kopírovať', 'copied' => 'Skopírované!'],
     'range' => ['24h' => '24 hodín', '7d' => '7 dní', '30d' => '30 dní'],
 ];

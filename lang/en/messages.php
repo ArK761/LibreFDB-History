@@ -57,6 +57,10 @@ return [
         'running' => 'Update is running... the page refreshes automatically.',
         'done_ok' => 'Update finished successfully.',
         'done_error' => 'Update failed. See the log below.',
+        'history' => 'Update history',
+        'state_running' => 'running',
+        'state_ok' => 'OK',
+        'state_error' => 'failed',
         'log' => 'Update log',
         'error' => 'Cannot reach GitHub',
         'disabled' => 'Update check is disabled in Settings.',
@@ -83,5 +87,6 @@ return [
         'admin_only' => 'Only an administrator can change settings.',
         'stored_in' => 'Settings are stored in the plugin database',
     ],
+    'log' => ['copy' => 'Copy', 'copied' => 'Copied!'],
     'range' => ['24h' => '24 hours', '7d' => '7 days', '30d' => '30 days'],
 ];

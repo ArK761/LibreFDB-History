@@ -29,7 +29,7 @@
 @if($manual['log'] !== '')
     <div class="panel {{ $manual['exit'] === 0 ? 'panel-success' : ($manual['running'] ? 'panel-info' : 'panel-danger') }}">
         <div class="panel-heading">{{ $t('sync.manual_log') }}</div>
-        <div class="panel-body"><pre style="max-height: 250px; overflow: auto; font-size: 11px">{{ $manual['log'] }}</pre></div>
+        <div class="panel-body">@include('librefdb-history::partials.log', ['log' => $manual['log'], 'height' => 250])</div>
     </div>
 @endif
 

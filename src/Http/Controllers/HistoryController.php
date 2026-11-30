@@ -60,6 +60,7 @@ class HistoryController extends Controller
             $data['latest'] = PluginSettings::get('update_check') ? Updater::latest() : ['error' => 'disabled'];
             $data['available'] = Updater::updateAvailable($data['latest']);
             $data['update'] = Updater::status();
+            $data['history'] = Updater::history();
         }
 
         return view(P::PLUGIN_NAME.'::layout', $data);
