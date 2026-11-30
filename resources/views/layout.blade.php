@@ -52,7 +52,7 @@
         var tab = @js($tab);
         var tpl = @js($t('header.in_minutes', ['minutes' => '__M__']));
         var stateUrl = @js(url('plugin/librefdb-history').'?tab='.$tab.'&poll=state');
-        var known = @js($headerRun ? $headerRun->id.':'.$headerRun->status : '');
+        var known = @js($dataState ?? '');
 
         function countdown() {
             var el = document.getElementById('librefdb-countdown');

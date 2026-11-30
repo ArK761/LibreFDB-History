@@ -49,9 +49,7 @@ class HistoryController extends Controller
             return response()->json(['running' => Updater::status()['running']]);
         }
         if ($request->query('poll') === 'state') {
-            $run = $this->lastRun();
-
-            return response()->json(['state' => $run ? $run->id.':'.$run->status : '']);
+            return response()->json(['state' => $this->dataState()]);
         }
         if ($request->query('poll') === 'sync') {
             return response()->json(['running' => self::syncStatus()['running']]);
@@ -67,6 +65,7 @@ class HistoryController extends Controller
             'status' => session('librefdb_status'),
             'nextSync' => PluginSettings::nextSync(),
             'headerRun' => $this->lastRun(),
+            'dataState' => $this->dataState(),
         ];
 
         if ($tab === 'overview') {
@@ -393,6 +392,19 @@ class HistoryController extends Controller
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /** Changes whenever the plugin data change: new synchronization, deleted/added entries. */
+    private function dataState(): string
+    {
+        $run = $this->lastRun();
+        try {
+            $count = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->count();
+        } catch (Throwable) {
+            $count = 0;
+        }
+
+        return ($run ? $run->id.':'.$run->status : '').'|'.$count;
     }
 
     private function lastRun(): ?object

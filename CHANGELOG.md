@@ -45,6 +45,7 @@
 - Settings: "Delete MACs without VLAN" button - deletes them (with timeline) ONLY from the plugin database.
 - Dynamic page (no F5): live countdown to the next synchronization; after every synchronization the data
   (header, overview, sync history, statistics, search results) refresh silently; typed form values are kept.
+  Also refreshes when entries are deleted/added (e.g. "Delete MACs without VLAN" in another browser tab).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
