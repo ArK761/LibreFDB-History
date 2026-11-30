@@ -30,6 +30,7 @@
     </div>
 </div>
 
+<div id="librefdb-results">
 @if($dbError)
     <div class="alert alert-danger"><strong>DB:</strong> {{ $dbError }}</div>
 @endif
@@ -85,6 +86,7 @@
             </table>
         </div>
     </div>
+</div>
 </div>
 
 @include('librefdb-history::partials.suggest')

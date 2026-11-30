@@ -43,6 +43,8 @@
 - Setting "Ignore MACs without VLAN": FDB rows with VLAN 0 / empty are not imported (existing ones stay unchanged).
 - Search checkbox "Hide MACs without VLAN" (works with quick buttons and other criteria).
 - Settings: "Delete MACs without VLAN" button - deletes them (with timeline) ONLY from the plugin database.
+- Dynamic page (no F5): live countdown to the next synchronization; after every synchronization the data
+  (header, overview, sync history, statistics, search results) refresh silently; typed form values are kept.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

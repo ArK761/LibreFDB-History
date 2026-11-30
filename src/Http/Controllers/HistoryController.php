@@ -48,6 +48,11 @@ class HistoryController extends Controller
         if ($request->query('poll') === 'update') {
             return response()->json(['running' => Updater::status()['running']]);
         }
+        if ($request->query('poll') === 'state') {
+            $run = $this->lastRun();
+
+            return response()->json(['state' => $run ? $run->id.':'.$run->status : '']);
+        }
         if ($request->query('poll') === 'sync') {
             return response()->json(['running' => self::syncStatus()['running']]);
         }
