@@ -59,6 +59,7 @@ return [
         'apply' => 'Použiť',
         'top_vlans' => 'VLAN s najviac MAC práve teraz',
         'switches' => 'Switchov',
+        'show_switches' => 'Zobraziť switche',
         'movers' => 'Najväčší pendleri',
         'movers_help' => '(MAC videné na najviac miestach)',
         'locations' => 'Miest',

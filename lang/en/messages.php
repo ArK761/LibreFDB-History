@@ -59,6 +59,7 @@ return [
         'apply' => 'Apply',
         'top_vlans' => 'VLANs with most MACs now',
         'switches' => 'Switches',
+        'show_switches' => 'Show switches',
         'movers' => 'Biggest movers',
         'movers_help' => '(MACs seen in most places)',
         'locations' => 'Places',

@@ -226,6 +226,18 @@ class HistoryController extends Controller
                     $db->raw('COUNT(DISTINCT device_hostname) AS switches'))
                 ->groupBy('vlan')->orderByDesc('macs')->limit(25)->get();
 
+            // switches per VLAN (for the expandable rows)
+            $vlanSwitches = [];
+            if ($vlans->isNotEmpty()) {
+                foreach ($db->table('fdb_entries')->where('is_online', 1)->whereIn('vlan', $vlans->pluck('vlan')->all())
+                    ->select('vlan', 'librenms_device_id',
+                        $db->raw('MAX(COALESCE(NULLIF(device_display, \'\'), NULLIF(device_sysname, \'\'), device_hostname)) AS name'),
+                        $db->raw('COUNT(DISTINCT mac_address) AS macs'))
+                    ->groupBy('vlan', 'librenms_device_id')->orderByDesc('macs')->get() as $row) {
+                    $vlanSwitches[$row->vlan][] = $row;
+                }
+            }
+
             $movers = $filter->applyVlans($db->table('fdb_entries'))
                 // entry was present at some time inside the period
                 ->when($periodFrom, fn ($q) => $q->where('last_seen', '>=', $periodFrom))
@@ -239,10 +251,10 @@ class HistoryController extends Controller
                 ->groupBy('mac_address')->having('locations', '>', 1)
                 ->orderByDesc('locations')->orderByDesc('last_seen')->limit(25)->get();
 
-            return ['filter' => $filter->values, 'days' => $days, 'vlans' => $vlans, 'movers' => $movers, 'dbError' => null,
+            return ['filter' => $filter->values, 'days' => $days, 'vlans' => $vlans, 'vlanSwitches' => $vlanSwitches, 'movers' => $movers, 'dbError' => null,
                 'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString()];
         } catch (Throwable $e) {
-            return ['filter' => $filter->values, 'days' => $days, 'vlans' => collect(), 'movers' => collect(), 'dbError' => $e->getMessage(),
+            return ['filter' => $filter->values, 'days' => $days, 'vlans' => collect(), 'vlanSwitches' => [], 'movers' => collect(), 'dbError' => $e->getMessage(),
                 'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString()];
         }
     }

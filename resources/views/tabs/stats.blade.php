@@ -50,8 +50,24 @@
                             @if($v->vlan_name)<small class="text-muted">{{ $v->vlan_name }}</small>@endif
                         </td>
                         <td class="text-right"><strong>{{ number_format($v->macs, 0, ',', ' ') }}</strong></td>
-                        <td class="text-right">{{ $v->switches }}</td>
+                        <td class="text-right">
+                            <a href="#" class="librefdb-toggle" data-target="librefdb-vsw-{{ $loop->index }}" title="{{ $t('stats.show_switches') }}">
+                                <i class="fa fa-caret-right fa-fw"></i>{{ $v->switches }}
+                            </a>
+                        </td>
                         <td><div class="progress" style="margin: 2px 0 0; height: 12px"><div class="progress-bar progress-bar-success" style="width: {{ round($v->macs / $max * 100) }}%"></div></div></td>
+                    </tr>
+                    <tr id="librefdb-vsw-{{ $loop->index }}" style="display: none">
+                        <td colspan="4" style="background: rgba(0,0,0,.03); padding: 4px 8px 8px 24px">
+                            <table class="table table-condensed" style="margin: 0; background: transparent">
+                                @foreach($vlanSwitches[$v->vlan] ?? [] as $sw)
+                                    <tr>
+                                        <td><a href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search', 'vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'online']) }}"><i class="fa fa-server fa-fw text-muted"></i> {{ $sw->name }}</a></td>
+                                        <td class="text-right" style="width: 90px"><strong>{{ number_format($sw->macs, 0, ',', ' ') }}</strong> MAC</td>
+                                    </tr>
+                                @endforeach
+                            </table>
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="4" class="text-muted">—</td></tr>
@@ -88,5 +104,18 @@
     </div>
 </div>
 </div>
+
+<script>
+    // expand / collapse switch list of a VLAN (delegated: keeps working after the live refresh)
+    document.addEventListener('click', function (ev) {
+        var a = ev.target.closest('.librefdb-toggle');
+        if (!a) return;
+        ev.preventDefault();
+        var row = document.getElementById(a.dataset.target), icon = a.querySelector('i');
+        var open = row.style.display === 'none';
+        row.style.display = open ? '' : 'none';
+        icon.className = 'fa fa-fw ' + (open ? 'fa-caret-down' : 'fa-caret-right');
+    });
+</script>
 
 @include('librefdb-history::partials.suggest')
