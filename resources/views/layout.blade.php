@@ -91,7 +91,14 @@
             fetch(stateUrl, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
-                    if (d.state !== known) { known = d.state; refresh(); }
+                    if (d.state === known) return;
+                    // something is expanded by the user (NetBox detail, switch list) -> do not replace the data now,
+                    // try again at the next check, after it is closed
+                    var expanded = document.querySelector('.librefdb-nb-detail')
+                        || Array.prototype.some.call(document.querySelectorAll('[id^="librefdb-vsw-"]'), function (r) { return r.style.display !== 'none'; });
+                    if (expanded) return;
+                    known = d.state;
+                    refresh();
                 }).catch(function () {});
         }, 20000);
     })();
