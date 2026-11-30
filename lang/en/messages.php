@@ -88,6 +88,7 @@ return [
         'confirm' => 'Update the plugin now? The database will be updated automatically.',
         'changes' => 'Changes',
         'running' => 'Update is running... the page refreshes automatically.',
+        'running_quiet' => 'Update is running in the background... the page will refresh once when it is finished.',
         'done_ok' => 'Update finished successfully.',
         'done_error' => 'Update failed. See the log below.',
         'history' => 'Update history',

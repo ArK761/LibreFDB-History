@@ -88,6 +88,7 @@ return [
         'confirm' => 'Aktualizovať plugin teraz? Databáza sa upraví automaticky.',
         'changes' => 'Zmeny',
         'running' => 'Aktualizácia prebieha... stránka sa obnovuje automaticky.',
+        'running_quiet' => 'Aktualizácia prebieha na pozadí... po dokončení sa stránka raz obnoví.',
         'done_ok' => 'Aktualizácia úspešne dokončená.',
         'done_error' => 'Aktualizácia zlyhala. Pozri log nižšie.',
         'history' => 'História aktualizácií',

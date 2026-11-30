@@ -39,6 +39,14 @@ class HistoryController extends Controller
             return $this->post($request, $tab);
         }
 
+        // lightweight status for background polling (no page reload / flicker)
+        if ($request->query('poll') === 'update') {
+            return response()->json(['running' => Updater::status()['running']]);
+        }
+        if ($request->query('poll') === 'sync') {
+            return response()->json(['running' => self::syncStatus()['running']]);
+        }
+
         $data = [
             'tab' => $tab,
             'tabs' => self::TABS,

@@ -1,10 +1,18 @@
 @if($update['running'])
-    <meta http-equiv="refresh" content="3">
+<script>
+    (function () {
+        var url = @js(url('plugin/librefdb-history').'?tab=updates&poll=update');
+        var timer = setInterval(function () {
+            fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+                .then(function (r) { return r.json(); })
+                .then(function (d) { if (!d.running) { clearInterval(timer); window.location.reload(); } })
+                .catch(function () {});
+        }, 3000);
+    })();
+</script>
 @endif
 
-@if($status === 'update_started')
-    <div class="alert alert-info">{{ $t('updates.running') }}</div>
-@elseif($status === 'update_failed')
+@if($status === 'update_failed')
     <div class="alert alert-danger">{{ $t('updates.done_error') }}</div>
 @endif
 
@@ -33,7 +41,7 @@
         </table>
 
         @if($update['running'])
-            <div class="alert alert-info"><i class="fa fa-spinner fa-spin"></i> {{ $t('updates.running') }}</div>
+            <div class="alert alert-info"><i class="fa fa-spinner fa-spin"></i> {{ $t('updates.running_quiet') }}</div>
         @elseif($available)
             <div class="alert alert-success">
                 <h4 style="margin-top: 0"><i class="fa fa-bell"></i> {{ $t('updates.available') }}</h4>
@@ -65,12 +73,7 @@
     </div>
 </div>
 
-@if($update['running'])
-    <div class="panel panel-info">
-        <div class="panel-heading"><i class="fa fa-spinner fa-spin"></i> {{ $t('updates.log') }}</div>
-        <div class="panel-body">@include('librefdb-history::partials.log', ['log' => $update['log']])</div>
-    </div>
-@endif
+
 
 <style>
     .librefdb-summary { cursor: pointer; padding: 6px 4px; list-style: none; display: block; border-bottom: 1px solid #eee; }

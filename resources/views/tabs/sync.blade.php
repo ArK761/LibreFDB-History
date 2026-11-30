@@ -1,5 +1,15 @@
 @if($manual['running'])
-    <meta http-equiv="refresh" content="3">
+<script>
+    (function () {
+        var url = @js(url('plugin/librefdb-history').'?tab=sync&poll=sync');
+        var timer = setInterval(function () {
+            fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+                .then(function (r) { return r.json(); })
+                .then(function (d) { if (!d.running) { clearInterval(timer); window.location.reload(); } })
+                .catch(function () {});
+        }, 3000);
+    })();
+</script>
 @endif
 
 <div class="panel panel-default">
@@ -26,7 +36,7 @@
     </div>
 </div>
 
-@if($manual['log'] !== '')
+@if($manual['log'] !== '' && ! $manual['running'])
     <div class="panel {{ $manual['exit'] === 0 ? 'panel-success' : ($manual['running'] ? 'panel-info' : 'panel-danger') }}">
         <div class="panel-heading">{{ $t('sync.manual_log') }}</div>
         <div class="panel-body">@include('librefdb-history::partials.log', ['log' => $manual['log'], 'height' => 250])</div>

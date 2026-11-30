@@ -38,6 +38,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- No page flicker while an update or manual synchronization runs: silent background polling, one reload at the end, log hidden while running.
 - Update check no longer uses api.github.com (60 requests/hour limit, "GitHub HTTP 403"); uses public Atom feeds.
 - Updates tab kept showing "Update is running" after updating from 0.0.3 (different done marker in the log).
 - Menu entry no longer uses a named route (stale LibreNMS route cache crashed every page).
