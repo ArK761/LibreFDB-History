@@ -28,6 +28,10 @@
 - Header on every tab: next synchronization time (and in how many minutes) + last synchronization.
 
 - Web update clears the Composer cache first (stale metadata caused "Nothing to modify").
+- Search tab: MAC (any format), vendor, switch, port, VLAN include/exclude lists and ranges (100, 200-210),
+  state, new in N days, not seen for N days; all combinable; quick buttons; 100 results per page.
+- Statistics tab: VLANs with most online MACs now; biggest movers (MACs seen in most places) for a quick period
+  (1/7/30/90/365 days, all time) or a calendar date range; VLAN filters apply.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

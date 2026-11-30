@@ -3,6 +3,7 @@
 namespace ArK761\LibreFdbHistory\Http\Controllers;
 
 use ArK761\LibreFdbHistory\LibreFdbHistoryProvider as P;
+use ArK761\LibreFdbHistory\Query\FdbFilter;
 use ArK761\LibreFdbHistory\Support\Background;
 use ArK761\LibreFdbHistory\Support\PluginSettings;
 use ArK761\LibreFdbHistory\Support\Updater;
@@ -21,6 +22,7 @@ class HistoryController extends Controller
     public const TABS = [
         'overview' => 'fa-dashboard',
         'search' => 'fa-search',
+        'stats' => 'fa-bar-chart',
         'sync' => 'fa-refresh',
         'updates' => 'fa-cloud-download',
         'settings' => 'fa-cog',
@@ -55,6 +57,14 @@ class HistoryController extends Controller
 
         if ($tab === 'sync') {
             $data += $this->syncData();
+        }
+
+        if ($tab === 'search') {
+            $data += $this->search($request);
+        }
+
+        if ($tab === 'stats') {
+            $data += $this->stats($request);
         }
 
         if ($tab === 'updates') {
@@ -136,6 +146,83 @@ class HistoryController extends Controller
             return ['counts' => $counts, 'entries' => $entries, 'lastRun' => $lastRun, 'dbError' => null];
         } catch (Throwable $e) {
             return ['counts' => [], 'entries' => null, 'lastRun' => null, 'dbError' => $e->getMessage()];
+        }
+    }
+
+    private function search(Request $request): array
+    {
+        $filter = FdbFilter::fromRequest($request);
+        $entries = null;
+        $error = null;
+        if ($filter->active()) {
+            try {
+                $entries = $filter->apply(DB::connection(P::DB_CONNECTION)->table('fdb_entries'))
+                    ->orderByDesc('is_online')->orderByDesc('last_seen')
+                    ->paginate(100)
+                    ->appends(['tab' => 'search'] + $filter->query());
+            } catch (Throwable $e) {
+                $error = $e->getMessage();
+            }
+        }
+
+        return ['filter' => $filter->values, 'entries' => $entries, 'dbError' => $error];
+    }
+
+    private function stats(Request $request): array
+    {
+        $filter = FdbFilter::fromRequest($request);
+        $days = (int) $request->query('days', 30);
+        $days = in_array($days, [1, 7, 30, 90, 365, 0], true) ? $days : 30;
+        // calendar range (from - to) has priority over the quick period
+        $from = self::date($request->query('date_from'));
+        $to = self::date($request->query('date_to'));
+        if ($from || $to) {
+            $periodFrom = $from?->startOfDay();
+            $periodTo = $to?->endOfDay();
+        } else {
+            $periodFrom = $days > 0 ? Carbon::now()->subDays($days) : null;
+            $periodTo = null;
+        }
+
+        try {
+            $db = DB::connection(P::DB_CONNECTION);
+
+            $vlans = $filter->applyVlans($db->table('fdb_entries')->where('is_online', 1))
+                ->select('vlan', $db->raw('MAX(vlan_name) AS vlan_name'),
+                    $db->raw('COUNT(DISTINCT mac_address) AS macs'),
+                    $db->raw('COUNT(DISTINCT device_hostname) AS switches'))
+                ->groupBy('vlan')->orderByDesc('macs')->limit(25)->get();
+
+            $movers = $filter->applyVlans($db->table('fdb_entries'))
+                // entry was present at some time inside the period
+                ->when($periodFrom, fn ($q) => $q->where('last_seen', '>=', $periodFrom))
+                ->when($periodTo, fn ($q) => $q->where('first_seen', '<=', $periodTo))
+                ->select('mac_address', $db->raw('MAX(vendor) AS vendor'),
+                    $db->raw('COUNT(*) AS locations'),
+                    $db->raw('COUNT(DISTINCT device_hostname) AS switches'),
+                    $db->raw('COUNT(DISTINCT vlan) AS vlans'),
+                    $db->raw('MAX(is_online) AS online'),
+                    $db->raw('MAX(last_seen) AS last_seen'))
+                ->groupBy('mac_address')->having('locations', '>', 1)
+                ->orderByDesc('locations')->orderByDesc('last_seen')->limit(25)->get();
+
+            return ['filter' => $filter->values, 'days' => $days, 'vlans' => $vlans, 'movers' => $movers, 'dbError' => null,
+                'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString()];
+        } catch (Throwable $e) {
+            return ['filter' => $filter->values, 'days' => $days, 'vlans' => collect(), 'movers' => collect(), 'dbError' => $e->getMessage(),
+                'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString()];
+        }
+    }
+
+    private static function date(mixed $value): ?Carbon
+    {
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        try {
+            return Carbon::createFromFormat('Y-m-d', $value);
+        } catch (Throwable) {
+            return null;
         }
     }
 

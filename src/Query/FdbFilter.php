@@ -1,0 +1,108 @@
+<?php
+
+namespace ArK761\LibreFdbHistory\Query;
+
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+
+/**
+ * Search criteria for fdb_entries. All criteria can be combined.
+ */
+class FdbFilter
+{
+    public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days'];
+
+    public array $values = [];
+
+    public static function fromRequest(Request $request): self
+    {
+        $f = new self;
+        foreach (self::FIELDS as $field) {
+            $f->values[$field] = trim((string) $request->query($field, ''));
+        }
+
+        return $f;
+    }
+
+    public function active(): bool
+    {
+        return count(array_filter($this->values, fn ($v) => $v !== '')) > 0;
+    }
+
+    /** Parse "100, 200, 300-310" into [[100,100],[200,200],[300,310]]. */
+    public static function vlanRanges(string $text): array
+    {
+        $ranges = [];
+        foreach (preg_split('/[\s,;]+/', $text, -1, PREG_SPLIT_NO_EMPTY) as $part) {
+            if (preg_match('/^(\d{1,4})-(\d{1,4})$/', $part, $m)) {
+                $ranges[] = [min((int) $m[1], (int) $m[2]), max((int) $m[1], (int) $m[2])];
+            } elseif (ctype_digit($part)) {
+                $ranges[] = [(int) $part, (int) $part];
+            }
+        }
+
+        return $ranges;
+    }
+
+    /** Apply only the VLAN include/exclude criteria. */
+    public function applyVlans(Builder $q, string $column = 'vlan'): Builder
+    {
+        if ($in = self::vlanRanges($this->values['vlan_in'] ?? '')) {
+            $q->where(function ($w) use ($in, $column): void {
+                foreach ($in as [$a, $b]) {
+                    $w->orWhereBetween($column, [$a, $b]);
+                }
+            });
+        }
+        foreach (self::vlanRanges($this->values['vlan_out'] ?? '') as [$a, $b]) {
+            $q->whereNotBetween($column, [$a, $b]);
+        }
+
+        return $q;
+    }
+
+    public function apply(Builder $q): Builder
+    {
+        $v = $this->values;
+
+        if ($v['mac'] !== '') {
+            $hex = strtolower(preg_replace('/[^0-9a-fA-F]/', '', $v['mac']));
+            if ($hex !== '') {
+                $q->where('mac_address', 'like', "%$hex%");
+            }
+        }
+        if ($v['vendor'] !== '') {
+            $q->where('vendor', 'like', '%'.$v['vendor'].'%');
+        }
+        if ($v['switch'] !== '') {
+            $like = '%'.str_replace('*', '%', $v['switch']).'%';
+            $q->where(fn ($w) => $w->where('device_hostname', 'like', $like)
+                ->orWhere('device_sysname', 'like', $like)->orWhere('device_ip', 'like', $like));
+        }
+        if ($v['port'] !== '') {
+            $like = '%'.str_replace('*', '%', $v['port']).'%';
+            $q->where(fn ($w) => $w->where('port_ifname', 'like', $like)->orWhere('port_ifalias', 'like', $like));
+        }
+        $this->applyVlans($q);
+        if ($v['state'] === 'online') {
+            $q->where('is_online', 1);
+        } elseif ($v['state'] === 'offline') {
+            $q->where('is_online', 0);
+        }
+        if ($v['new_days'] !== '' && ctype_digit($v['new_days'])) {
+            $q->where('first_seen', '>=', (int) $v['new_days'] === 0 ? Carbon::today() : Carbon::now()->subDays((int) $v['new_days']));
+        }
+        if ($v['older_days'] !== '' && ctype_digit($v['older_days'])) {
+            $q->where('last_seen', '<', Carbon::now()->subDays((int) $v['older_days']));
+        }
+
+        return $q;
+    }
+
+    /** Query string of the active criteria (for links / pagination). */
+    public function query(): array
+    {
+        return array_filter($this->values, fn ($v) => $v !== '');
+    }
+}

@@ -1,6 +1,80 @@
+@php($f = $filter)
 <div class="panel panel-default">
     <div class="panel-body">
-        <p>{{ $t('search.intro') }}</p>
-        <p class="text-muted"><i class="fa fa-info-circle"></i> {{ $t('coming_soon') }}</p>
+        <form method="get" action="{{ url('plugin/librefdb-history') }}">
+            <input type="hidden" name="tab" value="search">
+            <div class="row">
+                <div class="col-sm-3 form-group">
+                    <label>MAC</label>
+                    <input name="mac" value="{{ $f['mac'] }}" class="form-control" placeholder="00:11:22 / 0011.22 / 001122">
+                </div>
+                <div class="col-sm-3 form-group">
+                    <label>{{ $t('col.vendor') }}</label>
+                    <input name="vendor" value="{{ $f['vendor'] }}" class="form-control" placeholder="Dell">
+                </div>
+                <div class="col-sm-3 form-group">
+                    <label>{{ $t('col.switch') }}</label>
+                    <input name="switch" value="{{ $f['switch'] }}" class="form-control" placeholder="sw-core* / 10.0.0.1">
+                </div>
+                <div class="col-sm-3 form-group">
+                    <label>{{ $t('col.port') }}</label>
+                    <input name="port" value="{{ $f['port'] }}" class="form-control" placeholder="Gi1/0/12 / Kancelaria">
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-sm-3 form-group">
+                    <label>{{ $t('search.vlan_in') }}</label>
+                    <input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control" placeholder="100, 200, 300-310">
+                </div>
+                <div class="col-sm-3 form-group">
+                    <label>{{ $t('search.vlan_out') }}</label>
+                    <input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control" placeholder="1, 999">
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>{{ $t('search.state') }}</label>
+                    <select name="state" class="form-control">
+                        <option value="">{{ $t('search.all') }}</option>
+                        <option value="online" @selected($f['state'] === 'online')>🟢 Online</option>
+                        <option value="offline" @selected($f['state'] === 'offline')>🔴 Offline</option>
+                    </select>
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>{{ $t('search.new_days') }}</label>
+                    <select name="new_days" class="form-control">
+                        <option value="">—</option>
+                        @foreach(['0' => $t('search.today'), '1' => '1', '7' => '7', '30' => '30'] as $k => $label)
+                            <option value="{{ $k }}" @selected($f['new_days'] === (string) $k)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>{{ $t('search.older_days') }}</label>
+                    <input name="older_days" value="{{ $f['older_days'] }}" type="number" min="0" class="form-control" placeholder="5">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fa fa-search"></i> {{ $t('search.search') }}</button>
+            <a href="{{ url('plugin/librefdb-history') }}?tab=search" class="btn btn-default">{{ $t('search.reset') }}</a>
+            <span class="text-muted small" style="margin-left: 10px">{{ $t('search.quick') }}:</span>
+            @foreach([
+                'today' => ['new_days' => '0'],
+                'online' => ['state' => 'online'],
+                'offline' => ['state' => 'offline'],
+                'offline5' => ['state' => 'offline', 'older_days' => '5'],
+            ] as $label => $q)
+                <a class="btn btn-xs btn-default" href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search'] + $q) }}">{{ $t('search.q_'.$label) }}</a>
+            @endforeach
+        </form>
     </div>
 </div>
+
+@if($dbError)
+    <div class="alert alert-danger"><strong>DB:</strong> {{ $dbError }}</div>
+@elseif($entries === null)
+    <p class="text-muted"><i class="fa fa-info-circle"></i> {{ $t('search.intro') }}</p>
+@elseif($entries->total() === 0)
+    <div class="alert alert-warning">{{ $t('search.nothing') }}</div>
+@else
+    <p><strong>{{ $t('search.found', ['count' => number_format($entries->total(), 0, ',', ' ')]) }}</strong></p>
+    @include('librefdb-history::partials.entries')
+    {{ $entries->links() }}
+@endif
