@@ -9,7 +9,8 @@
             ['new_today', 'fa-star text-warning', 'warning'],
         ] as [$key, $icon, $color])
             <div class="col-sm-3 col-xs-6">
-                <div class="panel panel-{{ $color }}" style="margin-bottom: 10px">
+                <div class="panel panel-{{ $color }}" style="margin-bottom: 10px"
+                     @if($key === 'online') title="{{ $tipOn }}" @elseif($key === 'offline') title="{{ $tipOff }}" @endif>
                     <div class="panel-body text-center">
                         <div style="font-size: 26px; font-weight: bold">{{ number_format($counts[$key], 0, ',', ' ') }}</div>
                         <div><i class="fa {{ $icon }}"></i> {{ $t('overview.'.$key) }}</div>

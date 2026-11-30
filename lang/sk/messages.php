@@ -11,6 +11,7 @@ return [
     ],
     'header' => ['next_sync' => 'Najbližšia synchronizácia', 'in_minutes' => 'o :minutes min', 'last_sync' => 'Posledná'],
     'device' => ['deleted' => 'zmazaný v LibreNMS', 'former' => 'predtým'],
+    'state' => ['online_tip' => 'Online: LibreNMS videl MAC za posledných :minutes min', 'offline_tip' => 'Offline: LibreNMS nevidel MAC viac ako :minutes min'],
     'coming_soon' => 'Táto časť bude doplnená v ďalších krokoch.',
     'overview' => [
         'intro' => 'Trvalá história FDB (tabuľky MAC adries). Dáta sa z LibreNMS iba čítajú a ukladajú sa do vlastnej databázy pluginu.',

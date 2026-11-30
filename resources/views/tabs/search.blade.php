@@ -34,8 +34,8 @@
                     <label>{{ $t('search.state') }}</label>
                     <select name="state" class="form-control">
                         <option value="">{{ $t('search.all') }}</option>
-                        <option value="online" @selected($f['state'] === 'online')>🟢 Online</option>
-                        <option value="offline" @selected($f['state'] === 'offline')>🔴 Offline</option>
+                        <option value="online" title="{{ $tipOn }}" @selected($f['state'] === 'online')>🟢 Online</option>
+                        <option value="offline" title="{{ $tipOff }}" @selected($f['state'] === 'offline')>🔴 Offline</option>
                     </select>
                 </div>
                 <div class="col-sm-2 form-group">

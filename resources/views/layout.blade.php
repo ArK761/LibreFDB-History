@@ -1,4 +1,9 @@
-@php($t = fn ($k, $r = []) => \ArK761\LibreFdbHistory\Support\T::get($k, $r))
+@php
+    $t = fn ($k, $r = []) => \ArK761\LibreFdbHistory\Support\T::get($k, $r);
+    $offMin = (int) ($settings['offline_after'] ?? 20);
+    $tipOn = $t('state.online_tip', ['minutes' => $offMin]);
+    $tipOff = $t('state.offline_tip', ['minutes' => $offMin]);
+@endphp
 @extends('layouts.librenmsv1')
 
 @section('title', 'LibreFDB-History')

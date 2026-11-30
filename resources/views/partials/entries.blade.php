@@ -16,7 +16,7 @@
         <tbody>
         @foreach($entries as $e)
             <tr>
-                <td title="{{ $e->is_online ? $t('overview.online') : $t('overview.offline') }}">
+                <td title="{{ $e->is_online ? $tipOn : $tipOff }}" style="cursor: help">
                     <i class="fa fa-circle {{ $e->is_online ? 'text-success' : 'text-danger' }}"></i>
                 </td>
                 <td><a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $e->mac_address }}"><code>{{ implode(':', str_split($e->mac_address, 2)) }}</code></a></td>

@@ -53,6 +53,7 @@
   MACs in period, online, offline (all clickable to search); click a switch = statistics of that switch only.
 - Setting "Offline after (minutes)" - free value 1-10080, default 20: a MAC is offline when LibreNMS has not
   seen it for longer than this (FDB collected every 10 min => 20 min = 2 missed collections).
+- Tooltips on every green/red indicator explain online/offline with the configured "Offline after" minutes.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

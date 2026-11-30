@@ -56,8 +56,9 @@
     <strong>{{ $dateFrom || $dateTo ? ($dateFrom ? \Illuminate\Support\Carbon::parse($dateFrom)->format('d.m.Y') : '…').' – '.($dateTo ? \Illuminate\Support\Carbon::parse($dateTo)->format('d.m.Y') : '…') : $periodLabel($period) }}</strong>
     @if($totals)
         &nbsp;·&nbsp; MAC: <strong>{{ number_format($totals->macs, 0, ',', ' ') }}</strong>
-        &nbsp;<i class="fa fa-circle text-success"></i> {{ number_format($totals->online, 0, ',', ' ') }}
-        &nbsp;<i class="fa fa-circle text-danger"></i> {{ number_format($totals->macs - $totals->online, 0, ',', ' ') }}
+        &nbsp;<span title="{{ $tipOn }}" style="cursor: help"><i class="fa fa-circle text-success"></i> {{ number_format($totals->online, 0, ',', ' ') }}
+</span>
+        &nbsp;<span title="{{ $tipOff }}" style="cursor: help"><i class="fa fa-circle text-danger"></i> {{ number_format($totals->macs - $totals->online, 0, ',', ' ') }}</span>
         &nbsp;·&nbsp; VLAN: {{ $totals->vlans }} &nbsp;·&nbsp; {{ $t('stats.switches') }}: {{ $totals->switches }}
     @endif
 </p>
@@ -70,8 +71,8 @@
                 <thead><tr>
                     <th>VLAN</th>
                     <th class="text-right">MAC</th>
-                    <th class="text-right"><i class="fa fa-circle text-success"></i></th>
-                    <th class="text-right"><i class="fa fa-circle text-danger"></i></th>
+                    <th class="text-right" title="{{ $tipOn }}" style="cursor: help"><i class="fa fa-circle text-success"></i></th>
+                    <th class="text-right" title="{{ $tipOff }}" style="cursor: help"><i class="fa fa-circle text-danger"></i></th>
                     <th class="text-right">{{ $t('stats.switches') }}</th>
                     <th style="width: 25%"></th>
                 </tr></thead>
@@ -84,16 +85,16 @@
                             @if($v->vlan_name)<small class="text-muted">{{ $v->vlan_name }}</small>@endif
                         </td>
                         <td class="text-right"><strong>{{ number_format($v->macs, 0, ',', ' ') }}</strong></td>
-                        <td class="text-right"><a class="text-success" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch'], 'state' => 'online']) }}">{{ number_format($v->online, 0, ',', ' ') }}</a></td>
-                        <td class="text-right"><a class="text-danger" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch'], 'state' => 'offline']) }}">{{ number_format($v->macs - $v->online, 0, ',', ' ') }}</a></td>
+                        <td class="text-right"><a class="text-success" title="{{ $tipOn }}" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch'], 'state' => 'online']) }}">{{ number_format($v->online, 0, ',', ' ') }}</a></td>
+                        <td class="text-right"><a class="text-danger" title="{{ $tipOff }}" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch'], 'state' => 'offline']) }}">{{ number_format($v->macs - $v->online, 0, ',', ' ') }}</a></td>
                         <td class="text-right">
                             <a href="#" class="librefdb-toggle" data-target="librefdb-vsw-{{ $loop->index }}" title="{{ $t('stats.show_switches') }}">
                                 <i class="fa fa-caret-right fa-fw"></i>{{ $v->switches }}
                             </a>
                         </td>
                         <td><div class="progress" style="margin: 2px 0 0; height: 12px">
-                            <div class="progress-bar progress-bar-success" style="width: {{ round($v->online / $max * 100) }}%"></div>
-                            <div class="progress-bar progress-bar-danger" style="width: {{ round(($v->macs - $v->online) / $max * 100) }}%"></div>
+                            <div class="progress-bar progress-bar-success" title="{{ $tipOn }}" style="width: {{ round($v->online / $max * 100) }}%"></div>
+                            <div class="progress-bar progress-bar-danger" title="{{ $tipOff }}" style="width: {{ round(($v->macs - $v->online) / $max * 100) }}%"></div>
                         </div></td>
                     </tr>
                     <tr id="librefdb-vsw-{{ $loop->index }}" style="display: none">
@@ -103,8 +104,8 @@
                                     <tr>
                                         <td><a href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(array_diff_key($base, ['switch' => 1]) + ['period' => $period, 'switch' => $sw->name]) }}" title="{{ $t('stats.drill') }}"><i class="fa fa-server fa-fw text-muted"></i> {{ $sw->name }}</a></td>
                                         <td class="text-right" style="width: 70px"><a href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name]) }}"><strong>{{ number_format($sw->macs, 0, ',', ' ') }}</strong></a></td>
-                                        <td class="text-right" style="width: 60px"><a class="text-success" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'online']) }}"><i class="fa fa-circle"></i> {{ $sw->online }}</a></td>
-                                        <td class="text-right" style="width: 60px"><a class="text-danger" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'offline']) }}"><i class="fa fa-circle"></i> {{ $sw->macs - $sw->online }}</a></td>
+                                        <td class="text-right" style="width: 60px"><a class="text-success" title="{{ $tipOn }}" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'online']) }}"><i class="fa fa-circle"></i> {{ $sw->online }}</a></td>
+                                        <td class="text-right" style="width: 60px"><a class="text-danger" title="{{ $tipOff }}" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'offline']) }}"><i class="fa fa-circle"></i> {{ $sw->macs - $sw->online }}</a></td>
                                     </tr>
                                 @endforeach
                             </table>
@@ -126,7 +127,7 @@
                 <tbody>
                 @forelse($movers as $m)
                     <tr>
-                        <td><i class="fa fa-circle {{ $m->online ? 'text-success' : 'text-danger' }}"></i></td>
+                        <td title="{{ $m->online ? $tipOn : $tipOff }}" style="cursor: help"><i class="fa fa-circle {{ $m->online ? 'text-success' : 'text-danger' }}"></i></td>
                         <td><a href="{{ $searchLink(['mac' => $m->mac_address]) }}"><code>{{ implode(':', str_split($m->mac_address, 2)) }}</code></a></td>
                         <td>{{ $m->vendor }}</td>
                         <td class="text-right"><strong>{{ $m->locations }}</strong></td>
