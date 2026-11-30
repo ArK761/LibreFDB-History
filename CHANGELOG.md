@@ -78,6 +78,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- After an update LibreNMS could keep showing old plugin pages (compiled view cache looked newer than the files extracted by Composer). The update now runs "artisan view:clear".
 - NetBox token rejected as "invalid value" when copied with invisible characters (non-breaking space, zero-width, BOM) - they are removed now; a masked copy ("****") is rejected with a clear explanation.
 - NetBox connection errors show NetBox's own explanation (e.g. "Invalid token") plus how the token was sent (scheme, first characters, length).
 - NetBox token could be overwritten by the browser password auto-fill when saving other settings ("invalid token"). The token field is now sent only after clicking "Change token" and is not a password field.

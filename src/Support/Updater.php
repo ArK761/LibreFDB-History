@@ -209,6 +209,8 @@ class Updater
             "$php lnms librefdb:install",
             'echo "=== 3/3 Refresh LibreNMS caches ==="',
             "$php artisan route:cache",
+            // composer keeps the file times from GitHub -> compiled Blade views would look "newer" and stay stale
+            "$php artisan view:clear",
         ], self::logDir().'/'.date('Ymd-His').'.log', "Update from $from to $to");
         Cache::forget('librefdb-history.latest');
 
