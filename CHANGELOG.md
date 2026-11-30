@@ -19,6 +19,14 @@
 - Synchronization tab: last runs with statistics, "Run now" button with live log.
 - Automatic plugin DB schema update (no manual `librefdb:install` after updates).
 
+- Synchronization schedule like cron: interval + start minute (e.g. 5 min from :04 -> :04, :09, :14 ...),
+  run times shown in Settings and Synchronization tabs.
+- Overview shows last synchronization with duration and statistics.
+
+### Changed
+- Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
+  87 000 FDB rows 24 s -> 3 s in tests.
+
 ### Fixed
 - Updates tab kept showing "Update is running" after updating from 0.0.3 (different done marker in the log).
 - Menu entry no longer uses a named route (stale LibreNMS route cache crashed every page).

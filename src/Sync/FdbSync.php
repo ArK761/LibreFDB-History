@@ -54,14 +54,16 @@ class FdbSync
 
                 if ($entry === null) {
                     $id = $this->insertEntry($row, $vendors);
-                    $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'last_seen' => $row['last_seen']];
+                    $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'last_seen' => $row['last_seen'], 'sig' => ''];
                     $seenIds[$id] = true;
                     $this->stats['added']++;
                     continue;
                 }
 
                 $seenIds[$entry['id']] = true;
-                $this->refreshEntry($entry['id'], $row);
+                if ($entry['sig'] !== self::signature($row['sysname'], $row['ip'], $row['ifalias'], $row['vlan_name'], $row['device_id'], $row['port_id'])) {
+                    $this->refreshEntry($entry['id'], $row);
+                }
 
                 if ($row['online'] && ! $entry['is_online']) {
                     $this->setState($entry['id'], 'online', $row['last_seen']);
@@ -113,6 +115,12 @@ class FdbSync
         return "$mac|".mb_strtolower($hostname)."|$ifname|$vlan";
     }
 
+    /** Fingerprint of descriptive fields - the row is rewritten only when it changes. */
+    private static function signature(mixed ...$values): string
+    {
+        return md5(implode("\x1f", array_map(fn ($v) => (string) $v, $values)));
+    }
+
     /** Read-only query against the LibreNMS database. */
     private function readLibreNms(): \Generator
     {
@@ -138,9 +146,9 @@ class FdbSync
                 'p.ifName', 'p.ifDescr', 'p.ifAlias',
                 'v.vlan_name',
             ])
-            ->orderBy('f.ports_fdb_id');
+            ;
 
-        foreach ($query->lazy(2000) as $r) {
+        foreach ($query->lazyById(5000, 'f.ports_fdb_id', 'ports_fdb_id') as $r) {
             $mac = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $r->mac_address));
             if (strlen($mac) !== 12) {
                 continue;
@@ -189,14 +197,15 @@ class FdbSync
     {
         $map = [];
         $this->db->table('fdb_entries')
-            ->select(['id', 'mac_address', 'device_hostname', 'port_ifname', 'vlan', 'is_online', 'last_seen'])
-            ->orderBy('id')
-            ->lazy(5000)
+            ->select(['id', 'mac_address', 'device_hostname', 'port_ifname', 'vlan', 'is_online', 'last_seen',
+                'device_sysname', 'device_ip', 'port_ifalias', 'vlan_name', 'librenms_device_id', 'librenms_port_id'])
+            ->lazyById(10000)
             ->each(function ($e) use (&$map): void {
                 $map[self::identity($e->mac_address, $e->device_hostname, $e->port_ifname, (int) $e->vlan)] = [
                     'id' => (int) $e->id,
                     'is_online' => (bool) $e->is_online,
                     'last_seen' => (string) $e->last_seen,
+                    'sig' => self::signature($e->device_sysname, $e->device_ip, $e->port_ifalias, $e->vlan_name, $e->librenms_device_id, $e->librenms_port_id),
                 ];
             });
 
@@ -270,13 +279,7 @@ class FdbSync
     /** Keep descriptive text fresh while the device still exists in LibreNMS. */
     private function refreshEntry(int $id, array $row): void
     {
-        $this->db->table('fdb_entries')->where('id', $id)->where(function ($q) use ($row): void {
-            $q->where('port_ifalias', '!=', $row['ifalias'] ?? '')
-                ->orWhereNull('port_ifalias')
-                ->orWhere('device_sysname', '!=', $row['sysname'] ?? '')
-                ->orWhere('device_ip', '!=', $row['ip'] ?? '')
-                ->orWhere('librenms_port_id', '!=', $row['port_id'] ?? 0);
-        })->update([
+        $this->db->table('fdb_entries')->where('id', $id)->update([
             'port_ifalias' => $row['ifalias'],
             'device_sysname' => $row['sysname'],
             'device_ip' => $row['ip'],

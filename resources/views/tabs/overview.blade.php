@@ -24,6 +24,15 @@
         @if($lastRun)
             {{ \Illuminate\Support\Carbon::parse($lastRun->started_at)->format('d.m.Y H:i:s') }}
             <span class="label label-{{ $lastRun->status === 'ok' ? 'success' : ($lastRun->status === 'error' ? 'danger' : 'info') }}">{{ $lastRun->status }}</span>
+            @if($lastRun->finished_at)
+                · {{ $t('sync.duration') }}: <strong>{{ \Illuminate\Support\Carbon::parse($lastRun->started_at)->diffInSeconds(\Illuminate\Support\Carbon::parse($lastRun->finished_at), true) }} s</strong>
+                · {{ $t('sync.seen') }}: {{ number_format($lastRun->seen, 0, ',', ' ') }}
+                · {{ $t('sync.added') }}: {{ $lastRun->added }}
+                · <i class="fa fa-circle text-success"></i> {{ $lastRun->came_online }}
+                · <i class="fa fa-circle text-danger"></i> {{ $lastRun->went_offline }}
+            @else
+                · <i class="fa fa-spinner fa-spin"></i> {{ $t('sync.running') }}
+            @endif
         @else
             {{ $t('overview.never') }} — <a href="{{ url('plugin/librefdb-history') }}?tab=sync">{{ $t('tab.sync') }}</a>
         @endif

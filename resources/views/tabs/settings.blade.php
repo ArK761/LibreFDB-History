@@ -32,6 +32,21 @@
                 </div>
 
                 <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('settings.sync_offset') }}</label>
+                    <div class="col-sm-7">
+                        <select name="sync_offset" class="form-control">
+                            @foreach($options['sync_offset'] as $m)
+                                <option value="{{ $m }}" @selected($settings['sync_offset'] == $m)>{{ $m }}</option>
+                            @endforeach
+                        </select>
+                        <span class="help-block">{{ $t('settings.sync_offset_help') }}
+                            <br><strong>{{ $t('settings.runs_at') }}:</strong>
+                            {{ implode(', ', array_map(fn ($m) => ':'.str_pad($m, 2, '0', STR_PAD_LEFT), \ArK761\LibreFdbHistory\Support\PluginSettings::syncMinutes())) }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('settings.retention_days') }}</label>
                     <div class="col-sm-7">
                         <input type="number" min="0" max="36500" name="retention_days" class="form-control" value="{{ $settings['retention_days'] }}">

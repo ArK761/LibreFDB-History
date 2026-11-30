@@ -7,6 +7,9 @@
         <p>{{ $t('sync.intro') }}</p>
         <p>
             <i class="fa fa-clock-o"></i> {{ $t('sync.automatic', ['minutes' => $settings['sync_interval']]) }}
+            <br><strong>{{ $t('settings.runs_at') }}:</strong>
+            {{ implode(', ', array_map(fn ($m) => ':'.str_pad($m, 2, '0', STR_PAD_LEFT), \ArK761\LibreFdbHistory\Support\PluginSettings::syncMinutes())) }}
+            <small class="text-muted">(cron: <code>{{ \ArK761\LibreFdbHistory\Support\PluginSettings::syncCron() }}</code>)</small>
             <br><small class="text-muted">{{ $t('sync.scheduler_hint') }}</small>
         </p>
         @if($isAdmin)

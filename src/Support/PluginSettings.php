@@ -15,6 +15,7 @@ class PluginSettings
     public const DEFAULTS = [
         'language' => 'auto',        // auto (= LibreNMS user language) | en | sk
         'sync_interval' => 5,        // minutes
+        'sync_offset' => 0,          // start minute: interval 5 + offset 4 => :04 :09 :14 ...
         'retention_days' => 0,       // 0 = keep forever
         'timeline_range' => '7d',    // 24h | 7d | 30d
         'update_check' => 1,         // 1 = check GitHub for new version
@@ -25,6 +26,8 @@ class PluginSettings
         'sync_interval' => [5, 10, 15, 30, 60],
         'timeline_range' => ['24h', '7d', '30d'],
         'update_check' => [0, 1],
+        'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+            30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];
 
     private static ?array $cache = null;
@@ -74,6 +77,24 @@ class PluginSettings
         self::$cache = null;
 
         return $rejected;
+    }
+
+    /** Cron expression of the automatic synchronization, e.g. "4-59/5 * * * *". */
+    public static function syncCron(): string
+    {
+        $interval = max(1, (int) self::get('sync_interval'));
+        $offset = ((int) self::get('sync_offset')) % min($interval, 60);
+
+        return $interval >= 60 ? "$offset * * * *" : "$offset-59/$interval * * * *";
+    }
+
+    /** Minutes of the hour when the synchronization runs, e.g. [4, 9, 14, ...]. */
+    public static function syncMinutes(): array
+    {
+        $interval = max(1, (int) self::get('sync_interval'));
+        $offset = ((int) self::get('sync_offset')) % min($interval, 60);
+
+        return $interval >= 60 ? [$offset] : range($offset, 59, $interval);
     }
 
     /** Language used by the plugin UI. */

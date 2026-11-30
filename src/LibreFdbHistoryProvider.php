@@ -18,7 +18,7 @@ class LibreFdbHistoryProvider extends ServiceProvider
 {
     public const PLUGIN_NAME = 'librefdb-history';
 
-    public const VERSION = '0.0.4';
+    public const VERSION = '0.0.5';
 
     /** Name of the Laravel DB connection pointing to the plugin's own database. */
     public const DB_CONNECTION = 'librefdb';
@@ -56,8 +56,7 @@ class LibreFdbHistoryProvider extends ServiceProvider
 
         // Automatic synchronization (LibreNMS scheduler runs every minute).
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-            $minutes = max(1, (int) PluginSettings::get('sync_interval'));
-            $schedule->command('librefdb:sync')->cron("*/$minutes * * * *")->runInBackground()
+            $schedule->command('librefdb:sync')->cron(PluginSettings::syncCron())->runInBackground()
                 ->appendOutputTo(storage_path('logs/librefdb-history-sync.log'));
         });
 
