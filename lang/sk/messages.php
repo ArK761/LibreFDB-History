@@ -43,6 +43,8 @@ return [
         'no_token' => 'token nie je zadaný',
         'token_help2' => 'Token iba na čítanie (pokojne vlož celé "Bearer nbt_..."). Uložený zašifrovaný; mení sa iba cez "Zmeniť token". "-" = zmazať.',
         'masked' => 'API token obsahuje *** - to je zamaskovaná kópia z NetBoxu, nie token. Vytvor v NetBoxe nový token a skopíruj ho hneď po vytvorení (celá hodnota sa ukáže iba raz).',
+        'in' => 'je v NetBoxe',
+        'not_in' => 'nie je v NetBoxe',
         'test' => 'Otestovať spojenie s NetBoxom',
         'test_help' => 'Najprv ulož nastavenia.',
         'col' => 'NetBox',

@@ -75,6 +75,8 @@
 
 - NetBox live lookup button at the MAC is a refresh icon.
 
+- Search filter "NetBox": all / in NetBox / not in NetBox (devices unknown to NetBox); combinable with all criteria.
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

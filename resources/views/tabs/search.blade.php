@@ -38,6 +38,16 @@
                         <option value="offline" title="{{ $tipOff }}" @selected($f['state'] === 'offline')>🔴 Offline</option>
                     </select>
                 </div>
+                @if($netboxOn ?? false)
+                    <div class="col-sm-2 form-group">
+                        <label>NetBox</label>
+                        <select name="netbox" class="form-control">
+                            <option value="">{{ $t('search.all') }}</option>
+                            <option value="yes" @selected(($f['netbox'] ?? '') === 'yes')>✔ {{ $t('netbox.in') }}</option>
+                            <option value="no" @selected(($f['netbox'] ?? '') === 'no')>✘ {{ $t('netbox.not_in') }}</option>
+                        </select>
+                    </div>
+                @endif
                 <div class="col-sm-2 form-group">
                     <label>{{ $t('search.new_days') }}</label>
                     <select name="new_days" class="form-control">

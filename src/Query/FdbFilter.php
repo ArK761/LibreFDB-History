@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 class FdbFilter
 {
     public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days', 'has_vlan',
-        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not'];
+        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not', 'netbox'];
 
     /** Apply a criterion as-is, or negated ("everything except") when the ≠ checkbox is ticked. */
     private function maybeNot(Builder $q, string $field, \Closure $criterion): void
@@ -92,6 +92,13 @@ class FdbFilter
                 ['librenms_port_id', 'port_names', ['ifname', 'ifdescr', 'ifalias']]));
         }
         $this->applyVlans($q);
+        if ($v['netbox'] === 'yes' || $v['netbox'] === 'no') {
+            // MAC is (not) in the NetBox index: current state, not deleted in NetBox
+            $exists = fn ($e) => $e->selectRaw('1')->from('netbox_macs')
+                ->whereColumn('netbox_macs.mac_address', 'fdb_entries.mac_address')
+                ->whereNull('netbox_macs.valid_to')->whereNull('netbox_macs.deleted_at');
+            $v['netbox'] === 'yes' ? $q->whereExists($exists) : $q->whereNotExists($exists);
+        }
         if ($v['has_vlan'] === '1') {
             $q->where('vlan', '>', 0); // hide MACs without VLAN
         }
