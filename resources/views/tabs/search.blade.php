@@ -1,4 +1,4 @@
-@php($f = $filter)
+@php $f = $filter; @endphp
 <div class="panel panel-default">
     <div class="panel-body">
         <form method="get" action="{{ url('plugin/librefdb-history') }}">
@@ -61,7 +61,16 @@
                 'offline' => ['state' => 'offline'],
                 'offline5' => ['state' => 'offline', 'older_days' => '5'],
             ] as $label => $q)
-                <a class="btn btn-xs btn-default" href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search'] + $q) }}">{{ $t('search.q_'.$label) }}</a>
+                @php
+                    // keep all current criteria, only add/override the quick one; click again = turn it off
+                    $current = array_filter($f, fn ($v) => $v !== '');
+                    $active = array_intersect_assoc($q, $current) == $q;
+                    $params = $active ? array_diff_key($current, $q) : array_merge($current, $q);
+                @endphp
+                <a class="btn btn-xs {{ $active ? 'btn-primary' : 'btn-default' }}"
+                   href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search'] + $params) }}">
+                    @if($active)<i class="fa fa-check"></i>@endif {{ $t('search.q_'.$label) }}
+                </a>
             @endforeach
         </form>
     </div>

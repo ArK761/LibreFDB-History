@@ -44,6 +44,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- Quick search buttons (Online, Offline, New today...) keep the other criteria (vendor, switch, VLAN...); active button highlighted, click again to turn it off.
 - Switch search also matches the LibreNMS display name (new plugin DB field `device_display`, filled by sync); port search matches description (ifAlias) and ifDescr; search is always case-insensitive.
 - No page flicker while an update or manual synchronization runs: silent background polling, one reload at the end, log hidden while running.
 - Update check no longer uses api.github.com (60 requests/hour limit, "GitHub HTTP 403"); uses public Atom feeds.
