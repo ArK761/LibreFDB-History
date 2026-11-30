@@ -48,6 +48,11 @@
   Also refreshes when entries are deleted/added (e.g. "Delete MACs without VLAN" in another browser tab).
 - Statistics: click the switch count of a VLAN to expand the list of switches in that VLAN (online MAC count each);
   a switch links to the search for that VLAN + switch.
+- Statistics rebuilt: one period for the whole page (default whole history; 365/90/30/7 days, 24 h, now, or calendar),
+  narrowing by switch (with suggestions) and VLAN include/exclude; totals line; per VLAN and per switch:
+  MACs in period, online, offline (all clickable to search); click a switch = statistics of that switch only.
+- Setting "Offline after (minutes)" - free value 1-10080, default 20: a MAC is offline when LibreNMS has not
+  seen it for longer than this (FDB collected every 10 min => 20 min = 2 missed collections).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

@@ -1,31 +1,48 @@
-@php($f = $filter)
+@php
+    $f = $filter;
+    $base = ['tab' => 'stats'] + array_filter([
+        'vlan_in' => $f['vlan_in'], 'vlan_out' => $f['vlan_out'], 'switch' => $f['switch'],
+        'date_from' => $dateFrom, 'date_to' => $dateTo,
+    ]);
+    $periodLabel = fn ($p) => match ($p) { 'all' => $t('stats.all_time'), 'now' => $t('stats.now'), '1' => '24 h', default => $t('stats.days', ['days' => $p]) };
+    $searchLink = fn (array $q) => url('plugin/librefdb-history').'?'.http_build_query(['tab' => 'search'] + array_filter($q));
+@endphp
+
 <div class="panel panel-default">
     <div class="panel-body">
-        <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline">
+        <form method="get" action="{{ url('plugin/librefdb-history') }}">
             <input type="hidden" name="tab" value="stats">
-            <div class="form-group">
-                <label>{{ $t('search.vlan_in') }}</label>
-                <div class="input-group" style="display: inline-table; vertical-align: middle; width: 200px"><input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control librefdb-suggest input-sm" placeholder="100, 200-210" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+            <input type="hidden" name="period" value="{{ $period }}">
+            <div class="row">
+                <div class="col-sm-3 form-group">
+                    <label>{{ $t('col.switch') }}</label>
+                    <div class="input-group"><input name="switch" value="{{ $f['switch'] }}" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="RA_PAV01*"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                </div>
+                <div class="col-sm-3 form-group">
+                    <label>{{ $t('search.vlan_in') }}</label>
+                    <div class="input-group"><input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control librefdb-suggest" data-suggest="vlan" autocomplete="off" placeholder="422, 900"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>{{ $t('search.vlan_out') }}</label>
+                    <div class="input-group"><input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control librefdb-suggest" data-suggest="vlan" autocomplete="off" placeholder="1"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                </div>
+                <div class="col-sm-4 form-group">
+                    <label><i class="fa fa-calendar"></i> {{ $t('stats.from') }} – {{ $t('stats.to') }}</label>
+                    <div style="display: flex; gap: 5px">
+                        <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control">
+                        <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control">
+                    </div>
+                </div>
             </div>
-            <div class="form-group" style="margin-left: 10px">
-                <label>{{ $t('search.vlan_out') }}</label>
-                <div class="input-group" style="display: inline-table; vertical-align: middle; width: 200px"><input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control librefdb-suggest input-sm" placeholder="1, 999" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-filter"></i> {{ $t('stats.apply') }}</button>
+            <a href="{{ url('plugin/librefdb-history') }}?tab=stats" class="btn btn-default btn-sm">{{ $t('search.reset') }}</a>
+            <span class="text-muted small" style="margin-left: 10px">{{ $t('stats.period') }}:</span>
+            <div class="btn-group btn-group-xs">
+                @foreach(\ArK761\LibreFdbHistory\Http\Controllers\HistoryController::STATS_PERIODS as $p)
+                    <a class="btn {{ ! $dateFrom && ! $dateTo && $period === $p ? 'btn-primary' : 'btn-default' }}"
+                       href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(array_diff_key($base, ['date_from' => 1, 'date_to' => 1]) + ['period' => $p]) }}">{{ $periodLabel($p) }}</a>
+                @endforeach
             </div>
-            <div class="form-group" style="margin-left: 10px">
-                <label>{{ $t('stats.period') }}</label>
-                <select name="days" class="form-control input-sm">
-                    @foreach([1, 7, 30, 90, 365, 0] as $d)
-                        <option value="{{ $d }}" @selected($days === $d)>{{ $d === 0 ? $t('stats.all_time') : $t('stats.days', ['days' => $d]) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="form-group" style="margin-left: 10px">
-                <label><i class="fa fa-calendar"></i> {{ $t('stats.from') }}</label>
-                <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control input-sm">
-                <label>{{ $t('stats.to') }}</label>
-                <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control input-sm">
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm" style="margin-left: 10px"><i class="fa fa-filter"></i> {{ $t('stats.apply') }}</button>
         </form>
     </div>
 </div>
@@ -35,60 +52,82 @@
     <div class="alert alert-danger"><strong>DB:</strong> {{ $dbError }}</div>
 @endif
 
+<p>
+    <strong>{{ $dateFrom || $dateTo ? ($dateFrom ? \Illuminate\Support\Carbon::parse($dateFrom)->format('d.m.Y') : '…').' – '.($dateTo ? \Illuminate\Support\Carbon::parse($dateTo)->format('d.m.Y') : '…') : $periodLabel($period) }}</strong>
+    @if($totals)
+        &nbsp;·&nbsp; MAC: <strong>{{ number_format($totals->macs, 0, ',', ' ') }}</strong>
+        &nbsp;<i class="fa fa-circle text-success"></i> {{ number_format($totals->online, 0, ',', ' ') }}
+        &nbsp;<i class="fa fa-circle text-danger"></i> {{ number_format($totals->macs - $totals->online, 0, ',', ' ') }}
+        &nbsp;·&nbsp; VLAN: {{ $totals->vlans }} &nbsp;·&nbsp; {{ $t('stats.switches') }}: {{ $totals->switches }}
+    @endif
+</p>
+
 <div class="row">
-    <div class="col-md-5">
+    <div class="col-md-6">
         <div class="panel panel-default">
             <div class="panel-heading"><i class="fa fa-sitemap"></i> {{ $t('stats.top_vlans') }}</div>
             <table class="table table-condensed table-striped" style="margin-bottom: 0">
-                <thead><tr><th>VLAN</th><th class="text-right"><i class="fa fa-circle text-success"></i> MAC</th><th class="text-right">{{ $t('stats.switches') }}</th><th style="width: 35%"></th></tr></thead>
+                <thead><tr>
+                    <th>VLAN</th>
+                    <th class="text-right">MAC</th>
+                    <th class="text-right"><i class="fa fa-circle text-success"></i></th>
+                    <th class="text-right"><i class="fa fa-circle text-danger"></i></th>
+                    <th class="text-right">{{ $t('stats.switches') }}</th>
+                    <th style="width: 25%"></th>
+                </tr></thead>
                 <tbody>
-                @php($max = max(1, (int) ($vlans->max('macs') ?? 1)))
+                @php $max = max(1, (int) ($vlans->max('macs') ?? 1)); @endphp
                 @forelse($vlans as $v)
                     <tr>
                         <td>
-                            <a href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search', 'vlan_in' => $v->vlan, 'state' => 'online']) }}">{{ $v->vlan ?: '—' }}</a>
+                            <a href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch']]) }}">{{ $v->vlan ?: '—' }}</a>
                             @if($v->vlan_name)<small class="text-muted">{{ $v->vlan_name }}</small>@endif
                         </td>
                         <td class="text-right"><strong>{{ number_format($v->macs, 0, ',', ' ') }}</strong></td>
+                        <td class="text-right"><a class="text-success" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch'], 'state' => 'online']) }}">{{ number_format($v->online, 0, ',', ' ') }}</a></td>
+                        <td class="text-right"><a class="text-danger" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch'], 'state' => 'offline']) }}">{{ number_format($v->macs - $v->online, 0, ',', ' ') }}</a></td>
                         <td class="text-right">
                             <a href="#" class="librefdb-toggle" data-target="librefdb-vsw-{{ $loop->index }}" title="{{ $t('stats.show_switches') }}">
                                 <i class="fa fa-caret-right fa-fw"></i>{{ $v->switches }}
                             </a>
                         </td>
-                        <td><div class="progress" style="margin: 2px 0 0; height: 12px"><div class="progress-bar progress-bar-success" style="width: {{ round($v->macs / $max * 100) }}%"></div></div></td>
+                        <td><div class="progress" style="margin: 2px 0 0; height: 12px">
+                            <div class="progress-bar progress-bar-success" style="width: {{ round($v->online / $max * 100) }}%"></div>
+                            <div class="progress-bar progress-bar-danger" style="width: {{ round(($v->macs - $v->online) / $max * 100) }}%"></div>
+                        </div></td>
                     </tr>
                     <tr id="librefdb-vsw-{{ $loop->index }}" style="display: none">
-                        <td colspan="4" style="background: rgba(0,0,0,.03); padding: 4px 8px 8px 24px">
+                        <td colspan="6" style="background: rgba(0,0,0,.03); padding: 4px 8px 8px 24px">
                             <table class="table table-condensed" style="margin: 0; background: transparent">
                                 @foreach($vlanSwitches[$v->vlan] ?? [] as $sw)
                                     <tr>
-                                        <td><a href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search', 'vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'online']) }}"><i class="fa fa-server fa-fw text-muted"></i> {{ $sw->name }}</a></td>
-                                        <td class="text-right" style="width: 90px"><strong>{{ number_format($sw->macs, 0, ',', ' ') }}</strong> MAC</td>
+                                        <td><a href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(array_diff_key($base, ['switch' => 1]) + ['period' => $period, 'switch' => $sw->name]) }}" title="{{ $t('stats.drill') }}"><i class="fa fa-server fa-fw text-muted"></i> {{ $sw->name }}</a></td>
+                                        <td class="text-right" style="width: 70px"><a href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name]) }}"><strong>{{ number_format($sw->macs, 0, ',', ' ') }}</strong></a></td>
+                                        <td class="text-right" style="width: 60px"><a class="text-success" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'online']) }}"><i class="fa fa-circle"></i> {{ $sw->online }}</a></td>
+                                        <td class="text-right" style="width: 60px"><a class="text-danger" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $sw->name, 'state' => 'offline']) }}"><i class="fa fa-circle"></i> {{ $sw->macs - $sw->online }}</a></td>
                                     </tr>
                                 @endforeach
                             </table>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="text-muted">—</td></tr>
+                    <tr><td colspan="6" class="text-muted">—</td></tr>
                 @endforelse
                 </tbody>
             </table>
         </div>
     </div>
 
-    <div class="col-md-7">
+    <div class="col-md-6">
         <div class="panel panel-default">
-            <div class="panel-heading"><i class="fa fa-exchange"></i> {{ $t('stats.movers') }} <small class="text-muted">{{ $t('stats.movers_help') }}
-                · @if($dateFrom || $dateTo){{ $dateFrom ? \Illuminate\Support\Carbon::parse($dateFrom)->format('d.m.Y') : '…' }} – {{ $dateTo ? \Illuminate\Support\Carbon::parse($dateTo)->format('d.m.Y') : '…' }}@else{{ $days === 0 ? $t('stats.all_time') : $t('stats.days', ['days' => $days]) }}@endif
-            </small></div>
+            <div class="panel-heading"><i class="fa fa-exchange"></i> {{ $t('stats.movers') }} <small class="text-muted">{{ $t('stats.movers_help') }}@if($period === 'now' && ! $dateFrom && ! $dateTo) · 24 h @endif</small></div>
             <table class="table table-condensed table-striped" style="margin-bottom: 0">
                 <thead><tr><th></th><th>MAC</th><th>{{ $t('col.vendor') }}</th><th class="text-right">{{ $t('stats.locations') }}</th><th class="text-right">{{ $t('stats.switches') }}</th><th class="text-right">VLAN</th><th>{{ $t('col.last_seen') }}</th></tr></thead>
                 <tbody>
                 @forelse($movers as $m)
                     <tr>
                         <td><i class="fa fa-circle {{ $m->online ? 'text-success' : 'text-danger' }}"></i></td>
-                        <td><a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $m->mac_address }}"><code>{{ implode(':', str_split($m->mac_address, 2)) }}</code></a></td>
+                        <td><a href="{{ $searchLink(['mac' => $m->mac_address]) }}"><code>{{ implode(':', str_split($m->mac_address, 2)) }}</code></a></td>
                         <td>{{ $m->vendor }}</td>
                         <td class="text-right"><strong>{{ $m->locations }}</strong></td>
                         <td class="text-right">{{ $m->switches }}</td>

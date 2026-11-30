@@ -19,7 +19,8 @@ class PluginSettings
         'retention_days' => 0,       // 0 = keep forever
         'timeline_range' => '7d',    // 24h | 7d | 30d
         'update_check' => 1,         // 1 = check GitHub for new version
-        'skip_no_vlan' => 0,         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
+        'skip_no_vlan' => 0,
+        'offline_after' => 20,       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
 
     public const OPTIONS = [
@@ -31,6 +32,11 @@ class PluginSettings
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];
+
+    /** Limits of free numeric settings. */
+    public const MIN = ['offline_after' => 1];
+
+    public const MAX = ['offline_after' => 10080]; // 1 week in minutes
 
     private static ?array $cache = null;
 
@@ -66,7 +72,7 @@ class PluginSettings
             $value = $input[$key];
             $valid = isset(self::OPTIONS[$key])
                 ? in_array((string) $value, array_map('strval', self::OPTIONS[$key]), true)
-                : (is_numeric($value) && (int) $value >= 0 && (int) $value <= 36500);
+                : (ctype_digit((string) $value) && (int) $value >= (self::MIN[$key] ?? 0) && (int) $value <= (self::MAX[$key] ?? 36500));
             if (! $valid) {
                 $rejected[] = $key;
                 continue;

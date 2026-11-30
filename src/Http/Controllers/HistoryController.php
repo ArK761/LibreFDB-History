@@ -201,62 +201,81 @@ class HistoryController extends Controller
         return ['filter' => $filter->values, 'entries' => $entries, 'dbError' => $error, 'deviceInfo' => $entries ? self::deviceInfo($entries) : []];
     }
 
+    public const STATS_PERIODS = ['all', '365', '90', '30', '7', '1', 'now'];
+
     private function stats(Request $request): array
     {
+        // only switch + VLAN criteria are used on the statistics page
         $filter = FdbFilter::fromRequest($request);
-        $days = (int) $request->query('days', 30);
-        $days = in_array($days, [1, 7, 30, 90, 365, 0], true) ? $days : 30;
-        // calendar range (from - to) has priority over the quick period
+        foreach (['mac', 'vendor', 'port', 'state', 'new_days', 'older_days', 'has_vlan'] as $unused) {
+            $filter->values[$unused] = '';
+        }
+
+        // one period for the whole page, default = whole history
+        $period = (string) $request->query('period', 'all');
+        $period = in_array($period, self::STATS_PERIODS, true) ? $period : 'all';
         $from = self::date($request->query('date_from'));
         $to = self::date($request->query('date_to'));
-        if ($from || $to) {
-            $periodFrom = $from?->startOfDay();
-            $periodTo = $to?->endOfDay();
-        } else {
-            $periodFrom = $days > 0 ? Carbon::now()->subDays($days) : null;
-            $periodTo = null;
-        }
+        $calendar = $from || $to;
+
+        // entry was present at some time inside the period
+        $scope = function ($q, bool $forMovers = false) use ($filter, $period, $from, $to, $calendar) {
+            $filter->apply($q);
+            if ($calendar) {
+                $q->when($from, fn ($w) => $w->where('last_seen', '>=', $from->copy()->startOfDay()))
+                    ->when($to, fn ($w) => $w->where('first_seen', '<=', $to->copy()->endOfDay()));
+            } elseif ($period === 'now') {
+                // movers need some time span -> last 24 h, everything else = online right now
+                $forMovers ? $q->where('last_seen', '>=', Carbon::now()->subDay()) : $q->where('is_online', 1);
+            } elseif ($period !== 'all') {
+                $q->where('last_seen', '>=', Carbon::now()->subDays((int) $period));
+            }
+
+            return $q;
+        };
+
+        $data = ['filter' => $filter->values, 'period' => $period, 'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString(),
+            'vlans' => collect(), 'vlanSwitches' => [], 'movers' => collect(), 'totals' => null, 'dbError' => null];
 
         try {
             $db = DB::connection(P::DB_CONNECTION);
+            $name = 'MAX(COALESCE(NULLIF(device_display, \'\'), NULLIF(device_sysname, \'\'), device_hostname))';
 
-            $vlans = $filter->applyVlans($db->table('fdb_entries')->where('is_online', 1))
+            $data['totals'] = $scope($db->table('fdb_entries'))->selectRaw(
+                'COUNT(DISTINCT mac_address) AS macs, COUNT(DISTINCT CASE WHEN is_online = 1 THEN mac_address END) AS online,
+                 COUNT(DISTINCT vlan) AS vlans, COUNT(DISTINCT librenms_device_id) AS switches')->first();
+
+            $data['vlans'] = $scope($db->table('fdb_entries'))
                 ->select('vlan', $db->raw('MAX(vlan_name) AS vlan_name'),
                     $db->raw('COUNT(DISTINCT mac_address) AS macs'),
-                    $db->raw('COUNT(DISTINCT device_hostname) AS switches'))
-                ->groupBy('vlan')->orderByDesc('macs')->limit(25)->get();
+                    $db->raw('COUNT(DISTINCT CASE WHEN is_online = 1 THEN mac_address END) AS online'),
+                    $db->raw('COUNT(DISTINCT librenms_device_id) AS switches'))
+                ->groupBy('vlan')->orderByDesc('macs')->limit(50)->get();
 
-            // switches per VLAN (for the expandable rows)
-            $vlanSwitches = [];
-            if ($vlans->isNotEmpty()) {
-                foreach ($db->table('fdb_entries')->where('is_online', 1)->whereIn('vlan', $vlans->pluck('vlan')->all())
-                    ->select('vlan', 'librenms_device_id',
-                        $db->raw('MAX(COALESCE(NULLIF(device_display, \'\'), NULLIF(device_sysname, \'\'), device_hostname)) AS name'),
-                        $db->raw('COUNT(DISTINCT mac_address) AS macs'))
+            if ($data['vlans']->isNotEmpty()) {
+                foreach ($scope($db->table('fdb_entries'))->whereIn('vlan', $data['vlans']->pluck('vlan')->all())
+                    ->select('vlan', 'librenms_device_id', $db->raw("$name AS name"),
+                        $db->raw('COUNT(DISTINCT mac_address) AS macs'),
+                        $db->raw('COUNT(DISTINCT CASE WHEN is_online = 1 THEN mac_address END) AS online'))
                     ->groupBy('vlan', 'librenms_device_id')->orderByDesc('macs')->get() as $row) {
-                    $vlanSwitches[$row->vlan][] = $row;
+                    $data['vlanSwitches'][$row->vlan][] = $row;
                 }
             }
 
-            $movers = $filter->applyVlans($db->table('fdb_entries'))
-                // entry was present at some time inside the period
-                ->when($periodFrom, fn ($q) => $q->where('last_seen', '>=', $periodFrom))
-                ->when($periodTo, fn ($q) => $q->where('first_seen', '<=', $periodTo))
+            $data['movers'] = $scope($db->table('fdb_entries'), true)
                 ->select('mac_address', $db->raw('MAX(vendor) AS vendor'),
                     $db->raw('COUNT(*) AS locations'),
-                    $db->raw('COUNT(DISTINCT device_hostname) AS switches'),
+                    $db->raw('COUNT(DISTINCT librenms_device_id) AS switches'),
                     $db->raw('COUNT(DISTINCT vlan) AS vlans'),
                     $db->raw('MAX(is_online) AS online'),
                     $db->raw('MAX(last_seen) AS last_seen'))
                 ->groupBy('mac_address')->having('locations', '>', 1)
                 ->orderByDesc('locations')->orderByDesc('last_seen')->limit(25)->get();
-
-            return ['filter' => $filter->values, 'days' => $days, 'vlans' => $vlans, 'vlanSwitches' => $vlanSwitches, 'movers' => $movers, 'dbError' => null,
-                'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString()];
         } catch (Throwable $e) {
-            return ['filter' => $filter->values, 'days' => $days, 'vlans' => collect(), 'vlanSwitches' => [], 'movers' => collect(), 'dbError' => $e->getMessage(),
-                'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString()];
+            $data['dbError'] = $e->getMessage();
         }
+
+        return $data;
     }
 
     /**

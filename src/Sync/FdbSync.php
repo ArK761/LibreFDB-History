@@ -12,17 +12,11 @@ use Throwable;
  * Reads the FDB from LibreNMS (SELECT only) and writes the history into the plugin DB.
  *
  * LibreNMS keeps FDB rows that are no longer seen and only refreshes ports_fdb.updated_at
- * on every FDB poll. Therefore a MAC is ONLINE when its updated_at matches the newest
- * FDB poll of that device. Rows that disappeared from LibreNMS (device deleted) become OFFLINE.
+ * on every FDB poll. A MAC is ONLINE when LibreNMS saw it within the last "offline_after"
+ * minutes (plugin setting). Rows that disappeared from LibreNMS (device deleted) become OFFLINE.
  */
 class FdbSync
 {
-    /** Seconds of tolerance between rows written by one FDB poll of a device. */
-    private const POLL_TOLERANCE = 120;
-
-    /** A device whose newest FDB poll is older than this is considered not polled -> its MACs offline. */
-    private const STALE_DEVICE_SECONDS = 3600;
-
     private Connection $db;
 
     private array $stats = ['seen' => 0, 'added' => 0, 'went_offline' => 0, 'came_online' => 0];
@@ -139,13 +133,8 @@ class FdbSync
     {
         $libre = DB::connection(); // default LibreNMS connection - SELECT only
 
-        $devicePoll = $libre->table('ports_fdb')
-            ->select('device_id', $libre->raw('MAX(updated_at) AS last_poll'))
-            ->groupBy('device_id')
-            ->pluck('last_poll', 'device_id')
-            ->all();
-
-        $staleBefore = Carbon::now()->subSeconds(self::STALE_DEVICE_SECONDS);
+        // MAC is offline when LibreNMS has not seen it for longer than the configured time
+        $onlineSince = Carbon::now()->subMinutes(max(1, (int) \ArK761\LibreFdbHistory\Support\PluginSettings::get('offline_after')));
 
         $query = $libre->table('ports_fdb AS f')
             ->join('devices AS d', 'd.device_id', '=', 'f.device_id')
@@ -167,9 +156,7 @@ class FdbSync
                 continue;
             }
             $lastSeen = (string) ($r->updated_at ?? $r->created_at ?? Carbon::now());
-            $lastPoll = $devicePoll[$r->device_id] ?? $lastSeen;
-            $online = Carbon::parse($lastPoll)->greaterThan($staleBefore)
-                && Carbon::parse($lastSeen)->diffInSeconds(Carbon::parse($lastPoll), true) <= self::POLL_TOLERANCE;
+            $online = Carbon::parse($lastSeen)->greaterThanOrEqualTo($onlineSince);
 
             yield [
                 'mac' => $mac,

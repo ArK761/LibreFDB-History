@@ -49,6 +49,17 @@
                 </div>
 
                 <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('settings.offline_after') }}</label>
+                    <div class="col-sm-7">
+                        <div class="input-group" style="max-width: 220px">
+                            <input type="number" name="offline_after" min="1" max="10080" step="1" class="form-control" value="{{ $settings['offline_after'] }}">
+                            <span class="input-group-addon">{{ $t('settings.minutes') }}</span>
+                        </div>
+                        <span class="help-block">{{ $t('settings.offline_after_help') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('settings.skip_no_vlan') }}</label>
                     <div class="col-sm-7">
                         <select name="skip_no_vlan" class="form-control">
