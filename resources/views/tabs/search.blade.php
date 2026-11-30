@@ -6,29 +6,29 @@
             <div class="row">
                 <div class="col-sm-3 form-group">
                     <label>MAC</label>
-                    <input name="mac" value="{{ $f['mac'] }}" class="form-control" placeholder="00:11:22 / 0011.22 / 001122">
+                    <div class="input-group"><input name="mac" value="{{ $f['mac'] }}" class="form-control librefdb-suggest" placeholder="00:11:22 / 0011.22 / 001122" data-suggest="mac" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.vendor') }}</label>
-                    <input name="vendor" value="{{ $f['vendor'] }}" class="form-control librefdb-suggest" data-suggest="vendor" list="librefdb-list-vendor" autocomplete="off" placeholder="Dell">
+                    <div class="input-group"><input name="vendor" value="{{ $f['vendor'] }}" class="form-control librefdb-suggest" data-suggest="vendor" autocomplete="off" placeholder="Dell"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.switch') }}</label>
-                    <input name="switch" value="{{ $f['switch'] }}" class="form-control librefdb-suggest" data-suggest="switch" list="librefdb-list-switch" autocomplete="off" placeholder="sw-core* / 10.0.0.1">
+                    <div class="input-group"><input name="switch" value="{{ $f['switch'] }}" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="sw-core* / 10.0.0.1"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.port') }}</label>
-                    <input name="port" value="{{ $f['port'] }}" class="form-control librefdb-suggest" data-suggest="port" list="librefdb-list-port" autocomplete="off" placeholder="Gi1/0/12 / Kancelaria">
+                    <div class="input-group"><input name="port" value="{{ $f['port'] }}" class="form-control librefdb-suggest" data-suggest="port" autocomplete="off" placeholder="Gi1/0/12 / Kancelaria"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
             </div>
             <div class="row">
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('search.vlan_in') }}</label>
-                    <input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control" placeholder="100, 200, 300-310">
+                    <div class="input-group"><input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control librefdb-suggest" placeholder="100, 200, 300-310" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('search.vlan_out') }}</label>
-                    <input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control" placeholder="1, 999">
+                    <div class="input-group"><input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control librefdb-suggest" placeholder="1, 999" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-2 form-group">
                     <label>{{ $t('search.state') }}</label>
@@ -88,37 +88,4 @@
     {{ $entries->links() }}
 @endif
 
-@foreach(['vendor', 'switch', 'port'] as $name)
-    <datalist id="librefdb-list-{{ $name }}"></datalist>
-@endforeach
-<script>
-    (function () {
-        var base = @js(url('plugin/librefdb-history').'?tab=search');
-        document.querySelectorAll('.librefdb-suggest').forEach(function (input) {
-            var list = document.getElementById(input.getAttribute('list'));
-            var timer = null, last = '';
-            input.addEventListener('input', function () {
-                clearTimeout(timer);
-                var q = input.value.trim();
-                if (q === '' || q === last) return;
-                timer = setTimeout(function () {
-                    last = q;
-                    var url = base + '&suggest=' + input.dataset.suggest + '&q=' + encodeURIComponent(q);
-                    var sw = document.querySelector('input[name=switch]');
-                    if (input.dataset.suggest === 'port' && sw && sw.value) url += '&switch=' + encodeURIComponent(sw.value);
-                    fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-                        .then(function (r) { return r.json(); })
-                        .then(function (items) {
-                            list.innerHTML = '';
-                            items.forEach(function (it) {
-                                var o = document.createElement('option');
-                                o.value = it.value;
-                                if (it.label !== it.value) o.label = it.label;
-                                list.appendChild(o);
-                            });
-                        }).catch(function () {});
-                }, 250);
-            });
-        });
-    })();
-</script>
+@include('librefdb-history::partials.suggest')

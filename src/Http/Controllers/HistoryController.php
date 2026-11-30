@@ -40,7 +40,7 @@ class HistoryController extends Controller
         }
 
         // predictive search suggestions (switch / port / vendor) from the plugin DB
-        if (in_array($request->query('suggest'), ['switch', 'port', 'vendor'], true)) {
+        if (in_array($request->query('suggest'), ['switch', 'port', 'vendor', 'mac', 'vlan'], true)) {
             return response()->json($this->suggest($request->query('suggest'), (string) $request->query('q', ''), (string) $request->query('switch', '')));
         }
 
@@ -263,23 +263,52 @@ class HistoryController extends Controller
     private function suggest(string $field, string $q, string $switch): array
     {
         $q = trim($q);
-        if ($q === '' || mb_strlen($q) > 100) {
+        if (mb_strlen($q) > 100) {
             return [];
         }
+        $limit = $q === '' ? 50 : 15; // empty = full list (dropdown arrow)
         $like = '%'.str_replace(['\\', '%', '_', '*'], ['\\\\', '\\%', '\\_', '%'], mb_strtolower($q)).'%';
         $db = DB::connection(P::DB_CONNECTION);
         $out = [];
-        $add = function (?string $value, string $suffix = '') use (&$out): void {
-            if ($value !== null && $value !== '' && ! isset($out[mb_strtolower($value)]) && count($out) < 15) {
+        $add = function (?string $value, string $suffix = '') use (&$out, &$limit): void {
+            if ($value !== null && $value !== '' && ! isset($out[mb_strtolower($value)]) && count($out) < $limit) {
                 $out[mb_strtolower($value)] = ['value' => $value, 'label' => $value.$suffix];
             }
         };
 
         try {
+            if ($field === 'mac') {
+                $hex = strtolower(preg_replace('/[^0-9a-fA-F]/', '', $q));
+                foreach ($db->table('fdb_entries')->when($hex !== '', fn ($w) => $w->where('mac_address', 'like', "%$hex%"))
+                    ->groupBy('mac_address')->orderByRaw('MAX(last_seen) DESC')->limit($limit)
+                    ->select('mac_address', $db->raw('MAX(vendor) AS vendor'))->get() as $m) {
+                    $mac = implode(':', str_split($m->mac_address, 2));
+                    $add($mac, $m->vendor ? "  ($m->vendor)" : '');
+                }
+
+                return array_values($out);
+            }
+
+            if ($field === 'vlan') {
+                // list field "100, 200, 3": suggest for the last item, keep the ones before
+                $parts = preg_split('/\s*,\s*/', $q);
+                $last = trim((string) array_pop($parts));
+                $prefix = $parts ? implode(', ', $parts).', ' : '';
+                $limit = 50;
+                foreach ($db->table('fdb_entries')->when($last !== '', fn ($w) => $w->where(fn ($x) => $x
+                        ->whereRaw('CAST(vlan AS CHAR) LIKE ?', [$last.'%'])->orWhereRaw('LOWER(vlan_name) LIKE ?', ['%'.mb_strtolower($last).'%'])))
+                    ->groupBy('vlan')->orderByRaw('COUNT(*) DESC')->limit(50)
+                    ->select('vlan', $db->raw('MAX(vlan_name) AS vlan_name'), $db->raw('COUNT(DISTINCT mac_address) AS macs'))->get() as $v) {
+                    $out[] = ['value' => $prefix.$v->vlan, 'label' => $v->vlan.($v->vlan_name ? ' – '.$v->vlan_name : '').' ('.number_format($v->macs, 0, ',', ' ').' MAC)'];
+                }
+
+                return $out;
+            }
+
             if ($field === 'vendor') {
                 // only vendors that have FDB entries in the plugin DB
                 foreach ($db->table('fdb_entries')->whereRaw('LOWER(vendor) LIKE ?', [$like])
-                    ->distinct()->orderBy('vendor')->limit(15)->pluck('vendor') as $v) {
+                    ->groupBy('vendor')->orderByRaw('COUNT(*) DESC')->limit($limit)->pluck('vendor') as $v) {
                     $add($v);
                 }
             } elseif ($field === 'switch') {
@@ -287,9 +316,17 @@ class HistoryController extends Controller
                     ->orWhereRaw('LOWER(sysname) LIKE ?', [$like])->orWhereRaw('LOWER(hostname) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(ip) LIKE ?', [$like]))
                     ->whereExists(fn ($e) => $e->selectRaw(1)->from('fdb_entries')->whereColumn('fdb_entries.librenms_device_id', 'devices.librenms_device_id'))
-                    ->orderByRaw('deleted_at IS NOT NULL')->orderBy('display')->orderBy('sysname')->limit(30)->get() as $d) {
+                    ->orderByRaw('deleted_at IS NOT NULL')->orderBy('display')->orderBy('sysname')->limit(300)->get() as $d) {
                     $name = $d->display ?: ($d->sysname ?: $d->hostname);
                     $add($name, $d->deleted_at ? ' ('.\ArK761\LibreFdbHistory\Support\T::get('device.deleted').')' : '');
+                }
+                // fallback: names stored directly on FDB entries (works even before the devices table is filled)
+                foreach ($db->table('fdb_entries')
+                    ->where(fn ($w) => $w->whereRaw('LOWER(device_display) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(device_sysname) LIKE ?', [$like])->orWhereRaw('LOWER(device_hostname) LIKE ?', [$like]))
+                    ->select('device_display', 'device_sysname', 'device_hostname')->distinct()
+                    ->orderBy('device_display')->orderBy('device_sysname')->limit(300)->get() as $d) {
+                    $add($d->device_display ?: ($d->device_sysname ?: $d->device_hostname));
                 }
                 foreach ($db->table('device_names')->whereNotNull('valid_to')
                     ->whereExists(fn ($e) => $e->selectRaw(1)->from('fdb_entries')->whereColumn('fdb_entries.librenms_device_id', 'device_names.librenms_device_id'))

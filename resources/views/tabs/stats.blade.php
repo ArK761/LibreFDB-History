@@ -5,11 +5,11 @@
             <input type="hidden" name="tab" value="stats">
             <div class="form-group">
                 <label>{{ $t('search.vlan_in') }}</label>
-                <input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control input-sm" placeholder="100, 200-210">
+                <div class="input-group" style="display: inline-table; vertical-align: middle; width: 200px"><input name="vlan_in" value="{{ $f['vlan_in'] }}" class="form-control librefdb-suggest input-sm" placeholder="100, 200-210" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
             </div>
             <div class="form-group" style="margin-left: 10px">
                 <label>{{ $t('search.vlan_out') }}</label>
-                <input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control input-sm" placeholder="1, 999">
+                <div class="input-group" style="display: inline-table; vertical-align: middle; width: 200px"><input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control librefdb-suggest input-sm" placeholder="1, 999" data-suggest="vlan" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
             </div>
             <div class="form-group" style="margin-left: 10px">
                 <label>{{ $t('stats.period') }}</label>
@@ -86,3 +86,5 @@
         </div>
     </div>
 </div>
+
+@include('librefdb-history::partials.suggest')

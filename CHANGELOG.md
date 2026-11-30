@@ -38,6 +38,8 @@
 - Search by former switch/port names.
 - Predictive search (suggestions while typing) for Switch, Port and Vendor; vendors from the plugin DB first,
   (only values present in the plugin DB).
+- Dropdown arrow and full list on every search field (MAC, vendor, switch, port, VLAN include/exclude, also on
+  the Statistics tab); typing narrows the list. VLAN suggestions show name and MAC count and append to the list.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
