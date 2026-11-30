@@ -277,29 +277,22 @@ class HistoryController extends Controller
 
         try {
             if ($field === 'vendor') {
-                // vendors present in the plugin DB first ...
+                // only vendors that have FDB entries in the plugin DB
                 foreach ($db->table('fdb_entries')->whereRaw('LOWER(vendor) LIKE ?', [$like])
                     ->distinct()->orderBy('vendor')->limit(15)->pluck('vendor') as $v) {
                     $add($v);
-                }
-                // ... then every vendor known to LibreNMS (OUI list, read only)
-                try {
-                    foreach (DB::connection()->table('vendor_ouis')->whereRaw('LOWER(vendor) LIKE ?', [$like])
-                        ->distinct()->orderBy('vendor')->limit(30)->pluck('vendor') as $v) {
-                        $add($v);
-                    }
-                } catch (Throwable) {
-                    // OUI table not available
                 }
             } elseif ($field === 'switch') {
                 foreach ($db->table('devices')->where(fn ($w) => $w->whereRaw('LOWER(display) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(sysname) LIKE ?', [$like])->orWhereRaw('LOWER(hostname) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(ip) LIKE ?', [$like]))
+                    ->whereExists(fn ($e) => $e->selectRaw(1)->from('fdb_entries')->whereColumn('fdb_entries.librenms_device_id', 'devices.librenms_device_id'))
                     ->orderByRaw('deleted_at IS NOT NULL')->orderBy('display')->orderBy('sysname')->limit(30)->get() as $d) {
                     $name = $d->display ?: ($d->sysname ?: $d->hostname);
                     $add($name, $d->deleted_at ? ' ('.\ArK761\LibreFdbHistory\Support\T::get('device.deleted').')' : '');
                 }
                 foreach ($db->table('device_names')->whereNotNull('valid_to')
+                    ->whereExists(fn ($e) => $e->selectRaw(1)->from('fdb_entries')->whereColumn('fdb_entries.librenms_device_id', 'device_names.librenms_device_id'))
                     ->where(fn ($w) => $w->whereRaw('LOWER(display) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(sysname) LIKE ?', [$like])->orWhereRaw('LOWER(hostname) LIKE ?', [$like]))
                     ->limit(30)->get() as $n) {
@@ -308,6 +301,7 @@ class HistoryController extends Controller
             } else { // port: description first, then names; optionally only on the chosen switch
                 $ports = $db->table('ports')
                     ->where(fn ($w) => $w->whereRaw('LOWER(ifalias) LIKE ?', [$like])->orWhereRaw('LOWER(ifname) LIKE ?', [$like]))
+                    ->whereExists(fn ($e) => $e->selectRaw(1)->from('fdb_entries')->whereColumn('fdb_entries.librenms_port_id', 'ports.librenms_port_id'))
                     ->when($switch !== '', function ($w) use ($db, $switch): void {
                         $sl = '%'.mb_strtolower($switch).'%';
                         $w->whereIn('librenms_device_id', $db->table('devices')->select('librenms_device_id')

@@ -37,13 +37,14 @@
   switches deleted in LibreNMS stay (deleted_at). Tables show "deleted in LibreNMS" and "formerly: ...".
 - Search by former switch/port names.
 - Predictive search (suggestions while typing) for Switch, Port and Vendor; vendors from the plugin DB first,
-  then all vendors known to LibreNMS (OUI list).
+  (only values present in the plugin DB).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- Predictive search suggests only values that have FDB entries in the plugin DB (no vendors from the LibreNMS OUI list, no switches/ports without entries).
 - Quick search buttons (Online, Offline, New today...) keep the other criteria (vendor, switch, VLAN...); active button highlighted, click again to turn it off.
 - Switch search also matches the LibreNMS display name (new plugin DB field `device_display`, filled by sync); port search matches description (ifAlias) and ifDescr; search is always case-insensitive.
 - No page flicker while an update or manual synchronization runs: silent background polling, one reload at the end, log hidden while running.
