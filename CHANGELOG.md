@@ -78,6 +78,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- NetBox token could be overwritten by the browser password auto-fill when saving other settings ("invalid token"). The token field is now sent only after clicking "Change token" and is not a password field.
 - Settings error now names the invalid field(s) and highlights them; NetBox token accepts any visible characters (spaces, line breaks and quotes from copy & paste are removed).
 - Missing English text for "Hide MACs without VLAN" (showed translation key).
 - Predictive search suggests only values that have FDB entries in the plugin DB (no vendors from the LibreNMS OUI list, no switches/ports without entries).

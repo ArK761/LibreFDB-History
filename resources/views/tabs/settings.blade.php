@@ -125,9 +125,18 @@
                 <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('netbox.token') }}</label>
                     <div class="col-sm-7">
-                        <input name="netbox_token" type="password" class="form-control" value="" autocomplete="new-password"
-                               placeholder="{{ $tokenMask !== '' ? $tokenMask : 'nbt_xxxx.yyyy' }}">
-                        <span class="help-block">{{ $t('netbox.token_help') }}</span>
+                        {{-- The token field is only sent when "Change token" is clicked, so the browser
+                             can never overwrite the stored token with an auto-filled password. --}}
+                        <div class="librefdb-token-view">
+                            <code>{{ $tokenMask !== '' ? $tokenMask : $t('netbox.no_token') }}</code>
+                            <button type="button" class="btn btn-default btn-xs librefdb-token-edit"><i class="fa fa-pencil"></i> {{ $t('netbox.change_token') }}</button>
+                        </div>
+                        <div class="librefdb-token-input" style="display: none">
+                            <input name="netbox_token" type="text" class="form-control" value="" disabled
+                                   autocomplete="off" data-lpignore="true" spellcheck="false"
+                                   style="-webkit-text-security: disc; font-family: monospace" placeholder="nbt_xxxx.yyyy">
+                        </div>
+                        <span class="help-block">{{ $t('netbox.token_help2') }}</span>
                     </div>
                 </div>
                 <div class="form-group">
@@ -243,6 +252,16 @@
 </div>
 
 <script>
+    document.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.librefdb-token-edit');
+        if (!b) return;
+        var box = b.closest('.col-sm-7'), input = box.querySelector('input[name=netbox_token]');
+        box.querySelector('.librefdb-token-view').style.display = 'none';
+        box.querySelector('.librefdb-token-input').style.display = '';
+        input.disabled = false;
+        input.focus();
+    });
+
     // add / remove rows of a list setting (custom fields, endpoints)
     document.addEventListener('click', function (ev) {
         var add = ev.target.closest('.librefdb-list-add'), del = ev.target.closest('.librefdb-list-del');
