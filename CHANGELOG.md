@@ -12,5 +12,12 @@
 - Updates tab: checks GitHub (latest release, or latest commit on main) and updates the plugin from the web
   in the background (download, DB migrations, LibreNMS route cache refresh) with a live log.
 
+- FDB synchronization (`lnms librefdb:sync`): reads ports_fdb/devices/ports/vlans/vendor_ouis from LibreNMS
+  (SELECT only) and writes entries, online/offline state and timeline segments into the plugin DB.
+  Runs automatically via the LibreNMS scheduler (interval from plugin settings) and can be started from the web.
+- Overview tab: counters (total / online / offline / new today) and list of all FDB entries from the plugin DB.
+- Synchronization tab: last runs with statistics, "Run now" button with live log.
+- Automatic plugin DB schema update (no manual `librefdb:install` after updates).
+
 ### Fixed
 - Menu entry no longer uses a named route (stale LibreNMS route cache crashed every page).

@@ -1,6 +1,67 @@
+@if($manual['running'])
+    <meta http-equiv="refresh" content="3">
+@endif
+
 <div class="panel panel-default">
     <div class="panel-body">
         <p>{{ $t('sync.intro') }}</p>
-        <p class="text-muted"><i class="fa fa-info-circle"></i> {{ $t('coming_soon') }}</p>
+        <p>
+            <i class="fa fa-clock-o"></i> {{ $t('sync.automatic', ['minutes' => $settings['sync_interval']]) }}
+            <br><small class="text-muted">{{ $t('sync.scheduler_hint') }}</small>
+        </p>
+        @if($isAdmin)
+            @if($manual['running'])
+                <span class="btn btn-default disabled"><i class="fa fa-spinner fa-spin"></i> {{ $t('sync.running') }}</span>
+            @else
+                <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=sync" style="display: inline">
+                    @csrf
+                    <input type="hidden" name="action" value="run">
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-play"></i> {{ $t('sync.run_now') }}</button>
+                </form>
+            @endif
+        @endif
+    </div>
+</div>
+
+@if($manual['log'] !== '')
+    <div class="panel {{ $manual['exit'] === 0 ? 'panel-success' : ($manual['running'] ? 'panel-info' : 'panel-danger') }}">
+        <div class="panel-heading">{{ $t('sync.manual_log') }}</div>
+        <div class="panel-body"><pre style="max-height: 250px; overflow: auto; font-size: 11px">{{ $manual['log'] }}</pre></div>
+    </div>
+@endif
+
+<div class="panel panel-default">
+    <div class="panel-heading">{{ $t('sync.history') }}</div>
+    <div class="table-responsive">
+        <table class="table table-condensed table-striped" style="margin-bottom: 0">
+            <thead>
+            <tr>
+                <th>{{ $t('sync.started') }}</th>
+                <th>{{ $t('sync.duration') }}</th>
+                <th>{{ $t('sync.status') }}</th>
+                <th class="text-right">{{ $t('sync.seen') }}</th>
+                <th class="text-right">{{ $t('sync.added') }}</th>
+                <th class="text-right"><i class="fa fa-circle text-success"></i> {{ $t('sync.came_online') }}</th>
+                <th class="text-right"><i class="fa fa-circle text-danger"></i> {{ $t('sync.went_offline') }}</th>
+                <th>{{ $t('sync.message') }}</th>
+            </tr>
+            </thead>
+            <tbody>
+            @forelse($runs as $r)
+                <tr>
+                    <td>{{ \Illuminate\Support\Carbon::parse($r->started_at)->format('d.m.Y H:i:s') }}</td>
+                    <td>{{ $r->finished_at ? \Illuminate\Support\Carbon::parse($r->started_at)->diffInSeconds(\Illuminate\Support\Carbon::parse($r->finished_at), true).' s' : '…' }}</td>
+                    <td><span class="label label-{{ $r->status === 'ok' ? 'success' : ($r->status === 'error' ? 'danger' : 'info') }}">{{ $r->status }}</span></td>
+                    <td class="text-right">{{ $r->seen }}</td>
+                    <td class="text-right">{{ $r->added }}</td>
+                    <td class="text-right">{{ $r->came_online }}</td>
+                    <td class="text-right">{{ $r->went_offline }}</td>
+                    <td><small>{{ $r->message }}</small></td>
+                </tr>
+            @empty
+                <tr><td colspan="8" class="text-muted">{{ $t('overview.never') }}</td></tr>
+            @endforelse
+            </tbody>
+        </table>
     </div>
 </div>

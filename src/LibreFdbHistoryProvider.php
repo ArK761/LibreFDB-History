@@ -3,6 +3,10 @@
 namespace ArK761\LibreFdbHistory;
 
 use ArK761\LibreFdbHistory\Console\InstallCommand;
+use ArK761\LibreFdbHistory\Console\SyncCommand;
+use ArK761\LibreFdbHistory\Support\PluginSettings;
+use ArK761\LibreFdbHistory\Support\Schema;
+use Illuminate\Console\Scheduling\Schedule;
 use ArK761\LibreFdbHistory\Hooks\MenuEntry;
 use ArK761\LibreFdbHistory\Hooks\Settings;
 use Illuminate\Support\ServiceProvider;
@@ -14,7 +18,7 @@ class LibreFdbHistoryProvider extends ServiceProvider
 {
     public const PLUGIN_NAME = 'librefdb-history';
 
-    public const VERSION = '0.0.3';
+    public const VERSION = '0.0.4';
 
     /** Name of the Laravel DB connection pointing to the plugin's own database. */
     public const DB_CONNECTION = 'librefdb';
@@ -39,9 +43,8 @@ class LibreFdbHistoryProvider extends ServiceProvider
 
     public function boot(PluginManagerInterface $pluginManager): void
     {
-        if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class]);
-        }
+        // Registered also for web requests: the automatic DB update calls librefdb:install via Artisan.
+        $this->commands([InstallCommand::class, SyncCommand::class]);
 
         // Hooks must always be published, otherwise LibreNMS removes the plugin from the UI.
         $pluginManager->publishHook(self::PLUGIN_NAME, MenuEntryHook::class, MenuEntry::class);
@@ -49,6 +52,18 @@ class LibreFdbHistoryProvider extends ServiceProvider
 
         if (! $pluginManager->pluginEnabled(self::PLUGIN_NAME)) {
             return;
+        }
+
+        // Automatic synchronization (LibreNMS scheduler runs every minute).
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $minutes = max(1, (int) PluginSettings::get('sync_interval'));
+            $schedule->command('librefdb:sync')->cron("*/$minutes * * * *")->runInBackground()
+                ->appendOutputTo(storage_path('logs/librefdb-history-sync.log'));
+        });
+
+        // Keep the plugin DB schema up to date automatically (web requests only; CLI uses librefdb:install / sync).
+        if (! $this->app->runningInConsole()) {
+            Schema::ensureUpToDate();
         }
 
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');

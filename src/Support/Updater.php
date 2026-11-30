@@ -17,8 +17,6 @@ class Updater
 
     public const REPO = 'ArK761/LibreFDB-History';
 
-    private const DONE_MARKER = '__LIBREFDB_UPDATE_EXIT__';
-
     /** @return array{version: string, reference: string} */
     public static function installed(): array
     {
@@ -95,18 +93,7 @@ class Updater
     /** @return array{running: bool, exit: ?int, log: string} */
     public static function status(): array
     {
-        $file = self::logFile();
-        if (! is_file($file)) {
-            return ['running' => false, 'exit' => null, 'log' => ''];
-        }
-        $log = (string) file_get_contents($file);
-        if (preg_match('/'.self::DONE_MARKER.' (\d+)/', $log, $m)) {
-            return ['running' => false, 'exit' => (int) $m[1], 'log' => $log];
-        }
-        // safety: a log untouched for 30 min is not running any more
-        $running = time() - filemtime($file) < 1800;
-
-        return ['running' => $running, 'exit' => $running ? null : 1, 'log' => $log];
+        return Background::status(self::logFile());
     }
 
     /** Start the update in the background. */
@@ -116,23 +103,15 @@ class Updater
             return false;
         }
 
-        $base = base_path();
-        $php = PHP_BINARY && ! str_contains(PHP_BINARY, 'fpm') ? PHP_BINARY : 'php';
-        $home = function_exists('posix_getpwuid') ? (posix_getpwuid(posix_geteuid())['dir'] ?? $base) : $base;
-
-        $steps = [
+        $php = Background::php();
+        Background::run([
             'echo "=== 1/3 Download '.$version.' ==="',
             "$php lnms plugin:add ".self::PACKAGE." $version",
-            'echo "=== 2/3 Database migrations ==="',
+            'echo "=== 2/3 Database update ==="',
             "$php lnms librefdb:install",
             'echo "=== 3/3 Refresh LibreNMS caches ==="',
             "$php artisan route:cache",
-        ];
-        $script = 'cd '.escapeshellarg($base).' && { '.implode(' && ', $steps).'; }; echo "'.self::DONE_MARKER.' $?"';
-
-        $env = 'HOME='.escapeshellarg($home).' PATH=/usr/local/bin:/usr/bin:/bin COMPOSER_NO_INTERACTION=1';
-        file_put_contents(self::logFile(), '['.date('Y-m-d H:i:s')."] Update started\n");
-        exec("$env nohup sh -c ".escapeshellarg($script).' >> '.escapeshellarg(self::logFile()).' 2>&1 &');
+        ], self::logFile(), 'Update started');
         Cache::forget('librefdb-history.latest');
 
         return true;

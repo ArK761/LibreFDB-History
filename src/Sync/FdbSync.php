@@ -1,0 +1,303 @@
+<?php
+
+namespace ArK761\LibreFdbHistory\Sync;
+
+use ArK761\LibreFdbHistory\LibreFdbHistoryProvider as P;
+use Illuminate\Database\Connection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Reads the FDB from LibreNMS (SELECT only) and writes the history into the plugin DB.
+ *
+ * LibreNMS keeps FDB rows that are no longer seen and only refreshes ports_fdb.updated_at
+ * on every FDB poll. Therefore a MAC is ONLINE when its updated_at matches the newest
+ * FDB poll of that device. Rows that disappeared from LibreNMS (device deleted) become OFFLINE.
+ */
+class FdbSync
+{
+    /** Seconds of tolerance between rows written by one FDB poll of a device. */
+    private const POLL_TOLERANCE = 120;
+
+    /** A device whose newest FDB poll is older than this is considered not polled -> its MACs offline. */
+    private const STALE_DEVICE_SECONDS = 3600;
+
+    private Connection $db;
+
+    private array $stats = ['seen' => 0, 'added' => 0, 'went_offline' => 0, 'came_online' => 0];
+
+    public function __construct()
+    {
+        $this->db = DB::connection(P::DB_CONNECTION);
+    }
+
+    /** @return array{seen: int, added: int, went_offline: int, came_online: int} */
+    public function run(?callable $out = null): array
+    {
+        $out ??= fn (string $m) => null;
+        $now = Carbon::now();
+        $runId = $this->db->table('sync_runs')->insertGetId(['started_at' => $now, 'status' => 'running']);
+
+        try {
+            $vendors = $this->vendorLookup();
+            $existing = $this->loadExisting();
+            $out('Plugin DB entries: '.count($existing));
+
+            $seenIds = [];
+            $lastSeenUpdates = []; // last_seen => [ids]
+
+            foreach ($this->readLibreNms() as $row) {
+                $this->stats['seen']++;
+                $key = self::identity($row['mac'], $row['hostname'], $row['ifname'], $row['vlan']);
+                $entry = $existing[$key] ?? null;
+
+                if ($entry === null) {
+                    $id = $this->insertEntry($row, $vendors);
+                    $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'last_seen' => $row['last_seen']];
+                    $seenIds[$id] = true;
+                    $this->stats['added']++;
+                    continue;
+                }
+
+                $seenIds[$entry['id']] = true;
+                $this->refreshEntry($entry['id'], $row);
+
+                if ($row['online'] && ! $entry['is_online']) {
+                    $this->setState($entry['id'], 'online', $row['last_seen']);
+                    $this->stats['came_online']++;
+                } elseif (! $row['online'] && $entry['is_online']) {
+                    $this->setState($entry['id'], 'offline', $row['last_seen']);
+                    $this->stats['went_offline']++;
+                } elseif ($row['last_seen'] !== $entry['last_seen']) {
+                    $lastSeenUpdates[$row['last_seen']][] = $entry['id'];
+                }
+            }
+
+            foreach ($lastSeenUpdates as $lastSeen => $ids) {
+                foreach (array_chunk($ids, 1000) as $chunk) {
+                    $this->db->table('fdb_entries')->whereIn('id', $chunk)->update(['last_seen' => $lastSeen, 'updated_at' => $now]);
+                }
+            }
+
+            // Online in plugin DB but gone from LibreNMS (e.g. device deleted) -> offline.
+            $gone = [];
+            foreach ($existing as $entry) {
+                if ($entry['is_online'] && ! isset($seenIds[$entry['id']])) {
+                    $gone[] = $entry;
+                }
+            }
+            if ($this->stats['seen'] === 0 && count($gone) > 0) {
+                throw new \RuntimeException('LibreNMS returned no FDB rows - refusing to mark everything offline.');
+            }
+            foreach ($gone as $entry) {
+                $this->setState($entry['id'], 'offline', $entry['last_seen']);
+                $this->stats['went_offline']++;
+            }
+
+            $this->db->table('sync_runs')->where('id', $runId)->update(['status' => 'ok', 'finished_at' => Carbon::now()] + $this->stats);
+            $out(sprintf('Seen %d, added %d, came online %d, went offline %d',
+                $this->stats['seen'], $this->stats['added'], $this->stats['came_online'], $this->stats['went_offline']));
+
+            return $this->stats;
+        } catch (Throwable $e) {
+            $this->db->table('sync_runs')->where('id', $runId)->update(
+                ['status' => 'error', 'finished_at' => Carbon::now(), 'message' => mb_substr($e->getMessage(), 0, 2000)] + $this->stats
+            );
+            throw $e;
+        }
+    }
+
+    public static function identity(string $mac, string $hostname, string $ifname, int $vlan): string
+    {
+        return "$mac|".mb_strtolower($hostname)."|$ifname|$vlan";
+    }
+
+    /** Read-only query against the LibreNMS database. */
+    private function readLibreNms(): \Generator
+    {
+        $libre = DB::connection(); // default LibreNMS connection - SELECT only
+
+        $devicePoll = $libre->table('ports_fdb')
+            ->select('device_id', $libre->raw('MAX(updated_at) AS last_poll'))
+            ->groupBy('device_id')
+            ->pluck('last_poll', 'device_id')
+            ->all();
+
+        $staleBefore = Carbon::now()->subSeconds(self::STALE_DEVICE_SECONDS);
+
+        $query = $libre->table('ports_fdb AS f')
+            ->join('devices AS d', 'd.device_id', '=', 'f.device_id')
+            ->leftJoin('ports AS p', 'p.port_id', '=', 'f.port_id')
+            ->leftJoin('vlans AS v', function ($join): void {
+                $join->on('v.device_id', '=', 'f.device_id')->on('v.vlan_vlan', '=', 'f.vlan');
+            })
+            ->select([
+                'f.ports_fdb_id', 'f.mac_address', 'f.vlan', 'f.device_id', 'f.port_id', 'f.created_at', 'f.updated_at',
+                'd.hostname', 'd.sysName', 'd.ip',
+                'p.ifName', 'p.ifDescr', 'p.ifAlias',
+                'v.vlan_name',
+            ])
+            ->orderBy('f.ports_fdb_id');
+
+        foreach ($query->lazy(2000) as $r) {
+            $mac = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $r->mac_address));
+            if (strlen($mac) !== 12) {
+                continue;
+            }
+            $lastSeen = (string) ($r->updated_at ?? $r->created_at ?? Carbon::now());
+            $lastPoll = $devicePoll[$r->device_id] ?? $lastSeen;
+            $online = Carbon::parse($lastPoll)->greaterThan($staleBefore)
+                && Carbon::parse($lastSeen)->diffInSeconds(Carbon::parse($lastPoll), true) <= self::POLL_TOLERANCE;
+
+            yield [
+                'mac' => $mac,
+                'vlan' => (int) ($r->vlan ?? 0),
+                'vlan_name' => $r->vlan_name,
+                'hostname' => (string) $r->hostname,
+                'sysname' => $r->sysName,
+                'ip' => self::ip($r->ip, (string) $r->hostname),
+                'ifname' => (string) ($r->ifName ?? $r->ifDescr ?? ''),
+                'ifdescr' => $r->ifDescr,
+                'ifalias' => $r->ifAlias,
+                'device_id' => (int) $r->device_id,
+                'port_id' => $r->port_id ? (int) $r->port_id : null,
+                'first_seen' => (string) ($r->created_at ?? $lastSeen),
+                'last_seen' => $lastSeen,
+                'online' => $online,
+            ];
+        }
+    }
+
+    private static function ip(mixed $binary, string $hostname): ?string
+    {
+        if (is_string($binary) && $binary !== '') {
+            $ip = @inet_ntop($binary);
+            if ($ip !== false) {
+                return $ip;
+            }
+            if (filter_var($binary, FILTER_VALIDATE_IP)) {
+                return $binary;
+            }
+        }
+
+        return filter_var($hostname, FILTER_VALIDATE_IP) ? $hostname : null;
+    }
+
+    /** @return array<string, array{id: int, is_online: bool, last_seen: string}> */
+    private function loadExisting(): array
+    {
+        $map = [];
+        $this->db->table('fdb_entries')
+            ->select(['id', 'mac_address', 'device_hostname', 'port_ifname', 'vlan', 'is_online', 'last_seen'])
+            ->orderBy('id')
+            ->lazy(5000)
+            ->each(function ($e) use (&$map): void {
+                $map[self::identity($e->mac_address, $e->device_hostname, $e->port_ifname, (int) $e->vlan)] = [
+                    'id' => (int) $e->id,
+                    'is_online' => (bool) $e->is_online,
+                    'last_seen' => (string) $e->last_seen,
+                ];
+            });
+
+        return $map;
+    }
+
+    /** Vendor by OUI, from LibreNMS vendor_ouis (read-only). */
+    private function vendorLookup(): \Closure
+    {
+        $cache = [];
+
+        return function (string $mac) use (&$cache): ?string {
+            $oui = substr($mac, 0, 6);
+            if (! array_key_exists($oui, $cache)) {
+                try {
+                    $rows = DB::connection()->table('vendor_ouis')->where('oui', 'like', "$oui%")
+                        ->orderByRaw('LENGTH(oui) DESC')->pluck('vendor', 'oui')->all();
+                } catch (Throwable) {
+                    $rows = [];
+                }
+                $cache[$oui] = $rows;
+            }
+            foreach ($cache[$oui] as $prefix => $vendor) {
+                if (str_starts_with($mac, strtolower((string) $prefix))) {
+                    return $vendor;
+                }
+            }
+
+            return null;
+        };
+    }
+
+    private function insertEntry(array $row, \Closure $vendors): int
+    {
+        $now = Carbon::now();
+        $id = $this->db->table('fdb_entries')->insertGetId([
+            'mac_address' => $row['mac'],
+            'vendor' => $vendors($row['mac']),
+            'device_hostname' => $row['hostname'],
+            'device_sysname' => $row['sysname'],
+            'device_ip' => $row['ip'],
+            'port_ifname' => $row['ifname'],
+            'port_ifdescr' => $row['ifdescr'],
+            'port_ifalias' => $row['ifalias'],
+            'vlan' => $row['vlan'],
+            'vlan_name' => $row['vlan_name'],
+            'is_online' => $row['online'],
+            'first_seen' => $row['first_seen'],
+            'last_seen' => $row['last_seen'],
+            'offline_since' => $row['online'] ? null : $row['last_seen'],
+            'librenms_device_id' => $row['device_id'],
+            'librenms_port_id' => $row['port_id'],
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        // Timeline from what LibreNMS knows: online from first seen to last seen, then offline.
+        $this->db->table('fdb_segments')->insert([
+            'fdb_entry_id' => $id, 'state' => 'online', 'started_at' => $row['first_seen'],
+            'ended_at' => $row['online'] ? null : $row['last_seen'],
+        ]);
+        if (! $row['online']) {
+            $this->db->table('fdb_segments')->insert([
+                'fdb_entry_id' => $id, 'state' => 'offline', 'started_at' => $row['last_seen'], 'ended_at' => null,
+            ]);
+        }
+
+        return $id;
+    }
+
+    /** Keep descriptive text fresh while the device still exists in LibreNMS. */
+    private function refreshEntry(int $id, array $row): void
+    {
+        $this->db->table('fdb_entries')->where('id', $id)->where(function ($q) use ($row): void {
+            $q->where('port_ifalias', '!=', $row['ifalias'] ?? '')
+                ->orWhereNull('port_ifalias')
+                ->orWhere('device_sysname', '!=', $row['sysname'] ?? '')
+                ->orWhere('device_ip', '!=', $row['ip'] ?? '')
+                ->orWhere('librenms_port_id', '!=', $row['port_id'] ?? 0);
+        })->update([
+            'port_ifalias' => $row['ifalias'],
+            'device_sysname' => $row['sysname'],
+            'device_ip' => $row['ip'],
+            'vlan_name' => $row['vlan_name'],
+            'librenms_device_id' => $row['device_id'],
+            'librenms_port_id' => $row['port_id'],
+        ]);
+    }
+
+    /** Close the open segment and open a new one with the given state. */
+    private function setState(int $id, string $state, string $at): void
+    {
+        $this->db->transaction(function () use ($id, $state, $at): void {
+            $this->db->table('fdb_segments')->where('fdb_entry_id', $id)->whereNull('ended_at')->update(['ended_at' => $at]);
+            $this->db->table('fdb_segments')->insert(['fdb_entry_id' => $id, 'state' => $state, 'started_at' => $at, 'ended_at' => null]);
+            $this->db->table('fdb_entries')->where('id', $id)->update([
+                'is_online' => $state === 'online',
+                'offline_since' => $state === 'online' ? null : $at,
+                'last_seen' => $at,
+                'updated_at' => Carbon::now(),
+            ]);
+        });
+    }
+}
