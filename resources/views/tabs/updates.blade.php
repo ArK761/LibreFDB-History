@@ -72,13 +72,22 @@
     </div>
 @endif
 
+<style>
+    .librefdb-summary { cursor: pointer; padding: 6px 4px; list-style: none; display: block; border-bottom: 1px solid #eee; }
+    .librefdb-summary::-webkit-details-marker { display: none; }
+    .librefdb-summary:hover { background: rgba(0, 0, 0, .04); }
+    .librefdb-caret { transition: transform .15s; }
+    details[open] > .librefdb-summary .librefdb-caret { transform: rotate(90deg); }
+</style>
+
 @if(count($history))
     <div class="panel panel-default">
         <div class="panel-heading"><i class="fa fa-history"></i> {{ $t('updates.history') }}</div>
         <div class="panel-body">
             @foreach($history as $i => $h)
                 <details @if($i === 0 && ! $h['running'] && $status) open @endif style="margin-bottom: 6px">
-                    <summary style="cursor: pointer; padding: 4px 0">
+                    <summary class="librefdb-summary">
+                        <i class="fa fa-chevron-right fa-fw librefdb-caret"></i>
                         {{ date('d.m.Y H:i:s', $h['time']) }}
                         &nbsp;<code>{{ $h['from'] }}</code> <i class="fa fa-long-arrow-right"></i> <code>{{ $h['to'] }}</code>
                         &nbsp;@if($h['running'])
