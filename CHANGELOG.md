@@ -60,6 +60,8 @@
   pasted "Bearer ..." is accepted; custom field(s) with MAC; endpoints; interface MACs; SSL verify; connection test).
   NetBox column (device · tenant) in tables filled with one batch request per page, cached 60 min in the plugin DB;
   magnifier button at every MAC = live lookup with detail (tenant, site, role, type, status, link to NetBox).
+- NetBox settings: custom fields and endpoints as rows with add / remove buttons; "Save and test connection"
+  button directly in the NetBox section.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

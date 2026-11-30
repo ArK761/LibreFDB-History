@@ -119,15 +119,31 @@
                 <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('netbox.mac_fields') }}</label>
                     <div class="col-sm-7">
-                        <input name="netbox_mac_fields" class="form-control" value="{{ $settings['netbox_mac_fields'] }}" placeholder="mac_address">
-                        <span class="help-block">{{ $t('netbox.mac_fields_help') }}</span>
+                        <div class="librefdb-list" data-name="netbox_mac_fields">
+                            @foreach(array_filter(array_map('trim', explode(',', $settings['netbox_mac_fields']))) ?: [''] as $item)
+                                <div class="input-group" style="margin-bottom: 4px">
+                                    <input name="netbox_mac_fields_list[]" class="form-control" value="{{ $item }}" placeholder="mac_address">
+                                    <span class="input-group-btn"><button type="button" class="btn btn-default librefdb-list-del" title="{{ $t('netbox.remove') }}"><i class="fa fa-times"></i></button></span>
+                                </div>
+                            @endforeach
+                            <button type="button" class="btn btn-default btn-xs librefdb-list-add"><i class="fa fa-plus"></i> {{ $t('netbox.add') }}</button>
+                        </div>
+                        <span class="help-block">{{ $t('netbox.mac_fields_help2') }}</span>
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('netbox.endpoints') }}</label>
                     <div class="col-sm-7">
-                        <input name="netbox_endpoints" class="form-control" value="{{ $settings['netbox_endpoints'] }}" placeholder="dcim/devices/, virtualization/virtual-machines/">
-                        <span class="help-block">{{ $t('netbox.endpoints_help') }}</span>
+                        <div class="librefdb-list" data-name="netbox_endpoints">
+                            @foreach(array_filter(array_map('trim', explode(',', $settings['netbox_endpoints']))) ?: [''] as $item)
+                                <div class="input-group" style="margin-bottom: 4px">
+                                    <input name="netbox_endpoints_list[]" class="form-control" value="{{ $item }}" placeholder="dcim/devices/">
+                                    <span class="input-group-btn"><button type="button" class="btn btn-default librefdb-list-del" title="{{ $t('netbox.remove') }}"><i class="fa fa-times"></i></button></span>
+                                </div>
+                            @endforeach
+                            <button type="button" class="btn btn-default btn-xs librefdb-list-add"><i class="fa fa-plus"></i> {{ $t('netbox.add') }}</button>
+                        </div>
+                        <span class="help-block">{{ $t('netbox.endpoints_help2') }}</span>
                     </div>
                 </div>
                 <div class="form-group">
@@ -148,6 +164,13 @@
                         </select>
                     </div>
                 </div>
+                @if($isAdmin)
+                    <div class="form-group">
+                        <div class="col-sm-offset-5 col-sm-7">
+                            <button type="submit" name="action" value="netbox_test" class="btn btn-info"><i class="fa fa-plug"></i> {{ $t('netbox.save_test') }}</button>
+                        </div>
+                    </div>
+                @endif
 
                 @if($isAdmin)
                     <div class="form-group">
@@ -161,12 +184,6 @@
             </fieldset>
         </form>
         @if($isAdmin)
-            <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings" style="margin-top: 10px">
-                @csrf
-                <input type="hidden" name="action" value="netbox_test">
-                <button type="submit" class="btn btn-default" @disabled(! $netboxOn)><i class="fa fa-plug"></i> {{ $t('netbox.test') }}</button>
-                <span class="text-muted small">{{ $t('netbox.test_help') }}</span>
-            </form>
             <hr>
             <h4><i class="fa fa-eraser"></i> {{ $t('settings.cleanup') }}</h4>
             <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings"
@@ -182,3 +199,20 @@
         <p class="text-muted small"><i class="fa fa-database"></i> {{ $t('settings.stored_in') }}: <code>{{ config('librefdb-history.connection.database') }}.settings</code></p>
     </div>
 </div>
+
+<script>
+    // add / remove rows of a list setting (custom fields, endpoints)
+    document.addEventListener('click', function (ev) {
+        var add = ev.target.closest('.librefdb-list-add'), del = ev.target.closest('.librefdb-list-del');
+        if (add) {
+            var rows = add.parentNode.querySelectorAll('.input-group'), last = rows[rows.length - 1];
+            var copy = last.cloneNode(true);
+            copy.querySelector('input').value = '';
+            add.parentNode.insertBefore(copy, add);
+            copy.querySelector('input').focus();
+        } else if (del) {
+            var list = del.closest('.librefdb-list'), row = del.closest('.input-group');
+            if (list.querySelectorAll('.input-group').length > 1) row.remove(); else row.querySelector('input').value = '';
+        }
+    });
+</script>

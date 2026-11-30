@@ -130,7 +130,20 @@ class HistoryController extends Controller
         }
         $back = redirect(url('plugin/librefdb-history').'?tab='.$tab);
 
+        // list settings come as rows (name_list[]) -> stored as comma separated text
+        foreach (['netbox_mac_fields', 'netbox_endpoints'] as $listKey) {
+            if (is_array($request->input($listKey.'_list'))) {
+                $request->merge([$listKey => implode(', ', array_filter(array_map(
+                    fn ($v) => trim((string) $v), $request->input($listKey.'_list')), fn ($v) => $v !== ''))]);
+            }
+        }
+
         if ($tab === 'settings' && $request->input('action') === 'netbox_test') {
+            // "save and test": store the form first, then test with the new values
+            $rejected = PluginSettings::save($request->only(array_keys(PluginSettings::DEFAULTS)));
+            if ($rejected) {
+                return $back->with('librefdb_status', 'error');
+            }
             try {
                 $msg = ['ok' => true, 'text' => 'NetBox '.NetBox::test()];
             } catch (Throwable $e) {
