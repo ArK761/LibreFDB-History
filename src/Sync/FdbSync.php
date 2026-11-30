@@ -61,7 +61,7 @@ class FdbSync
                 }
 
                 $seenIds[$entry['id']] = true;
-                if ($entry['sig'] !== self::signature($row['sysname'], $row['ip'], $row['ifalias'], $row['vlan_name'], $row['device_id'], $row['port_id'])) {
+                if ($entry['sig'] !== self::signature($row['sysname'], $row['display'], $row['ip'], $row['ifalias'], $row['vlan_name'], $row['device_id'], $row['port_id'])) {
                     $this->refreshEntry($entry['id'], $row);
                 }
 
@@ -142,7 +142,7 @@ class FdbSync
             })
             ->select([
                 'f.ports_fdb_id', 'f.mac_address', 'f.vlan', 'f.device_id', 'f.port_id', 'f.created_at', 'f.updated_at',
-                'd.hostname', 'd.sysName', 'd.ip',
+                'd.hostname', 'd.sysName', 'd.display', 'd.ip',
                 'p.ifName', 'p.ifDescr', 'p.ifAlias',
                 'v.vlan_name',
             ])
@@ -164,6 +164,7 @@ class FdbSync
                 'vlan_name' => $r->vlan_name,
                 'hostname' => (string) $r->hostname,
                 'sysname' => $r->sysName,
+                'display' => ($r->display ?? '') !== '' ? $r->display : null,
                 'ip' => self::ip($r->ip, (string) $r->hostname),
                 'ifname' => (string) ($r->ifName ?? $r->ifDescr ?? ''),
                 'ifdescr' => $r->ifDescr,
@@ -198,14 +199,14 @@ class FdbSync
         $map = [];
         $this->db->table('fdb_entries')
             ->select(['id', 'mac_address', 'device_hostname', 'port_ifname', 'vlan', 'is_online', 'last_seen',
-                'device_sysname', 'device_ip', 'port_ifalias', 'vlan_name', 'librenms_device_id', 'librenms_port_id'])
+                'device_sysname', 'device_display', 'device_ip', 'port_ifalias', 'vlan_name', 'librenms_device_id', 'librenms_port_id'])
             ->lazyById(10000)
             ->each(function ($e) use (&$map): void {
                 $map[self::identity($e->mac_address, $e->device_hostname, $e->port_ifname, (int) $e->vlan)] = [
                     'id' => (int) $e->id,
                     'is_online' => (bool) $e->is_online,
                     'last_seen' => (string) $e->last_seen,
-                    'sig' => self::signature($e->device_sysname, $e->device_ip, $e->port_ifalias, $e->vlan_name, $e->librenms_device_id, $e->librenms_port_id),
+                    'sig' => self::signature($e->device_sysname, $e->device_display, $e->device_ip, $e->port_ifalias, $e->vlan_name, $e->librenms_device_id, $e->librenms_port_id),
                 ];
             });
 
@@ -246,6 +247,7 @@ class FdbSync
             'vendor' => $vendors($row['mac']),
             'device_hostname' => $row['hostname'],
             'device_sysname' => $row['sysname'],
+            'device_display' => $row['display'],
             'device_ip' => $row['ip'],
             'port_ifname' => $row['ifname'],
             'port_ifdescr' => $row['ifdescr'],
@@ -282,6 +284,7 @@ class FdbSync
         $this->db->table('fdb_entries')->where('id', $id)->update([
             'port_ifalias' => $row['ifalias'],
             'device_sysname' => $row['sysname'],
+            'device_display' => $row['display'],
             'device_ip' => $row['ip'],
             'vlan_name' => $row['vlan_name'],
             'librenms_device_id' => $row['device_id'],

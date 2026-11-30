@@ -22,7 +22,7 @@
                 <td><a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $e->mac_address }}"><code>{{ implode(':', str_split($e->mac_address, 2)) }}</code></a></td>
                 <td>{{ $e->vendor }}</td>
                 <td>
-                    {{ $e->device_sysname ?: $e->device_hostname }}
+                    {{ ($e->device_display ?? null) ?: ($e->device_sysname ?: $e->device_hostname) }}
                     @if($e->device_ip && $e->device_ip !== $e->device_hostname)<br><small class="text-muted">{{ $e->device_ip }}</small>@endif
                 </td>
                 <td>

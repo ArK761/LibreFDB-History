@@ -73,16 +73,13 @@ class FdbFilter
             }
         }
         if ($v['vendor'] !== '') {
-            $q->where('vendor', 'like', '%'.$v['vendor'].'%');
+            self::likeAny($q, ['vendor'], $v['vendor']);
         }
         if ($v['switch'] !== '') {
-            $like = '%'.str_replace('*', '%', $v['switch']).'%';
-            $q->where(fn ($w) => $w->where('device_hostname', 'like', $like)
-                ->orWhere('device_sysname', 'like', $like)->orWhere('device_ip', 'like', $like));
+            self::likeAny($q, ['device_display', 'device_sysname', 'device_hostname', 'device_ip'], $v['switch']);
         }
         if ($v['port'] !== '') {
-            $like = '%'.str_replace('*', '%', $v['port']).'%';
-            $q->where(fn ($w) => $w->where('port_ifname', 'like', $like)->orWhere('port_ifalias', 'like', $like));
+            self::likeAny($q, ['port_ifalias', 'port_ifname', 'port_ifdescr'], $v['port']);
         }
         $this->applyVlans($q);
         if ($v['state'] === 'online') {
@@ -98,6 +95,17 @@ class FdbFilter
         }
 
         return $q;
+    }
+
+    /** Case-insensitive "contains" search in any of the columns; * = any characters. */
+    private static function likeAny(Builder $q, array $columns, string $text): void
+    {
+        $like = '%'.str_replace(['\\', '%', '_', '*'], ['\\\\', '\\%', '\\_', '%'], mb_strtolower($text)).'%';
+        $q->where(function ($w) use ($columns, $like): void {
+            foreach ($columns as $col) {
+                $w->orWhereRaw("LOWER($col) LIKE ?", [$like]);
+            }
+        });
     }
 
     /** Query string of the active criteria (for links / pagination). */
