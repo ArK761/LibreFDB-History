@@ -62,6 +62,14 @@
   magnifier button at every MAC = live lookup with detail (tenant, site, role, type, status, link to NetBox).
 - NetBox settings: custom fields and endpoints as rows with add / remove buttons; "Save and test connection"
   button directly in the NetBox section.
+- NetBox index (historical, read only): all pages of the selected objects are downloaded and the MAC value is
+  found ANYWHERE in an object (any custom field, description, comments... any case, formats aa:bb.., aa-bb.., aabb.ccdd..);
+  only changes are written: renamed/changed objects keep their former state (history), objects deleted in NetBox
+  stay with "deleted in NetBox". Refresh interval in settings (default 60 min) + "Refresh NetBox index now".
+- NetBox detail shows everything about the object: status, role, type, platform, serial, asset tag, site, location,
+  rack/position, IPs, cluster, tags, custom fields, former names.
+- "Load from NetBox" button: lists the API endpoints of your NetBox to tick which objects to search.
+- NetBox token is stored encrypted (LibreNMS APP_KEY).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

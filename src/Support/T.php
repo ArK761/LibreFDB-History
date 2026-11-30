@@ -9,4 +9,12 @@ class T
     {
         return __('librefdb-history::messages.'.$key, $replace, PluginSettings::locale());
     }
+
+    /** Labels of NetBox detail fields in the plugin language. */
+    public static function fields(): array
+    {
+        $v = __('librefdb-history::messages.netbox_fields', [], PluginSettings::locale());
+
+        return is_array($v) ? $v : [];
+    }
 }

@@ -45,6 +45,18 @@ class HistoryController extends Controller
             return response()->json($this->suggest($request->query('suggest'), (string) $request->query('q', ''), (string) $request->query('switch', '')));
         }
 
+        // list of NetBox endpoints to choose from (admin, read only)
+        if ($request->query('netbox') === 'endpoints') {
+            if (! $request->user()?->can('admin')) {
+                abort(403);
+            }
+            try {
+                return response()->json(['endpoints' => NetBox::endpoints()]);
+            } catch (Throwable $e) {
+                return response()->json(['error' => $e->getMessage()], 502);
+            }
+        }
+
         // NetBox lookups (read only): column for the visible MACs, or one MAC fresh ("circle" button)
         if ($request->query('netbox') === 'lookup' || $request->query('netbox') === 'live') {
             if (! NetBox::enabled()) {
@@ -93,6 +105,12 @@ class HistoryController extends Controller
             $data['tokenMask'] = $token === '' ? '' : str_repeat('•', 8).substr($token, -4);
             $data['netboxTest'] = session('librefdb_netbox');
             $data['rejected'] = (array) session('librefdb_rejected', []);
+            $data['netboxRunning'] = Background::status(self::netboxLog())['running'];
+            try {
+                $data['netboxSync'] = DB::connection(P::DB_CONNECTION)->table('netbox_syncs')->orderByDesc('id')->first();
+            } catch (Throwable) {
+                $data['netboxSync'] = null;
+            }
             try {
                 $data['noVlanCount'] = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->count();
             } catch (Throwable) {
@@ -154,6 +172,14 @@ class HistoryController extends Controller
             return $back->with('librefdb_netbox', $msg);
         }
 
+        if ($tab === 'settings' && $request->input('action') === 'netbox_refresh') {
+            if (! Background::status(self::netboxLog())['running']) {
+                Background::run([Background::php().' lnms librefdb:netbox-sync --force'], self::netboxLog(), 'NetBox index refresh');
+            }
+
+            return $back->with('librefdb_status', 'netbox_refresh');
+        }
+
         if ($tab === 'settings' && $request->input('action') === 'delete_no_vlan') {
             // ONLY the plugin database (librefdb connection). LibreNMS database is never written to.
             $deleted = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->delete(); // segments: ON DELETE CASCADE
@@ -190,6 +216,11 @@ class HistoryController extends Controller
         }
 
         return $back;
+    }
+
+    public static function netboxLog(): string
+    {
+        return storage_path('logs/librefdb-history-netbox-manual.log');
     }
 
     public static function syncLog(): string

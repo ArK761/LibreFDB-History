@@ -1,4 +1,6 @@
-@if($status === 'deleted_no_vlan')
+@if($status === 'netbox_refresh')
+    <div class="alert alert-info"><i class="fa fa-spinner fa-spin"></i> {{ $t('netbox.index_running') }}</div>
+@elseif($status === 'deleted_no_vlan')
     <div class="alert alert-success">{{ $t('settings.deleted_no_vlan', ['count' => number_format((int) $deletedCount, 0, ',', ' ')]) }}</div>
 @elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
@@ -129,18 +131,18 @@
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="col-sm-5 control-label">{{ $t('netbox.mac_fields') }}</label>
+                    <label class="col-sm-5 control-label">{{ $t('netbox.only_fields') }}</label>
                     <div class="col-sm-7">
                         <div class="librefdb-list" data-name="netbox_mac_fields">
                             @foreach(array_filter(array_map('trim', explode(',', $settings['netbox_mac_fields']))) ?: [''] as $item)
                                 <div class="input-group" style="margin-bottom: 4px">
-                                    <input name="netbox_mac_fields_list[]" class="form-control" value="{{ $item }}" placeholder="mac_address">
+                                    <input name="netbox_mac_fields_list[]" class="form-control" value="{{ $item }}" placeholder="{{ $t('netbox.anywhere') }}">
                                     <span class="input-group-btn"><button type="button" class="btn btn-default librefdb-list-del" title="{{ $t('netbox.remove') }}"><i class="fa fa-times"></i></button></span>
                                 </div>
                             @endforeach
                             <button type="button" class="btn btn-default btn-xs librefdb-list-add"><i class="fa fa-plus"></i> {{ $t('netbox.add') }}</button>
                         </div>
-                        <span class="help-block">{{ $t('netbox.mac_fields_help2') }}</span>
+                        <span class="help-block">{{ $t('netbox.only_fields_help') }}</span>
                     </div>
                 </div>
                 <div class="form-group">
@@ -154,6 +156,8 @@
                                 </div>
                             @endforeach
                             <button type="button" class="btn btn-default btn-xs librefdb-list-add"><i class="fa fa-plus"></i> {{ $t('netbox.add') }}</button>
+                            <button type="button" class="btn btn-info btn-xs librefdb-nb-endpoints" @disabled(! $netboxOn)><i class="fa fa-list"></i> {{ $t('netbox.load') }}</button>
+                            <div class="librefdb-nb-picker well well-sm" style="display: none; margin-top: 6px; max-height: 320px; overflow: auto"></div>
                         </div>
                         <span class="help-block">{{ $t('netbox.endpoints_help2') }}</span>
                     </div>
@@ -176,9 +180,35 @@
                         </select>
                     </div>
                 </div>
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.refresh') }}</label>
+                    <div class="col-sm-7">
+                        <div class="input-group" style="max-width: 220px">
+                            <input type="number" name="netbox_refresh" min="5" max="10080" class="form-control" value="{{ $settings['netbox_refresh'] }}">
+                            <span class="input-group-addon">{{ $t('settings.minutes') }}</span>
+                        </div>
+                        <span class="help-block">
+                            {{ $t('netbox.index') }}:
+                            @if($netboxRunning)
+                                <i class="fa fa-spinner fa-spin"></i> {{ $t('netbox.index_running') }}
+                            @elseif($netboxSync)
+                                {{ \Illuminate\Support\Carbon::parse($netboxSync->started_at)->format('d.m.Y H:i') }}
+                                <span class="label label-{{ $netboxSync->status === 'ok' ? 'success' : ($netboxSync->status === 'error' ? 'danger' : 'info') }}">{{ $netboxSync->status }}</span>
+                                @if($netboxSync->status === 'ok')
+                                    · {{ number_format($netboxSync->objects, 0, ',', ' ') }} {{ $t('netbox.objects') }} · {{ number_format($netboxSync->macs, 0, ',', ' ') }} MAC
+                                    · +{{ $netboxSync->added }} / ✎{{ $netboxSync->changed }} / 🗑{{ $netboxSync->deleted }}
+                                @endif
+                                @if($netboxSync->message)<br><span class="text-danger">{{ $netboxSync->message }}</span>@endif
+                            @else
+                                {{ $t('overview.never') }}
+                            @endif
+                        </span>
+                    </div>
+                </div>
                 @if($isAdmin)
                     <div class="form-group">
                         <div class="col-sm-offset-5 col-sm-7">
+                            <button type="submit" name="action" value="netbox_refresh" class="btn btn-default" @disabled($netboxRunning || ! $netboxOn)><i class="fa fa-refresh"></i> {{ $t('netbox.refresh_now') }}</button>
                             <button type="submit" name="action" value="netbox_test" class="btn btn-info"><i class="fa fa-plug"></i> {{ $t('netbox.save_test') }}</button>
                         </div>
                     </div>
@@ -225,6 +255,49 @@
         } else if (del) {
             var list = del.closest('.librefdb-list'), row = del.closest('.input-group');
             if (list.querySelectorAll('.input-group').length > 1) row.remove(); else row.querySelector('input').value = '';
+        }
+    });
+</script>
+
+<script>
+    // "Load from NetBox": read the list of API endpoints and pick them with checkboxes
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('.librefdb-nb-endpoints');
+        if (!btn) return;
+        var list = btn.closest('.librefdb-list'), box = list.querySelector('.librefdb-nb-picker');
+        var chosen = function () { return Array.prototype.map.call(list.querySelectorAll('input[name="netbox_endpoints_list[]"]'), function (i) { return i.value.trim().replace(/\/+$/, ''); }).filter(Boolean); };
+        box.style.display = '';
+        box.innerHTML = '<i class="fa fa-spinner fa-spin"></i> NetBox…';
+        fetch(@js(url('plugin/librefdb-history').'?tab=settings&netbox=endpoints'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.error) { box.innerHTML = '<span class="text-danger">' + d.error.replace(/</g, '&lt;') + '</span>'; return; }
+                var have = chosen(), html = '<small class="text-muted">' + @js($t('netbox.pick')) + '</small>';
+                Object.keys(d.endpoints).forEach(function (app) {
+                    html += '<div style="margin-top: 6px"><strong>' + app + '</strong></div>';
+                    d.endpoints[app].forEach(function (e) {
+                        var v = app + '/' + e;
+                        html += '<label style="display: inline-block; width: 49%; font-weight: normal; margin: 0"><input type="checkbox" value="' + v + '"' + (have.indexOf(v) >= 0 ? ' checked' : '') + '> ' + e + '</label>';
+                    });
+                });
+                box.innerHTML = html;
+            }).catch(function () { box.innerHTML = '<span class="text-danger">NetBox ?</span>'; });
+    });
+    // checkbox -> add / remove a row
+    document.addEventListener('change', function (ev) {
+        var cb = ev.target;
+        if (!cb.closest || !cb.closest('.librefdb-nb-picker') || cb.type !== 'checkbox') return;
+        var list = cb.closest('.librefdb-list'), add = list.querySelector('.librefdb-list-add');
+        var rows = Array.prototype.slice.call(list.querySelectorAll('.input-group'));
+        var match = rows.filter(function (r) { return r.querySelector('input').value.trim().replace(/\/+$/, '') === cb.value; });
+        if (cb.checked && !match.length) {
+            var empty = rows.filter(function (r) { return r.querySelector('input').value.trim() === ''; })[0];
+            if (empty) { empty.querySelector('input').value = cb.value; return; }
+            var copy = rows[rows.length - 1].cloneNode(true);
+            copy.querySelector('input').value = cb.value;
+            list.insertBefore(copy, add);
+        } else if (!cb.checked) {
+            match.forEach(function (r) { if (list.querySelectorAll('.input-group').length > 1) r.remove(); else r.querySelector('input').value = ''; });
         }
     });
 </script>

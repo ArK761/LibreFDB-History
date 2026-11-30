@@ -57,7 +57,8 @@ class NetBox
     {
         $token = (string) PluginSettings::get('netbox_token');
         $qs = implode('&', array_map(fn ($p) => rawurlencode($p[0]).'='.rawurlencode((string) $p[1]), $query));
-        $url = self::base().'/api/'.trim($path, '/').'/'.($qs !== '' ? '?'.$qs : '');
+        $url = str_starts_with($path, 'http') ? $path // "next" page link returned by NetBox
+            : self::base().'/api/'.(trim($path, '/') === '' ? '' : trim($path, '/').'/').($qs !== '' ? '?'.$qs : '');
 
         $response = Http::timeout(10)
             ->withOptions(['verify' => (bool) PluginSettings::get('netbox_verify_ssl')])
@@ -73,6 +74,34 @@ class NetBox
         }
 
         return (array) $response->json();
+    }
+
+    /**
+     * List of NetBox API endpoints (read from the API root), e.g. ["dcim" => ["devices", "interfaces", ...], ...].
+     *
+     * @return array<string, string[]>
+     */
+    public static function endpoints(): array
+    {
+        $out = [];
+        foreach (array_keys(self::get('')) as $app) {
+            if (! preg_match('/^[a-z0-9\-_]+$/', (string) $app) || in_array($app, ['status', 'schema', 'authentication-check'], true)) {
+                continue;
+            }
+            try {
+                $list = array_keys(self::get($app));
+            } catch (Throwable) {
+                continue; // app not readable with this token
+            }
+            $list = array_values(array_filter($list, fn ($e) => is_string($e) && preg_match('/^[a-z0-9\-_]+$/', $e)));
+            if ($list) {
+                sort($list);
+                $out[$app] = $list;
+            }
+        }
+        ksort($out);
+
+        return $out;
     }
 
     /** Test connection: returns NetBox version. */
@@ -113,7 +142,168 @@ class NetBox
             }
         }
 
+        // MACs found anywhere in NetBox objects (index filled by librefdb:netbox-sync)
+        $history = [];
+        foreach ($db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNotNull('valid_to')
+            ->orderByDesc('valid_to')->get() as $old) {
+            $history["$old->mac_address|$old->object|$old->object_id"][] = [
+                'name' => $old->name, 'tenant' => $old->tenant, 'from' => $old->first_seen, 'to' => $old->valid_to];
+        }
+        foreach ($db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
+            ->orderByRaw('deleted_at IS NOT NULL')->orderBy('name')->get() as $row) {
+            $match = ['object' => $row->object, 'id' => (int) $row->object_id, 'name' => $row->name, 'tenant' => $row->tenant,
+                'site' => $row->site, 'role' => $row->role, 'type' => $row->type, 'status' => $row->status,
+                'via' => $row->field, 'url' => $row->url, 'deleted' => $row->deleted_at, 'since' => $row->first_seen,
+                'details' => json_decode((string) $row->details, true) ?: [],
+                'history' => $history["$row->mac_address|$row->object|$row->object_id"] ?? []];
+            $dup = false;
+            foreach ($result[$row->mac_address] ?? [] as $m) {
+                $dup = $dup || ($m['object'] === $match['object'] && $m['id'] === $match['id']);
+            }
+            if (! $dup) {
+                $result[$row->mac_address][] = $match;
+            }
+        }
+
         return $result;
+    }
+
+    /** MAC-looking text: 00:11:22:33:44:55, 00-11-22-33-44-55, 0011.2233.4455 (any case). */
+    private const MAC_RE = '/(?<![0-9A-Fa-f])(?:(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4})(?![0-9A-Fa-f])/';
+
+    /** Attributes that make a "state" - a change of any of them is kept as history. */
+    private const STATE = ['name', 'tenant', 'site', 'role', 'type', 'status', 'field', 'url', 'details'];
+
+    /** Object attributes shown in the detail (NetBox device / VM / tenant / ... serializers). */
+    private const DETAILS = [
+        'description', 'serial', 'asset_tag', 'platform', 'location', 'rack', 'position', 'face', 'parent_device',
+        'primary_ip', 'primary_ip4', 'primary_ip6', 'oob_ip', 'cluster', 'virtual_chassis', 'device', 'group',
+        'vcpus', 'memory', 'disk', 'airflow', 'owner', 'tags', 'custom_fields',
+    ];
+
+    /**
+     * Download the configured NetBox objects (all pages, GET only) into memory, find every MAC in ANY field
+     * (or only in the configured custom fields) and write ONLY the changes into the plugin DB:
+     * new -> insert, changed name/tenant/... -> close old state + insert new (history), gone -> deleted_at.
+     *
+     * @return array{objects: int, macs: int, added: int, changed: int, deleted: int}
+     */
+    public static function syncIndex(): array
+    {
+        $db = DB::connection(P::DB_CONNECTION);
+        $now = Carbon::now();
+        $only = self::list('netbox_mac_fields');
+        $stats = ['objects' => 0, 'macs' => 0, 'added' => 0, 'changed' => 0, 'deleted' => 0];
+        $fresh = []; // "mac|object|id" => state
+
+        foreach (self::list('netbox_endpoints') as $endpoint) {
+            $page = self::get($endpoint, [['limit', 500]]);
+            $seenPages = [];
+            while (true) {
+                foreach ($page['results'] ?? [] as $obj) {
+                    $stats['objects']++;
+                    $found = [];
+                    if ($only) {
+                        foreach ($only as $field) {
+                            self::scan($obj['custom_fields'][$field] ?? null, "cf: $field", $found);
+                        }
+                    } else {
+                        self::scan($obj, '', $found);
+                    }
+                    $d = self::describe($obj, $endpoint, '');
+                    foreach ($found as $mac => $field) {
+                        $fresh["$mac|$d[object]|$d[id]"] = ['mac_address' => $mac, 'object' => $d['object'], 'object_id' => (int) $d['id'],
+                            'name' => mb_substr((string) $d['name'], 0, 255), 'tenant' => $d['tenant'], 'site' => $d['site'],
+                            'role' => $d['role'], 'type' => $d['type'], 'status' => $d['status'],
+                            'field' => mb_substr($field, 0, 255), 'url' => $d['url'],
+                            'details' => json_encode($d['details'], JSON_UNESCAPED_UNICODE)];
+                    }
+                }
+                $next = (string) ($page['next'] ?? '');
+                // guard: stop on a repeated "next" link or an absurd number of pages
+                if ($next === '' || isset($seenPages[$next]) || count($seenPages) > 10000) {
+                    break;
+                }
+                $seenPages[$next] = true;
+                $page = self::get($next);
+            }
+        }
+        $stats['macs'] = count($fresh);
+
+        // current states in the plugin DB
+        $current = [];
+        foreach ($db->table('netbox_macs')->whereNull('valid_to')->get() as $row) {
+            $current["$row->mac_address|$row->object|$row->object_id"] = $row;
+        }
+
+        $db->transaction(function () use ($db, $now, $fresh, $current, &$stats): void {
+            $touch = [];
+            foreach ($fresh as $key => $state) {
+                $old = $current[$key] ?? null;
+                if ($old === null) {
+                    $db->table('netbox_macs')->insert($state + ['first_seen' => $now, 'last_seen' => $now]);
+                    $stats['added']++;
+                    continue;
+                }
+                $changed = false;
+                foreach (self::STATE as $attr) {
+                    $changed = $changed || (string) $old->{$attr} !== (string) $state[$attr];
+                }
+                if ($changed) {
+                    // keep the old name/tenant/... as history
+                    $db->table('netbox_macs')->where('id', $old->id)->update(['valid_to' => $now]);
+                    $db->table('netbox_macs')->insert($state + ['first_seen' => $now, 'last_seen' => $now]);
+                    $stats['changed']++;
+                } else {
+                    $touch[] = $old->id; // same state; also clears deleted_at if it came back
+                }
+            }
+            foreach (array_chunk($touch, 1000) as $ids) {
+                $db->table('netbox_macs')->whereIn('id', $ids)->update(['last_seen' => $now, 'deleted_at' => null]);
+            }
+            // gone from NetBox -> keep, mark deleted
+            $gone = [];
+            foreach ($current as $key => $row) {
+                if (! isset($fresh[$key]) && $row->deleted_at === null) {
+                    $gone[] = $row->id;
+                }
+            }
+            foreach (array_chunk($gone, 1000) as $ids) {
+                $db->table('netbox_macs')->whereIn('id', $ids)->update(['deleted_at' => $now]);
+            }
+            $stats['deleted'] = count($gone);
+        });
+        $db->table('netbox_cache')->delete(); // live answers are rebuilt with the new index
+
+        return $stats;
+    }
+
+    /** Walk any value and collect MACs with the name of the field they were found in. */
+    private static function scan(mixed $value, string $path, array &$found): void
+    {
+        if (is_array($value)) {
+            foreach ($value as $k => $v) {
+                // skip NetBox links/nested ids, keep everything else (custom fields, description, comments...)
+                if (in_array($k, ['url', 'display_url', 'config_context'], true)) {
+                    continue;
+                }
+                $name = $path === '' ? (string) $k : (is_int($k) ? $path : "$path.$k");
+                if ($path === 'custom_fields') {
+                    $name = "cf: $k";
+                }
+                self::scan($v, $name, $found);
+            }
+
+            return;
+        }
+        if (is_string($value) && preg_match_all(self::MAC_RE, $value, $m)) {
+            foreach ($m[0] as $text) {
+                $mac = self::normalize($text);
+                if ($mac !== null && ! isset($found[$mac])) {
+                    $found[$mac] = $path;
+                }
+            }
+        }
     }
 
     /** @return array<string, array<int, array>> */
@@ -128,36 +318,6 @@ class NetBox
             }
             $found[$mac][] = $match;
         };
-
-        // 1) custom field(s) on the configured objects, case-insensitive exact ("__ie")
-        foreach (self::list('netbox_endpoints') as $endpoint) {
-            foreach (self::list('netbox_mac_fields') as $field) {
-                $query = [['limit', 1000]];
-                foreach ($macs as $mac) {
-                    $query[] = ["cf_{$field}__ie", self::colon($mac)];
-                }
-                try {
-                    $results = self::get($endpoint, $query)['results'] ?? [];
-                } catch (RuntimeException $e) {
-                    if (! str_contains($e->getMessage(), 'HTTP 400')) {
-                        throw $e;
-                    }
-                    // NetBox without "__ie" on this field: ask for lower and UPPER case explicitly
-                    $query = [['limit', 1000]];
-                    foreach ($macs as $mac) {
-                        $query[] = ["cf_$field", self::colon($mac)];
-                        $query[] = ["cf_$field", strtoupper(self::colon($mac))];
-                    }
-                    $results = self::get($endpoint, $query)['results'] ?? [];
-                }
-                foreach ($results as $obj) {
-                    $mac = self::normalize($obj['custom_fields'][$field] ?? null);
-                    if ($mac && in_array($mac, $macs, true)) {
-                        $add($mac, self::describe($obj, $endpoint, "cf: $field"));
-                    }
-                }
-            }
-        }
 
         // 2) MAC address of interfaces -> their device
         if (PluginSettings::get('netbox_interfaces')) {
@@ -206,6 +366,34 @@ class NetBox
             'via' => $via,
             // link to the NetBox web UI
             'url' => $obj['display_url'] ?? ($apiUrl !== '' ? str_replace('/api/', '/', $apiUrl) : null),
+            'details' => self::details($obj),
         ];
+    }
+
+    /** Readable values of the detail attributes (nested objects -> their display name). */
+    private static function details(array $obj): array
+    {
+        $out = [];
+        foreach (self::DETAILS as $key) {
+            $v = $obj[$key] ?? null;
+            if ($key === 'tags' && is_array($v)) {
+                $v = implode(', ', array_filter(array_map(fn ($tag) => self::name($tag), $v)));
+            } elseif ($key === 'custom_fields' && is_array($v)) {
+                foreach ($v as $cf => $cv) {
+                    $cv = is_array($cv) ? (self::name($cv) ?? json_encode($cv, JSON_UNESCAPED_UNICODE)) : $cv;
+                    if ($cv !== null && $cv !== '') {
+                        $out["cf: $cf"] = mb_substr((string) $cv, 0, 255);
+                    }
+                }
+                continue;
+            } elseif (is_array($v)) {
+                $v = self::name($v) ?? ($v['address'] ?? null);
+            }
+            if ($v !== null && $v !== '' && $v !== []) {
+                $out[$key] = mb_substr(is_bool($v) ? ($v ? 'yes' : 'no') : (string) $v, 0, 255);
+            }
+        }
+
+        return $out;
     }
 }

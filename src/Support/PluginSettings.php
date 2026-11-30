@@ -3,6 +3,7 @@
 namespace ArK761\LibreFdbHistory\Support;
 
 use ArK761\LibreFdbHistory\LibreFdbHistoryProvider as P;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -24,10 +25,11 @@ class PluginSettings
         // NetBox (read only)
         'netbox_url' => '',                  // e.g. https://netbox.example.com
         'netbox_token' => '',                // read-only API token (never shown in full)
-        'netbox_mac_fields' => 'mac_address', // custom field name(s) holding the MAC, comma separated
+        'netbox_mac_fields' => '',           // optional: only these custom fields; empty = search the MAC value anywhere
         'netbox_endpoints' => 'dcim/devices/', // objects to search, comma separated
         'netbox_interfaces' => 1,            // also search MAC on interfaces (dcim/interfaces/?mac_address=)
-        'netbox_verify_ssl' => 1,       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
+        'netbox_verify_ssl' => 1,
+        'netbox_refresh' => 60,              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
 
     public const OPTIONS = [
@@ -51,9 +53,9 @@ class PluginSettings
     ];
 
     /** Limits of free numeric settings. */
-    public const MIN = ['offline_after' => 1];
+    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5];
 
-    public const MAX = ['offline_after' => 10080]; // 1 week in minutes
+    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080]; // 1 week in minutes
 
     private static ?array $cache = null;
 
@@ -67,6 +69,14 @@ class PluginSettings
                 // plugin DB not installed yet -> defaults
             }
             self::$cache = array_merge(self::DEFAULTS, array_intersect_key($stored, self::DEFAULTS));
+            $token = (string) self::$cache['netbox_token'];
+            if (str_starts_with($token, 'enc:')) {
+                try {
+                    self::$cache['netbox_token'] = Crypt::decryptString(substr($token, 4));
+                } catch (Throwable) {
+                    self::$cache['netbox_token'] = ''; // APP_KEY changed -> token must be entered again
+                }
+            }
         }
 
         return self::$cache;
@@ -103,9 +113,13 @@ class PluginSettings
                     $rejected[] = $key;
                     continue;
                 }
+                // the NetBox token is stored ENCRYPTED with the LibreNMS APP_KEY
+                $stored = $key === 'netbox_token'
+                    ? ($value === '' ? '' : 'enc:'.Crypt::encryptString($value))
+                    : rtrim($value, '/');
                 DB::connection(P::DB_CONNECTION)->table('settings')->updateOrInsert(
                     ['key' => $key],
-                    ['value' => rtrim($value, '/'), 'updated_at' => $now, 'created_at' => $now]
+                    ['value' => $stored, 'updated_at' => $now, 'created_at' => $now]
                 );
                 continue;
             }

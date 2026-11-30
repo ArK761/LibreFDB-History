@@ -101,13 +101,25 @@
     /* NetBox (read only): fill the NetBox column for the visible MACs (one request), "circle" = live detail. */
     (function () {
         var url = @js(url('plugin/librefdb-history').'?tab=search');
-        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via')]);
+        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'former' => $t('device.former'), 'since' => $t('netbox.since')]);
+        var F = @js(\ArK761\LibreFdbHistory\Support\T::fields());
+        function details(o) {
+            var keys = Object.keys(o || {});
+            if (!keys.length) return '';
+            return '<table class="table table-condensed" style="margin: 4px 0 0; width: auto; background: transparent">' + keys.map(function (k) {
+                var label = k.indexOf('cf: ') === 0 ? k.substr(4) + ' <small class="text-muted">(cf)</small>' : esc(F[k] || k);
+                return '<tr><td class="text-muted" style="padding: 1px 12px 1px 0">' + label + '</td><td style="padding: 1px 0">' + esc(o[k]) + '</td></tr>';
+            }).join('') + '</table>';
+        }
+        function d(v) { return v ? String(v).substr(0, 10).split('-').reverse().join('.') : ''; }
         function esc(v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; }
         function short(list) {
             if (!list || !list.length) return '<span class="text-muted">—</span>';
             return list.map(function (m) {
-                var name = m.url ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
-                return name + (m.tenant ? ' <small class="text-muted">· ' + esc(m.tenant) + '</small>' : '');
+                var name = m.url && !m.deleted ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
+                return (m.deleted ? '<s class="text-muted">' + name + '</s> <span class="label label-default" title="' + esc(L.deleted) + ' ' + d(m.deleted) + '"><i class="fa fa-trash"></i></span>' : name)
+                    + (m.tenant ? ' <small class="text-muted">· ' + esc(m.tenant) + '</small>' : '')
+                    + (m.history && m.history.length ? '<br><small class="text-muted"><i class="fa fa-pencil"></i> ' + esc(L.former) + ': ' + m.history.slice(0, 2).map(function (h) { return esc(h.name); }).join(', ') + '</small>' : '');
             }).join('<br>');
         }
         function detail(list) {
@@ -119,9 +131,15 @@
                 if (m.role) parts.push(esc(L.role) + ': ' + esc(m.role));
                 if (m.type) parts.push(esc(m.type));
                 if (m.status) parts.push(esc(m.status));
-                return '<strong>' + esc(m.name) + '</strong> <small class="text-muted">(' + esc(m.object) + ')</small> &nbsp; ' + parts.join(' &middot; ')
+                var hist = (m.history || []).map(function (h) {
+                    return '<li>' + esc(h.name) + (h.tenant ? ' · ' + esc(h.tenant) : '') + ' <small class="text-muted">(' + d(h.from) + ' – ' + d(h.to) + ')</small></li>';
+                }).join('');
+                return '<strong>' + esc(m.name) + '</strong> <small class="text-muted">(' + esc(m.object) + ', ' + esc(L.since) + ' ' + d(m.since) + ')</small> &nbsp; ' + parts.join(' &middot; ')
+                    + (m.deleted ? ' &nbsp; <span class="label label-default"><i class="fa fa-trash"></i> ' + esc(L.deleted) + ' ' + d(m.deleted) + '</span>' : '')
                     + ' &nbsp; <small class="text-muted">' + esc(L.via) + ' ' + esc(m.via) + '</small>'
-                    + (m.url ? ' &nbsp; <a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(L.open) + ' <i class="fa fa-external-link"></i></a>' : '');
+                    + (m.url && !m.deleted ? ' &nbsp; <a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(L.open) + ' <i class="fa fa-external-link"></i></a>' : '')
+                    + details(m.details)
+                    + (hist ? '<div class="small" style="margin-top: 3px"><i class="fa fa-history"></i> ' + esc(L.former) + ':<ul style="margin: 2px 0 0 18px; padding: 0">' + hist + '</ul></div>' : '');
             }).join('<br>');
         }
         function get(mode, macs) {

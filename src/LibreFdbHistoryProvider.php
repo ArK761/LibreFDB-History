@@ -3,6 +3,7 @@
 namespace ArK761\LibreFdbHistory;
 
 use ArK761\LibreFdbHistory\Console\InstallCommand;
+use ArK761\LibreFdbHistory\Console\NetboxSyncCommand;
 use ArK761\LibreFdbHistory\Console\SyncCommand;
 use ArK761\LibreFdbHistory\Support\PluginSettings;
 use ArK761\LibreFdbHistory\Support\Schema;
@@ -18,7 +19,7 @@ class LibreFdbHistoryProvider extends ServiceProvider
 {
     public const PLUGIN_NAME = 'librefdb-history';
 
-    public const VERSION = '0.0.27';
+    public const VERSION = '0.0.28';
 
     /** Name of the Laravel DB connection pointing to the plugin's own database. */
     public const DB_CONNECTION = 'librefdb';
@@ -44,7 +45,7 @@ class LibreFdbHistoryProvider extends ServiceProvider
     public function boot(PluginManagerInterface $pluginManager): void
     {
         // Registered also for web requests: the automatic DB update calls librefdb:install via Artisan.
-        $this->commands([InstallCommand::class, SyncCommand::class]);
+        $this->commands([InstallCommand::class, SyncCommand::class, NetboxSyncCommand::class]);
 
         // Hooks must always be published, otherwise LibreNMS removes the plugin from the UI.
         $pluginManager->publishHook(self::PLUGIN_NAME, MenuEntryHook::class, MenuEntry::class);
@@ -58,6 +59,9 @@ class LibreFdbHistoryProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command('librefdb:sync')->cron(PluginSettings::syncCron())->runInBackground()
                 ->appendOutputTo(storage_path('logs/librefdb-history-sync.log'));
+            // NetBox index: checked every 5 min, really runs every "netbox_refresh" minutes
+            $schedule->command('librefdb:netbox-sync')->everyFiveMinutes()->runInBackground()
+                ->appendOutputTo(storage_path('logs/librefdb-history-netbox.log'));
         });
 
         // Keep the plugin DB schema up to date automatically (web requests only; CLI uses librefdb:install / sync).
