@@ -20,4 +20,5 @@
 - Automatic plugin DB schema update (no manual `librefdb:install` after updates).
 
 ### Fixed
+- Updates tab kept showing "Update is running" after updating from 0.0.3 (different done marker in the log).
 - Menu entry no longer uses a named route (stale LibreNMS route cache crashed every page).

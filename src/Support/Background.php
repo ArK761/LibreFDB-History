@@ -31,7 +31,8 @@ class Background
             return ['running' => false, 'exit' => null, 'log' => ''];
         }
         $log = (string) file_get_contents($logFile);
-        if (preg_match('/'.self::DONE_MARKER.' (\d+)/', $log, $m)) {
+        // also accept the marker written by versions <= 0.0.3
+        if (preg_match('/__LIBREFDB_(?:UPDATE_)?EXIT__ (\d+)/', $log, $m)) {
             return ['running' => false, 'exit' => (int) $m[1], 'log' => $log];
         }
         $running = time() - filemtime($logFile) < $maxSeconds;
