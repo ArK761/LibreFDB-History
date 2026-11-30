@@ -60,17 +60,25 @@ class NetBox
         $url = str_starts_with($path, 'http') ? $path // "next" page link returned by NetBox
             : self::base().'/api/'.(trim($path, '/') === '' ? '' : trim($path, '/').'/').($qs !== '' ? '?'.$qs : '');
 
+        $scheme = str_starts_with($token, 'nbt_') || str_contains($token, '.') ? 'Bearer' : 'Token';
         $response = Http::timeout(10)
             ->withOptions(['verify' => (bool) PluginSettings::get('netbox_verify_ssl')])
             ->withHeaders([
                 // NetBox v2 tokens (nbt_<key>.<token>) use "Bearer", legacy v1 tokens use "Token"
-                'Authorization' => (str_starts_with($token, 'nbt_') || str_contains($token, '.') ? 'Bearer ' : 'Token ').$token,
+                'Authorization' => $scheme.' '.$token,
                 'Accept' => 'application/json',
             ])
             ->get($url);
 
         if (! $response->successful()) {
-            throw new RuntimeException('NetBox HTTP '.$response->status().' ('.trim($path, '/').')');
+            // NetBox explains the problem in "detail" (e.g. "Invalid v2 token") - show it, never the token itself
+            $detail = $response->json('detail') ?? mb_substr(strip_tags((string) $response->body()), 0, 200);
+            $msg = 'NetBox HTTP '.$response->status().(is_string($detail) && $detail !== '' ? ': '.trim($detail) : '').' ('.trim($path, '/').')';
+            if (in_array($response->status(), [401, 403], true)) {
+                $msg .= ' · '.$scheme.', token "'.mb_substr($token, 0, 8).'…", '.mb_strlen($token).' chars'
+                    .(str_contains($token, '*') || str_contains($token, '•') ? ' - token contains * (masked copy?)' : '');
+            }
+            throw new RuntimeException($msg);
         }
 
         return (array) $response->json();

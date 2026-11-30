@@ -42,6 +42,7 @@ return [
         'change_token' => 'Change token',
         'no_token' => 'no token',
         'token_help2' => 'Read-only token ("Bearer nbt_..." may be pasted whole). Stored encrypted; changed only via "Change token". "-" = delete.',
+        'masked' => 'API token contains *** - this is the masked copy from NetBox, not the token. Create a new token in NetBox and copy it right after creation (the full value is shown only once).',
         'test' => 'Test NetBox connection',
         'test_help' => 'Save settings first.',
         'col' => 'NetBox',

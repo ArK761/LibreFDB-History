@@ -102,8 +102,14 @@ class PluginSettings
             }
             if ($key === 'netbox_token' && is_string($value)) {
                 // pasted together with the scheme ("Bearer nbt_..." / "Token ...") -> keep the token only
-                $value = preg_replace('/^(Bearer|Token)\s+/i', '', $value);
-                $value = trim(preg_replace('/\s+/', '', $value), '"\''); // spaces, line breaks, quotes from copy & paste
+                // invisible characters from copy & paste: (non-breaking) spaces, zero-width, BOM, line breaks
+                $value = preg_replace('/[\s\x{00A0}\x{2000}-\x{200F}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+/u', ' ', $value) ?? $value;
+                $value = preg_replace('/^\s*(Bearer|Token)\s+/i', '', trim($value));
+                $value = trim(str_replace(' ', '', $value), '"\'`'); // spaces, quotes from copy & paste
+            }
+            if ($key === 'netbox_token' && is_string($value) && preg_match('/[*•●]{3,}/u', $value)) {
+                $rejected[] = 'netbox_token_masked'; // a masked copy ("****") is not the token
+                continue;
             }
             if ($key === 'netbox_token' && $value === '-') {
                 $value = ''; // "-" = delete token
