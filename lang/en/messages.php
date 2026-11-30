@@ -10,6 +10,7 @@ return [
         'stats' => 'Statistics',
     ],
     'header' => ['next_sync' => 'Next synchronization', 'in_minutes' => 'in :minutes min', 'last_sync' => 'Last'],
+    'device' => ['deleted' => 'deleted in LibreNMS', 'former' => 'formerly'],
     'coming_soon' => 'This part will be added in the next steps.',
     'overview' => [
         'intro' => 'Permanent history of the FDB (MAC address table). Data are only read from LibreNMS and stored in the plugin\'s own database.',

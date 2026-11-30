@@ -23,6 +23,13 @@
                 <td>{{ $e->vendor }}</td>
                 <td>
                     {{ ($e->device_display ?? null) ?: ($e->device_sysname ?: $e->device_hostname) }}
+                    @php($di = ($deviceInfo ?? [])[$e->librenms_device_id] ?? null)
+                    @if($di && $di['deleted'])
+                        <span class="label label-default" title="{{ \Illuminate\Support\Carbon::parse($di['deleted'])->format('d.m.Y H:i') }}"><i class="fa fa-trash"></i> {{ $t('device.deleted') }}</span>
+                    @endif
+                    @if($di && $di['former'])
+                        <br><small class="text-muted"><i class="fa fa-pencil"></i> {{ $t('device.former') }}: {{ implode(', ', array_slice($di['former'], 0, 3)) }}</small>
+                    @endif
                     @if($e->device_ip && $e->device_ip !== $e->device_hostname)<br><small class="text-muted">{{ $e->device_ip }}</small>@endif
                 </td>
                 <td>

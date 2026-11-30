@@ -76,10 +76,13 @@ class FdbFilter
             self::likeAny($q, ['vendor'], $v['vendor']);
         }
         if ($v['switch'] !== '') {
-            self::likeAny($q, ['device_display', 'device_sysname', 'device_hostname', 'device_ip'], $v['switch']);
+            // current names + every former name of the switch (renamed / deleted switches too)
+            self::likeAny($q, ['device_display', 'device_sysname', 'device_hostname', 'device_ip'], $v['switch'],
+                ['librenms_device_id', 'device_names', ['hostname', 'sysname', 'display', 'ip']]);
         }
         if ($v['port'] !== '') {
-            self::likeAny($q, ['port_ifalias', 'port_ifname', 'port_ifdescr'], $v['port']);
+            self::likeAny($q, ['port_ifalias', 'port_ifname', 'port_ifdescr'], $v['port'],
+                ['librenms_port_id', 'port_names', ['ifname', 'ifdescr', 'ifalias']]);
         }
         $this->applyVlans($q);
         if ($v['state'] === 'online') {
@@ -98,12 +101,22 @@ class FdbFilter
     }
 
     /** Case-insensitive "contains" search in any of the columns; * = any characters. */
-    private static function likeAny(Builder $q, array $columns, string $text): void
+    private static function likeAny(Builder $q, array $columns, string $text, ?array $history = null): void
     {
         $like = '%'.str_replace(['\\', '%', '_', '*'], ['\\\\', '\\%', '\\_', '%'], mb_strtolower($text)).'%';
-        $q->where(function ($w) use ($columns, $like): void {
+        $q->where(function ($w) use ($columns, $like, $history): void {
             foreach ($columns as $col) {
                 $w->orWhereRaw("LOWER($col) LIKE ?", [$like]);
+            }
+            if ($history) {
+                [$key, $table, $histColumns] = $history;
+                $w->orWhereIn($key, function ($sub) use ($key, $table, $histColumns, $like): void {
+                    $sub->select($key)->from($table)->where(function ($h) use ($histColumns, $like): void {
+                        foreach ($histColumns as $col) {
+                            $h->orWhereRaw("LOWER($col) LIKE ?", [$like]);
+                        }
+                    });
+                });
             }
         });
     }

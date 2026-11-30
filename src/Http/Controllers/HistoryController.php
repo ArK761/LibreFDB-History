@@ -39,6 +39,11 @@ class HistoryController extends Controller
             return $this->post($request, $tab);
         }
 
+        // predictive search suggestions (switch / port / vendor) from the plugin DB
+        if (in_array($request->query('suggest'), ['switch', 'port', 'vendor'], true)) {
+            return response()->json($this->suggest($request->query('suggest'), (string) $request->query('q', ''), (string) $request->query('switch', '')));
+        }
+
         // lightweight status for background polling (no page reload / flicker)
         if ($request->query('poll') === 'update') {
             return response()->json(['running' => Updater::status()['running']]);
@@ -151,9 +156,9 @@ class HistoryController extends Controller
                 ->appends(['tab' => 'overview']);
             $lastRun = $db->table('sync_runs')->orderByDesc('id')->first();
 
-            return ['counts' => $counts, 'entries' => $entries, 'lastRun' => $lastRun, 'dbError' => null];
+            return ['counts' => $counts, 'entries' => $entries, 'lastRun' => $lastRun, 'dbError' => null, 'deviceInfo' => self::deviceInfo($entries)];
         } catch (Throwable $e) {
-            return ['counts' => [], 'entries' => null, 'lastRun' => null, 'dbError' => $e->getMessage()];
+            return ['counts' => [], 'entries' => null, 'lastRun' => null, 'dbError' => $e->getMessage(), 'deviceInfo' => []];
         }
     }
 
@@ -173,7 +178,7 @@ class HistoryController extends Controller
             }
         }
 
-        return ['filter' => $filter->values, 'entries' => $entries, 'dbError' => $error];
+        return ['filter' => $filter->values, 'entries' => $entries, 'dbError' => $error, 'deviceInfo' => $entries ? self::deviceInfo($entries) : []];
     }
 
     private function stats(Request $request): array
@@ -220,6 +225,110 @@ class HistoryController extends Controller
             return ['filter' => $filter->values, 'days' => $days, 'vlans' => collect(), 'movers' => collect(), 'dbError' => $e->getMessage(),
                 'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString()];
         }
+    }
+
+    /**
+     * For the switches on the current page: deleted in LibreNMS? former names?
+     *
+     * @return array<int, array{deleted: ?string, former: string[]}>
+     */
+    private static function deviceInfo($entries): array
+    {
+        $ids = collect($entries->items())->pluck('librenms_device_id')->filter()->unique()->values()->all();
+        if (! $ids) {
+            return [];
+        }
+        try {
+            $db = DB::connection(P::DB_CONNECTION);
+            $info = [];
+            foreach ($db->table('devices')->whereIn('librenms_device_id', $ids)->get(['librenms_device_id', 'deleted_at']) as $d) {
+                $info[$d->librenms_device_id] = ['deleted' => $d->deleted_at, 'former' => []];
+            }
+            foreach ($db->table('device_names')->whereIn('librenms_device_id', $ids)->whereNotNull('valid_to')
+                ->orderByDesc('valid_to')->get() as $n) {
+                $name = $n->display ?: ($n->sysname ?: $n->hostname);
+                $info[$n->librenms_device_id] ??= ['deleted' => null, 'former' => []];
+                if (! in_array($name, $info[$n->librenms_device_id]['former'], true)) {
+                    $info[$n->librenms_device_id]['former'][] = $name;
+                }
+            }
+
+            return $info;
+        } catch (Throwable) {
+            return []; // tables not migrated yet
+        }
+    }
+
+    /** @return array<int, array{value: string, label: string}> */
+    private function suggest(string $field, string $q, string $switch): array
+    {
+        $q = trim($q);
+        if ($q === '' || mb_strlen($q) > 100) {
+            return [];
+        }
+        $like = '%'.str_replace(['\\', '%', '_', '*'], ['\\\\', '\\%', '\\_', '%'], mb_strtolower($q)).'%';
+        $db = DB::connection(P::DB_CONNECTION);
+        $out = [];
+        $add = function (?string $value, string $suffix = '') use (&$out): void {
+            if ($value !== null && $value !== '' && ! isset($out[mb_strtolower($value)]) && count($out) < 15) {
+                $out[mb_strtolower($value)] = ['value' => $value, 'label' => $value.$suffix];
+            }
+        };
+
+        try {
+            if ($field === 'vendor') {
+                // vendors present in the plugin DB first ...
+                foreach ($db->table('fdb_entries')->whereRaw('LOWER(vendor) LIKE ?', [$like])
+                    ->distinct()->orderBy('vendor')->limit(15)->pluck('vendor') as $v) {
+                    $add($v);
+                }
+                // ... then every vendor known to LibreNMS (OUI list, read only)
+                try {
+                    foreach (DB::connection()->table('vendor_ouis')->whereRaw('LOWER(vendor) LIKE ?', [$like])
+                        ->distinct()->orderBy('vendor')->limit(30)->pluck('vendor') as $v) {
+                        $add($v);
+                    }
+                } catch (Throwable) {
+                    // OUI table not available
+                }
+            } elseif ($field === 'switch') {
+                foreach ($db->table('devices')->where(fn ($w) => $w->whereRaw('LOWER(display) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(sysname) LIKE ?', [$like])->orWhereRaw('LOWER(hostname) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(ip) LIKE ?', [$like]))
+                    ->orderByRaw('deleted_at IS NOT NULL')->orderBy('display')->orderBy('sysname')->limit(30)->get() as $d) {
+                    $name = $d->display ?: ($d->sysname ?: $d->hostname);
+                    $add($name, $d->deleted_at ? ' ('.\ArK761\LibreFdbHistory\Support\T::get('device.deleted').')' : '');
+                }
+                foreach ($db->table('device_names')->whereNotNull('valid_to')
+                    ->where(fn ($w) => $w->whereRaw('LOWER(display) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(sysname) LIKE ?', [$like])->orWhereRaw('LOWER(hostname) LIKE ?', [$like]))
+                    ->limit(30)->get() as $n) {
+                    $add($n->display ?: ($n->sysname ?: $n->hostname), ' ('.\ArK761\LibreFdbHistory\Support\T::get('device.former').')');
+                }
+            } else { // port: description first, then names; optionally only on the chosen switch
+                $ports = $db->table('ports')
+                    ->where(fn ($w) => $w->whereRaw('LOWER(ifalias) LIKE ?', [$like])->orWhereRaw('LOWER(ifname) LIKE ?', [$like]))
+                    ->when($switch !== '', function ($w) use ($db, $switch): void {
+                        $sl = '%'.mb_strtolower($switch).'%';
+                        $w->whereIn('librenms_device_id', $db->table('devices')->select('librenms_device_id')
+                            ->whereRaw('LOWER(display) LIKE ?', [$sl])->orWhereRaw('LOWER(sysname) LIKE ?', [$sl])
+                            ->orWhereRaw('LOWER(hostname) LIKE ?', [$sl]));
+                    })
+                    ->limit(200)->get(['ifname', 'ifalias']);
+                foreach ($ports as $p) {
+                    if ($p->ifalias !== null && str_contains(mb_strtolower($p->ifalias), trim($like, '%'))) {
+                        $add($p->ifalias);
+                    }
+                }
+                foreach ($ports as $p) {
+                    $add($p->ifname);
+                }
+            }
+        } catch (Throwable) {
+            return [];
+        }
+
+        return array_values($out);
     }
 
     private static function date(mixed $value): ?Carbon

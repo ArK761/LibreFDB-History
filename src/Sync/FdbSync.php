@@ -40,6 +40,9 @@ class FdbSync
         $runId = $this->db->table('sync_runs')->insertGetId(['started_at' => $now, 'status' => 'running']);
 
         try {
+            $inv = (new InventorySync)->run($now);
+            $out(sprintf('Devices renamed %d, deleted %d; ports renamed %d', $inv['devices_renamed'], $inv['devices_deleted'], $inv['ports_renamed']));
+
             $vendors = $this->vendorLookup();
             $existing = $this->loadExisting();
             $out('Plugin DB entries: '.count($existing));
@@ -49,7 +52,7 @@ class FdbSync
 
             foreach ($this->readLibreNms() as $row) {
                 $this->stats['seen']++;
-                $key = self::identity($row['mac'], $row['hostname'], $row['ifname'], $row['vlan']);
+                $key = self::identity($row['mac'], $row['device_id'], $row['port_key'], $row['vlan']);
                 $entry = $existing[$key] ?? null;
 
                 if ($entry === null) {
@@ -61,7 +64,7 @@ class FdbSync
                 }
 
                 $seenIds[$entry['id']] = true;
-                if ($entry['sig'] !== self::signature($row['sysname'], $row['display'], $row['ip'], $row['ifalias'], $row['vlan_name'], $row['device_id'], $row['port_id'])) {
+                if ($entry['sig'] !== self::signature($row['hostname'], $row['ifname'], $row['ifdescr'], $row['sysname'], $row['display'], $row['ip'], $row['ifalias'], $row['vlan_name'], $row['device_id'], $row['port_id'])) {
                     $this->refreshEntry($entry['id'], $row);
                 }
 
@@ -110,9 +113,15 @@ class FdbSync
         }
     }
 
-    public static function identity(string $mac, string $hostname, string $ifname, int $vlan): string
+    /** Entry identity: MAC + LibreNMS device ID + port + VLAN (names may change, IDs do not). */
+    public static function identity(string $mac, ?int $deviceId, string $portKey, int $vlan): string
     {
-        return "$mac|".mb_strtolower($hostname)."|$ifname|$vlan";
+        return "$mac|$deviceId|$portKey|$vlan";
+    }
+
+    public static function portKey(?int $portId, string $ifname): string
+    {
+        return $portId ? "p$portId" : "n:$ifname";
     }
 
     /** Fingerprint of descriptive fields - the row is rewritten only when it changes. */
@@ -171,6 +180,7 @@ class FdbSync
                 'ifalias' => $r->ifAlias,
                 'device_id' => (int) $r->device_id,
                 'port_id' => $r->port_id ? (int) $r->port_id : null,
+                'port_key' => self::portKey($r->port_id ? (int) $r->port_id : null, (string) ($r->ifName ?? $r->ifDescr ?? '')),
                 'first_seen' => (string) ($r->created_at ?? $lastSeen),
                 'last_seen' => $lastSeen,
                 'online' => $online,
@@ -178,7 +188,7 @@ class FdbSync
         }
     }
 
-    private static function ip(mixed $binary, string $hostname): ?string
+    public static function ip(mixed $binary, string $hostname): ?string
     {
         if (is_string($binary) && $binary !== '') {
             $ip = @inet_ntop($binary);
@@ -198,15 +208,15 @@ class FdbSync
     {
         $map = [];
         $this->db->table('fdb_entries')
-            ->select(['id', 'mac_address', 'device_hostname', 'port_ifname', 'vlan', 'is_online', 'last_seen',
+            ->select(['id', 'mac_address', 'device_hostname', 'port_ifname', 'port_key', 'vlan', 'is_online', 'last_seen', 'port_ifdescr',
                 'device_sysname', 'device_display', 'device_ip', 'port_ifalias', 'vlan_name', 'librenms_device_id', 'librenms_port_id'])
             ->lazyById(10000)
             ->each(function ($e) use (&$map): void {
-                $map[self::identity($e->mac_address, $e->device_hostname, $e->port_ifname, (int) $e->vlan)] = [
+                $map[self::identity($e->mac_address, $e->librenms_device_id === null ? null : (int) $e->librenms_device_id, (string) $e->port_key, (int) $e->vlan)] = [
                     'id' => (int) $e->id,
                     'is_online' => (bool) $e->is_online,
                     'last_seen' => (string) $e->last_seen,
-                    'sig' => self::signature($e->device_sysname, $e->device_display, $e->device_ip, $e->port_ifalias, $e->vlan_name, $e->librenms_device_id, $e->librenms_port_id),
+                    'sig' => self::signature($e->device_hostname, $e->port_ifname, $e->port_ifdescr, $e->device_sysname, $e->device_display, $e->device_ip, $e->port_ifalias, $e->vlan_name, $e->librenms_device_id, $e->librenms_port_id),
                 ];
             });
 
@@ -260,6 +270,7 @@ class FdbSync
             'offline_since' => $row['online'] ? null : $row['last_seen'],
             'librenms_device_id' => $row['device_id'],
             'librenms_port_id' => $row['port_id'],
+            'port_key' => $row['port_key'],
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -282,6 +293,9 @@ class FdbSync
     private function refreshEntry(int $id, array $row): void
     {
         $this->db->table('fdb_entries')->where('id', $id)->update([
+            'device_hostname' => $row['hostname'],
+            'port_ifname' => $row['ifname'],
+            'port_ifdescr' => $row['ifdescr'],
             'port_ifalias' => $row['ifalias'],
             'device_sysname' => $row['sysname'],
             'device_display' => $row['display'],

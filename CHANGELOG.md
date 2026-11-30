@@ -32,6 +32,12 @@
   state, new in N days, not seen for N days; all combinable; quick buttons; 100 results per page.
 - Statistics tab: VLANs with most online MACs now; biggest movers (MACs seen in most places) for a quick period
   (1/7/30/90/365 days, all time) or a calendar date range; VLAN filters apply.
+- Switches and ports are identified by LibreNMS ID: a renamed switch/port keeps its FDB history (no fake moves).
+  New plugin DB tables `devices`, `device_names`, `ports`, `port_names` keep every former name with validity time;
+  switches deleted in LibreNMS stay (deleted_at). Tables show "deleted in LibreNMS" and "formerly: ...".
+- Search by former switch/port names.
+- Predictive search (suggestions while typing) for Switch, Port and Vendor; vendors from the plugin DB first,
+  then all vendors known to LibreNMS (OUI list).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

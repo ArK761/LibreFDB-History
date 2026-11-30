@@ -10,15 +10,15 @@
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.vendor') }}</label>
-                    <input name="vendor" value="{{ $f['vendor'] }}" class="form-control" placeholder="Dell">
+                    <input name="vendor" value="{{ $f['vendor'] }}" class="form-control librefdb-suggest" data-suggest="vendor" list="librefdb-list-vendor" autocomplete="off" placeholder="Dell">
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.switch') }}</label>
-                    <input name="switch" value="{{ $f['switch'] }}" class="form-control" placeholder="sw-core* / 10.0.0.1">
+                    <input name="switch" value="{{ $f['switch'] }}" class="form-control librefdb-suggest" data-suggest="switch" list="librefdb-list-switch" autocomplete="off" placeholder="sw-core* / 10.0.0.1">
                 </div>
                 <div class="col-sm-3 form-group">
                     <label>{{ $t('col.port') }}</label>
-                    <input name="port" value="{{ $f['port'] }}" class="form-control" placeholder="Gi1/0/12 / Kancelaria">
+                    <input name="port" value="{{ $f['port'] }}" class="form-control librefdb-suggest" data-suggest="port" list="librefdb-list-port" autocomplete="off" placeholder="Gi1/0/12 / Kancelaria">
                 </div>
             </div>
             <div class="row">
@@ -78,3 +78,38 @@
     @include('librefdb-history::partials.entries')
     {{ $entries->links() }}
 @endif
+
+@foreach(['vendor', 'switch', 'port'] as $name)
+    <datalist id="librefdb-list-{{ $name }}"></datalist>
+@endforeach
+<script>
+    (function () {
+        var base = @js(url('plugin/librefdb-history').'?tab=search');
+        document.querySelectorAll('.librefdb-suggest').forEach(function (input) {
+            var list = document.getElementById(input.getAttribute('list'));
+            var timer = null, last = '';
+            input.addEventListener('input', function () {
+                clearTimeout(timer);
+                var q = input.value.trim();
+                if (q === '' || q === last) return;
+                timer = setTimeout(function () {
+                    last = q;
+                    var url = base + '&suggest=' + input.dataset.suggest + '&q=' + encodeURIComponent(q);
+                    var sw = document.querySelector('input[name=switch]');
+                    if (input.dataset.suggest === 'port' && sw && sw.value) url += '&switch=' + encodeURIComponent(sw.value);
+                    fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+                        .then(function (r) { return r.json(); })
+                        .then(function (items) {
+                            list.innerHTML = '';
+                            items.forEach(function (it) {
+                                var o = document.createElement('option');
+                                o.value = it.value;
+                                if (it.label !== it.value) o.label = it.label;
+                                list.appendChild(o);
+                            });
+                        }).catch(function () {});
+                }, 250);
+            });
+        });
+    })();
+</script>
