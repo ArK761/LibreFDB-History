@@ -20,7 +20,14 @@ class PluginSettings
         'timeline_range' => '7d',    // 24h | 7d | 30d
         'update_check' => 1,         // 1 = check GitHub for new version
         'skip_no_vlan' => 0,
-        'offline_after' => 20,       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
+        'offline_after' => 20,
+        // NetBox (read only)
+        'netbox_url' => '',                  // e.g. https://netbox.example.com
+        'netbox_token' => '',                // read-only API token (never shown in full)
+        'netbox_mac_fields' => 'mac_address', // custom field name(s) holding the MAC, comma separated
+        'netbox_endpoints' => 'dcim/devices/', // objects to search, comma separated
+        'netbox_interfaces' => 1,            // also search MAC on interfaces (dcim/interfaces/?mac_address=)
+        'netbox_verify_ssl' => 1,       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
 
     public const OPTIONS = [
@@ -29,8 +36,18 @@ class PluginSettings
         'timeline_range' => ['24h', '7d', '30d'],
         'update_check' => [0, 1],
         'skip_no_vlan' => [0, 1],
+        'netbox_interfaces' => [0, 1],
+        'netbox_verify_ssl' => [0, 1],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
+    ];
+
+    /** Free text settings: validation pattern. */
+    public const TEXT = [
+        'netbox_url' => '#^(https?://[^\s"\'<>]{1,250})?$#i',
+        'netbox_token' => '#^[A-Za-z0-9_\-.]{0,200}$#',
+        'netbox_mac_fields' => '#^[A-Za-z0-9_, ]{0,300}$#',
+        'netbox_endpoints' => '#^[A-Za-z0-9_/,\- ]{0,500}$#',
     ];
 
     /** Limits of free numeric settings. */
@@ -69,7 +86,28 @@ class PluginSettings
             if (! array_key_exists($key, $input)) {
                 continue;
             }
-            $value = $input[$key];
+            $value = is_string($input[$key]) ? trim($input[$key]) : $input[$key];
+            if ($key === 'netbox_token' && $value === '') {
+                continue; // empty = keep the stored token (it is never sent back to the browser)
+            }
+            if ($key === 'netbox_token' && is_string($value)) {
+                // pasted together with the scheme ("Bearer nbt_..." / "Token ...") -> keep the token only
+                $value = preg_replace('/^(Bearer|Token)\s+/i', '', $value);
+            }
+            if ($key === 'netbox_token' && $value === '-') {
+                $value = ''; // "-" = delete token
+            }
+            if (isset(self::TEXT[$key])) {
+                if (! is_string($value) || ! preg_match(self::TEXT[$key], $value)) {
+                    $rejected[] = $key;
+                    continue;
+                }
+                DB::connection(P::DB_CONNECTION)->table('settings')->updateOrInsert(
+                    ['key' => $key],
+                    ['value' => rtrim($value, '/'), 'updated_at' => $now, 'created_at' => $now]
+                );
+                continue;
+            }
             $valid = isset(self::OPTIONS[$key])
                 ? in_array((string) $value, array_map('strval', self::OPTIONS[$key]), true)
                 : (ctype_digit((string) $value) && (int) $value >= (self::MIN[$key] ?? 0) && (int) $value <= (self::MAX[$key] ?? 36500));

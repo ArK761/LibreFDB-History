@@ -5,6 +5,7 @@ namespace ArK761\LibreFdbHistory\Http\Controllers;
 use ArK761\LibreFdbHistory\LibreFdbHistoryProvider as P;
 use ArK761\LibreFdbHistory\Query\FdbFilter;
 use ArK761\LibreFdbHistory\Support\Background;
+use ArK761\LibreFdbHistory\Support\NetBox;
 use ArK761\LibreFdbHistory\Support\PluginSettings;
 use ArK761\LibreFdbHistory\Support\Updater;
 use Illuminate\Http\Request;
@@ -44,6 +45,20 @@ class HistoryController extends Controller
             return response()->json($this->suggest($request->query('suggest'), (string) $request->query('q', ''), (string) $request->query('switch', '')));
         }
 
+        // NetBox lookups (read only): column for the visible MACs, or one MAC fresh ("circle" button)
+        if ($request->query('netbox') === 'lookup' || $request->query('netbox') === 'live') {
+            if (! NetBox::enabled()) {
+                return response()->json(['error' => 'NetBox is not configured'], 400);
+            }
+            try {
+                $macs = array_slice(explode(',', (string) $request->query('macs', '')), 0, 200);
+
+                return response()->json(['results' => NetBox::lookup($macs, $request->query('netbox') === 'live')]);
+            } catch (Throwable $e) {
+                return response()->json(['error' => $e->getMessage()], 502);
+            }
+        }
+
         // lightweight status for background polling (no page reload / flicker)
         if ($request->query('poll') === 'update') {
             return response()->json(['running' => Updater::status()['running']]);
@@ -66,6 +81,7 @@ class HistoryController extends Controller
             'nextSync' => PluginSettings::nextSync(),
             'headerRun' => $this->lastRun(),
             'dataState' => $this->dataState(),
+            'netboxOn' => NetBox::enabled(),
         ];
 
         if ($tab === 'overview') {
@@ -73,6 +89,9 @@ class HistoryController extends Controller
         }
 
         if ($tab === 'settings') {
+            $token = (string) PluginSettings::get('netbox_token');
+            $data['tokenMask'] = $token === '' ? '' : str_repeat('•', 8).substr($token, -4);
+            $data['netboxTest'] = session('librefdb_netbox');
             try {
                 $data['noVlanCount'] = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->count();
             } catch (Throwable) {
@@ -110,6 +129,16 @@ class HistoryController extends Controller
             abort(403);
         }
         $back = redirect(url('plugin/librefdb-history').'?tab='.$tab);
+
+        if ($tab === 'settings' && $request->input('action') === 'netbox_test') {
+            try {
+                $msg = ['ok' => true, 'text' => 'NetBox '.NetBox::test()];
+            } catch (Throwable $e) {
+                $msg = ['ok' => false, 'text' => $e->getMessage()];
+            }
+
+            return $back->with('librefdb_netbox', $msg);
+        }
 
         if ($tab === 'settings' && $request->input('action') === 'delete_no_vlan') {
             // ONLY the plugin database (librefdb connection). LibreNMS database is never written to.

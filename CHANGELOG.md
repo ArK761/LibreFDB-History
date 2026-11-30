@@ -56,6 +56,10 @@
 - Tooltips on every green/red indicator explain online/offline with the configured "Offline after" minutes.
 - "≠" checkbox at MAC, vendor, switch, port and VLAN fields (search and statistics): everything EXCEPT the value.
   Rows with empty values (e.g. unknown vendor) are kept when negating.
+- NetBox integration (READ ONLY, GET requests only): settings (URL, token - v2 "nbt_..." Bearer or legacy,
+  pasted "Bearer ..." is accepted; custom field(s) with MAC; endpoints; interface MACs; SSL verify; connection test).
+  NetBox column (device · tenant) in tables filled with one batch request per page, cached 60 min in the plugin DB;
+  magnifier button at every MAC = live lookup with detail (tenant, site, role, type, status, link to NetBox).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

@@ -11,6 +11,7 @@
             <th>VLAN</th>
             <th>{{ $t('col.first_seen') }}</th>
             <th>{{ $t('col.last_seen') }}</th>
+        @if($netboxOn ?? false)<th>{{ $t('netbox.col') }}</th>@endif
         </tr>
         </thead>
         <tbody>
@@ -19,7 +20,12 @@
                 <td title="{{ $e->is_online ? $tipOn : $tipOff }}" style="cursor: help">
                     <i class="fa fa-circle {{ $e->is_online ? 'text-success' : 'text-danger' }}"></i>
                 </td>
-                <td><a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $e->mac_address }}"><code>{{ implode(':', str_split($e->mac_address, 2)) }}</code></a></td>
+                <td style="white-space: nowrap">
+                <a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $e->mac_address }}"><code>{{ implode(':', str_split($e->mac_address, 2)) }}</code></a>
+                @if($netboxOn ?? false)
+                    <a href="#" class="librefdb-nb-live" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look') }}"><i class="fa fa-search-plus"></i></a>
+                @endif
+            </td>
                 <td>{{ $e->vendor }}</td>
                 <td>
                     {{ ($e->device_display ?? null) ?: ($e->device_sysname ?: $e->device_hostname) }}
@@ -42,6 +48,7 @@
                     {{ \Illuminate\Support\Carbon::parse($e->last_seen)->format('d.m.Y H:i') }}
                     @unless($e->is_online)<br><small class="text-danger">{{ \Illuminate\Support\Carbon::parse($e->offline_since ?? $e->last_seen)->diffForHumans() }}</small>@endunless
                 </td>
+            @if($netboxOn ?? false)<td class="librefdb-nb-cell" data-mac="{{ $e->mac_address }}"><i class="fa fa-spinner fa-spin text-muted"></i></td>@endif
             </tr>
         @endforeach
         </tbody>

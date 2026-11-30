@@ -99,6 +99,56 @@
                     </div>
                 </div>
 
+                <hr>
+                <h4><img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%2300a3a3'/></svg>" style="height: 14px; vertical-align: -1px"> NetBox <small>{{ $t('netbox.readonly') }}</small></h4>
+                @if($netboxTest)
+                    <div class="alert alert-{{ $netboxTest['ok'] ? 'success' : 'danger' }}" style="max-width: 700px">{{ $netboxTest['text'] }}</div>
+                @endif
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">URL</label>
+                    <div class="col-sm-7"><input name="netbox_url" class="form-control" value="{{ $settings['netbox_url'] }}" placeholder="https://netbox.example.com"></div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.token') }}</label>
+                    <div class="col-sm-7">
+                        <input name="netbox_token" type="password" class="form-control" value="" autocomplete="new-password"
+                               placeholder="{{ $tokenMask !== '' ? $tokenMask : 'nbt_xxxx.yyyy' }}">
+                        <span class="help-block">{{ $t('netbox.token_help') }}</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.mac_fields') }}</label>
+                    <div class="col-sm-7">
+                        <input name="netbox_mac_fields" class="form-control" value="{{ $settings['netbox_mac_fields'] }}" placeholder="mac_address">
+                        <span class="help-block">{{ $t('netbox.mac_fields_help') }}</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.endpoints') }}</label>
+                    <div class="col-sm-7">
+                        <input name="netbox_endpoints" class="form-control" value="{{ $settings['netbox_endpoints'] }}" placeholder="dcim/devices/, virtualization/virtual-machines/">
+                        <span class="help-block">{{ $t('netbox.endpoints_help') }}</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.interfaces') }}</label>
+                    <div class="col-sm-7">
+                        <select name="netbox_interfaces" class="form-control">
+                            <option value="1" @selected($settings['netbox_interfaces'] == 1)>{{ $t('settings.yes') }}</option>
+                            <option value="0" @selected($settings['netbox_interfaces'] == 0)>{{ $t('settings.no') }}</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.verify_ssl') }}</label>
+                    <div class="col-sm-7">
+                        <select name="netbox_verify_ssl" class="form-control">
+                            <option value="1" @selected($settings['netbox_verify_ssl'] == 1)>{{ $t('settings.yes') }}</option>
+                            <option value="0" @selected($settings['netbox_verify_ssl'] == 0)>{{ $t('settings.no') }}</option>
+                        </select>
+                    </div>
+                </div>
+
                 @if($isAdmin)
                     <div class="form-group">
                         <div class="col-sm-offset-5 col-sm-7">
@@ -111,6 +161,12 @@
             </fieldset>
         </form>
         @if($isAdmin)
+            <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings" style="margin-top: 10px">
+                @csrf
+                <input type="hidden" name="action" value="netbox_test">
+                <button type="submit" class="btn btn-default" @disabled(! $netboxOn)><i class="fa fa-plug"></i> {{ $t('netbox.test') }}</button>
+                <span class="text-muted small">{{ $t('netbox.test_help') }}</span>
+            </form>
             <hr>
             <h4><i class="fa fa-eraser"></i> {{ $t('settings.cleanup') }}</h4>
             <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings"
