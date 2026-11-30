@@ -92,6 +92,7 @@ class HistoryController extends Controller
             $token = (string) PluginSettings::get('netbox_token');
             $data['tokenMask'] = $token === '' ? '' : str_repeat('•', 8).substr($token, -4);
             $data['netboxTest'] = session('librefdb_netbox');
+            $data['rejected'] = (array) session('librefdb_rejected', []);
             try {
                 $data['noVlanCount'] = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->count();
             } catch (Throwable) {
@@ -142,7 +143,7 @@ class HistoryController extends Controller
             // "save and test": store the form first, then test with the new values
             $rejected = PluginSettings::save($request->only(array_keys(PluginSettings::DEFAULTS)));
             if ($rejected) {
-                return $back->with('librefdb_status', 'error');
+                return $back->with('librefdb_status', 'error')->with('librefdb_rejected', $rejected);
             }
             try {
                 $msg = ['ok' => true, 'text' => 'NetBox '.NetBox::test()];
@@ -163,7 +164,7 @@ class HistoryController extends Controller
         if ($tab === 'settings') {
             $rejected = PluginSettings::save($request->only(array_keys(PluginSettings::DEFAULTS)));
 
-            return $back->with('librefdb_status', $rejected ? 'error' : 'saved');
+            return $back->with('librefdb_status', $rejected ? 'error' : 'saved')->with('librefdb_rejected', $rejected);
         }
 
         if ($tab === 'sync' && $request->input('action') === 'run') {

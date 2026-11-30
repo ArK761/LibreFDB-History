@@ -151,6 +151,7 @@ return [
         'delete_no_vlan_confirm' => 'Delete :count MACs without VLAN from the PLUGIN database? LibreNMS is not touched. This cannot be undone.',
         'delete_no_vlan_help' => 'Deletes FDB entries with VLAN 0 / empty and their timeline only from the plugin database. LibreNMS database is only read, never changed.',
         'deleted_no_vlan' => 'Deleted :count MACs without VLAN from the plugin database.',
+        'invalid_fields' => 'Invalid value',
         'retention_days' => 'Keep history (days)',
         'retention_help' => '0 = keep forever',
         'timeline_range' => 'Default timeline range',

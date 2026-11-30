@@ -45,7 +45,7 @@ class PluginSettings
     /** Free text settings: validation pattern. */
     public const TEXT = [
         'netbox_url' => '#^(https?://[^\s"\'<>]{1,250})?$#i',
-        'netbox_token' => '#^[A-Za-z0-9_\-.]{0,200}$#',
+        'netbox_token' => '#^[\x21-\x7E]{0,300}$#', // any visible ASCII character
         'netbox_mac_fields' => '#^[A-Za-z0-9_, ]{0,300}$#',
         'netbox_endpoints' => '#^[A-Za-z0-9_/,\- ]{0,500}$#',
     ];
@@ -93,6 +93,7 @@ class PluginSettings
             if ($key === 'netbox_token' && is_string($value)) {
                 // pasted together with the scheme ("Bearer nbt_..." / "Token ...") -> keep the token only
                 $value = preg_replace('/^(Bearer|Token)\s+/i', '', $value);
+                $value = trim(preg_replace('/\s+/', '', $value), '"\''); // spaces, line breaks, quotes from copy & paste
             }
             if ($key === 'netbox_token' && $value === '-') {
                 $value = ''; // "-" = delete token

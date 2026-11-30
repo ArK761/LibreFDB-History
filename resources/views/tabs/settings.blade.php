@@ -3,7 +3,19 @@
 @elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
 @elseif($status === 'error')
-    <div class="alert alert-danger">{{ $t('settings.error') }}</div>
+    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl')]; @endphp
+    <div class="alert alert-danger">
+        {{ $t('settings.error') }}
+        @if($rejected)
+            <br><strong>{{ $t('settings.invalid_fields') }}:</strong>
+            {{ implode(', ', array_map(fn ($k) => $fieldNames[$k] ?? $k, $rejected)) }}
+        @endif
+    </div>
+    <style>
+        @foreach($rejected as $k)
+            [name="{{ $k }}"], [name="{{ $k }}_list[]"] { border-color: #a94442 !important; box-shadow: 0 0 0 2px rgba(169, 68, 66, .25) !important; }
+        @endforeach
+    </style>
 @endif
 
 <div class="panel panel-default">

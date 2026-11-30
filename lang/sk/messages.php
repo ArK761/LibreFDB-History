@@ -151,6 +151,7 @@ return [
         'delete_no_vlan_confirm' => 'Zmazať :count MAC bez VLAN z databázy PLUGINU? LibreNMS sa nemení. Nedá sa vrátiť späť.',
         'delete_no_vlan_help' => 'Zmaže FDB záznamy s VLAN 0 / prázdnou a ich časovú os iba z databázy pluginu. Databáza LibreNMS sa iba číta, nikdy sa nemení.',
         'deleted_no_vlan' => 'Z databázy pluginu zmazaných :count MAC bez VLAN.',
+        'invalid_fields' => 'Neplatná hodnota',
         'retention_days' => 'Uchovávať históriu (dní)',
         'retention_help' => '0 = navždy',
         'timeline_range' => 'Predvolený rozsah časovej osi',
