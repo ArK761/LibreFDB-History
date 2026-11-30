@@ -32,6 +32,7 @@ class Updater
 
     /**
      * Latest available version on GitHub: newest release if any, otherwise newest commit on main.
+     * Uses the public Atom feeds of github.com (NOT api.github.com, which allows only 60 requests/hour).
      *
      * @return array{type: string, version: string, reference: string, date: ?string, notes: string, url: string}|array{error: string}
      */
@@ -41,48 +42,95 @@ class Updater
             Cache::forget('librefdb-history.latest');
         }
 
-        return Cache::remember('librefdb-history.latest', 600, function () {
+        $cached = Cache::get('librefdb-history.latest');
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $result = self::fetchLatest();
+        // errors are cached shortly only, so "Check now" can retry soon
+        Cache::put('librefdb-history.latest', $result, isset($result['error']) ? 60 : 600);
+
+        return $result;
+    }
+
+    private static function fetchLatest(): array
+    {
+        $web = 'https://github.com/'.self::REPO;
+
+        try {
             try {
-                $api = 'https://api.github.com/repos/'.self::REPO;
-                $release = Http::timeout(8)->acceptJson()->get("$api/releases/latest");
-                if ($release->successful()) {
-                    $tag = $release->json('tag_name');
-                    $commit = Http::timeout(8)->acceptJson()->get("$api/commits/$tag");
-
-                    return [
-                        'type' => 'release',
-                        'version' => ltrim($tag, 'v'),
-                        'reference' => (string) $commit->json('sha'),
-                        'date' => $release->json('published_at'),
-                        'notes' => (string) $release->json('body'),
-                        'url' => (string) $release->json('html_url'),
-                    ];
-                }
-
-                $commit = Http::timeout(8)->acceptJson()->get("$api/commits/main");
-                if ($commit->successful()) {
-                    return [
-                        'type' => 'commit',
-                        'version' => 'dev-main',
-                        'reference' => (string) $commit->json('sha'),
-                        'date' => $commit->json('commit.committer.date'),
-                        'notes' => (string) $commit->json('commit.message'),
-                        'url' => (string) $commit->json('html_url'),
-                    ];
-                }
-
-                return ['error' => 'GitHub HTTP '.$commit->status()];
-            } catch (Throwable $e) {
-                return ['error' => $e->getMessage()];
+                $release = self::firstEntry("$web/releases.atom");
+            } catch (Throwable) {
+                $release = null; // releases feed not reachable -> fall back to commits
             }
-        });
+            if ($release !== null) {
+                $tag = basename($release['link']);
+
+                return [
+                    'type' => 'release',
+                    'version' => ltrim($tag, 'v'),
+                    'reference' => $tag,
+                    'date' => $release['updated'],
+                    'notes' => trim(strip_tags(html_entity_decode($release['content']))),
+                    'url' => $release['link'],
+                ];
+            }
+
+            $commit = self::firstEntry("$web/commits/main.atom");
+            if ($commit !== null) {
+                return [
+                    'type' => 'commit',
+                    'version' => 'dev-main',
+                    'reference' => basename($commit['link']),
+                    'date' => $commit['updated'],
+                    'notes' => trim(html_entity_decode(strip_tags($commit['content'] ?: $commit['title']))),
+                    'url' => $commit['link'],
+                ];
+            }
+
+            return ['error' => 'GitHub feed is empty'];
+        } catch (Throwable $e) {
+            return ['error' => $e->getMessage()];
+        }
+    }
+
+    /** @return array{title: string, link: string, updated: string, content: string}|null */
+    private static function firstEntry(string $url): ?array
+    {
+        $response = Http::timeout(8)->withHeaders(['Accept' => 'application/atom+xml'])->get($url);
+        if (! $response->successful()) {
+            if ($response->status() === 404) {
+                return null;
+            }
+            throw new \RuntimeException("GitHub HTTP {$response->status()} ($url)");
+        }
+
+        $xml = @simplexml_load_string($response->body());
+        if ($xml === false || ! isset($xml->entry[0])) {
+            return null;
+        }
+        $e = $xml->entry[0];
+
+        return [
+            'title' => trim((string) $e->title),
+            'link' => (string) $e->link['href'],
+            'updated' => (string) $e->updated,
+            'content' => (string) $e->content,
+        ];
     }
 
     public static function updateAvailable(array $latest): bool
     {
-        return empty($latest['error'])
-            && ! empty($latest['reference'])
-            && $latest['reference'] !== self::installed()['reference'];
+        if (! empty($latest['error']) || empty($latest['reference'])) {
+            return false;
+        }
+        $installed = self::installed();
+
+        // release: compare tags (v0.1.0), commit: compare commit hashes
+        return $latest['type'] === 'release'
+            ? ltrim($installed['version'], 'v') !== $latest['version']
+            : $latest['reference'] !== $installed['reference'];
     }
 
     /** Directory with one log file per update run. */
