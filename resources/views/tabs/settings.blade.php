@@ -1,4 +1,6 @@
-@if($status === 'saved')
+@if($status === 'deleted_no_vlan')
+    <div class="alert alert-success">{{ $t('settings.deleted_no_vlan', ['count' => number_format((int) $deletedCount, 0, ',', ' ')]) }}</div>
+@elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
 @elseif($status === 'error')
     <div class="alert alert-danger">{{ $t('settings.error') }}</div>
@@ -47,6 +49,17 @@
                 </div>
 
                 <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('settings.skip_no_vlan') }}</label>
+                    <div class="col-sm-7">
+                        <select name="skip_no_vlan" class="form-control">
+                            <option value="0" @selected($settings['skip_no_vlan'] == 0)>{{ $t('settings.no') }}</option>
+                            <option value="1" @selected($settings['skip_no_vlan'] == 1)>{{ $t('settings.yes') }}</option>
+                        </select>
+                        <span class="help-block">{{ $t('settings.skip_no_vlan_help') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('settings.retention_days') }}</label>
                     <div class="col-sm-7">
                         <input type="number" min="0" max="36500" name="retention_days" class="form-control" value="{{ $settings['retention_days'] }}">
@@ -86,6 +99,19 @@
                 @endif
             </fieldset>
         </form>
+        @if($isAdmin)
+            <hr>
+            <h4><i class="fa fa-eraser"></i> {{ $t('settings.cleanup') }}</h4>
+            <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings"
+                  onsubmit="return confirm(@js($t('settings.delete_no_vlan_confirm', ['count' => number_format($noVlanCount, 0, ',', ' ')])))">
+                @csrf
+                <input type="hidden" name="action" value="delete_no_vlan">
+                <button type="submit" class="btn btn-danger" @disabled($noVlanCount === 0)>
+                    <i class="fa fa-trash"></i> {{ $t('settings.delete_no_vlan') }} ({{ number_format($noVlanCount, 0, ',', ' ') }})
+                </button>
+                <span class="help-block">{{ $t('settings.delete_no_vlan_help') }}</span>
+            </form>
+        @endif
         <p class="text-muted small"><i class="fa fa-database"></i> {{ $t('settings.stored_in') }}: <code>{{ config('librefdb-history.connection.database') }}.settings</code></p>
     </div>
 </div>

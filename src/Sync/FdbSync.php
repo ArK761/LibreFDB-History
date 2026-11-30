@@ -47,17 +47,21 @@ class FdbSync
             $existing = $this->loadExisting();
             $out('Plugin DB entries: '.count($existing));
 
+            $skipNoVlan = (bool) \ArK761\LibreFdbHistory\Support\PluginSettings::get('skip_no_vlan');
             $seenIds = [];
             $lastSeenUpdates = []; // last_seen => [ids]
 
             foreach ($this->readLibreNms() as $row) {
+                if ($skipNoVlan && $row['vlan'] === 0) {
+                    continue; // setting: ignore MACs without VLAN
+                }
                 $this->stats['seen']++;
                 $key = self::identity($row['mac'], $row['device_id'], $row['port_key'], $row['vlan']);
                 $entry = $existing[$key] ?? null;
 
                 if ($entry === null) {
                     $id = $this->insertEntry($row, $vendors);
-                    $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'last_seen' => $row['last_seen'], 'sig' => ''];
+                    $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'vlan' => $row['vlan'], 'last_seen' => $row['last_seen'], 'sig' => ''];
                     $seenIds[$id] = true;
                     $this->stats['added']++;
                     continue;
@@ -88,7 +92,7 @@ class FdbSync
             // Online in plugin DB but gone from LibreNMS (e.g. device deleted) -> offline.
             $gone = [];
             foreach ($existing as $entry) {
-                if ($entry['is_online'] && ! isset($seenIds[$entry['id']])) {
+                if ($entry['is_online'] && ! isset($seenIds[$entry['id']]) && ! ($skipNoVlan && $entry['vlan'] === 0)) {
                     $gone[] = $entry;
                 }
             }
@@ -215,6 +219,7 @@ class FdbSync
                 $map[self::identity($e->mac_address, $e->librenms_device_id === null ? null : (int) $e->librenms_device_id, (string) $e->port_key, (int) $e->vlan)] = [
                     'id' => (int) $e->id,
                     'is_online' => (bool) $e->is_online,
+                    'vlan' => (int) $e->vlan,
                     'last_seen' => (string) $e->last_seen,
                     'sig' => self::signature($e->device_hostname, $e->port_ifname, $e->port_ifdescr, $e->device_sysname, $e->device_display, $e->device_ip, $e->port_ifalias, $e->vlan_name, $e->librenms_device_id, $e->librenms_port_id),
                 ];

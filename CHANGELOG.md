@@ -40,6 +40,9 @@
   (only values present in the plugin DB).
 - Dropdown arrow and full list on every search field (MAC, vendor, switch, port, VLAN include/exclude, also on
   the Statistics tab); typing narrows the list. VLAN suggestions show name and MAC count and append to the list.
+- Setting "Ignore MACs without VLAN": FDB rows with VLAN 0 / empty are not imported (existing ones stay unchanged).
+- Search checkbox "Hide MACs without VLAN" (works with quick buttons and other criteria).
+- Settings: "Delete MACs without VLAN" button - deletes them (with timeline) ONLY from the plugin database.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

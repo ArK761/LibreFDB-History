@@ -52,6 +52,9 @@
                     <input name="older_days" value="{{ $f['older_days'] }}" type="number" min="0" class="form-control" placeholder="5">
                 </div>
             </div>
+            <div class="checkbox" style="margin-top: 0">
+                <label><input type="checkbox" name="has_vlan" value="1" @checked($f['has_vlan'] === '1')> {{ $t('search.has_vlan') }}</label>
+            </div>
             <button type="submit" class="btn btn-primary"><i class="fa fa-search"></i> {{ $t('search.search') }}</button>
             <a href="{{ url('plugin/librefdb-history') }}?tab=search" class="btn btn-default">{{ $t('search.reset') }}</a>
             <span class="text-muted small" style="margin-left: 10px">{{ $t('search.quick') }}:</span>

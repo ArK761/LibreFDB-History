@@ -19,6 +19,7 @@ class PluginSettings
         'retention_days' => 0,       // 0 = keep forever
         'timeline_range' => '7d',    // 24h | 7d | 30d
         'update_check' => 1,         // 1 = check GitHub for new version
+        'skip_no_vlan' => 0,         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
 
     public const OPTIONS = [
@@ -26,6 +27,7 @@ class PluginSettings
         'sync_interval' => [5, 10, 15, 30, 60],
         'timeline_range' => ['24h', '7d', '30d'],
         'update_check' => [0, 1],
+        'skip_no_vlan' => [0, 1],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];

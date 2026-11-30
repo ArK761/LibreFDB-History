@@ -68,6 +68,15 @@ class HistoryController extends Controller
             $data += $this->overview($request);
         }
 
+        if ($tab === 'settings') {
+            try {
+                $data['noVlanCount'] = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->count();
+            } catch (Throwable) {
+                $data['noVlanCount'] = 0;
+            }
+            $data['deletedCount'] = session('librefdb_count');
+        }
+
         if ($tab === 'sync') {
             $data += $this->syncData();
         }
@@ -97,6 +106,13 @@ class HistoryController extends Controller
             abort(403);
         }
         $back = redirect(url('plugin/librefdb-history').'?tab='.$tab);
+
+        if ($tab === 'settings' && $request->input('action') === 'delete_no_vlan') {
+            // ONLY the plugin database (librefdb connection). LibreNMS database is never written to.
+            $deleted = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->delete(); // segments: ON DELETE CASCADE
+
+            return $back->with('librefdb_status', 'deleted_no_vlan')->with('librefdb_count', $deleted);
+        }
 
         if ($tab === 'settings') {
             $rejected = PluginSettings::save($request->only(array_keys(PluginSettings::DEFAULTS)));

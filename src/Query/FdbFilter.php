@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
  */
 class FdbFilter
 {
-    public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days'];
+    public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days', 'has_vlan'];
 
     public array $values = [];
 
@@ -85,6 +85,9 @@ class FdbFilter
                 ['librenms_port_id', 'port_names', ['ifname', 'ifdescr', 'ifalias']]);
         }
         $this->applyVlans($q);
+        if ($v['has_vlan'] === '1') {
+            $q->where('vlan', '>', 0); // hide MACs without VLAN
+        }
         if ($v['state'] === 'online') {
             $q->where('is_online', 1);
         } elseif ($v['state'] === 'offline') {

@@ -3,6 +3,7 @@
 return [
     'tab' => [
         'overview' => 'Overview',
+        'has_vlan' => 'Hide MACs without VLAN',
         'search' => 'Search',
         'sync' => 'Synchronization',
         'updates' => 'Updates',
@@ -110,6 +111,13 @@ return [
         'sync_offset' => 'Start minute',
         'sync_offset_help' => 'First minute of the hour; then repeats every interval (like cron).',
         'runs_at' => 'Runs at',
+        'skip_no_vlan' => 'Ignore MACs without VLAN',
+        'skip_no_vlan_help' => 'FDB rows with VLAN 0 / empty (e.g. some MikroTik devices) are not imported. Existing ones stay unchanged.',
+        'cleanup' => 'Cleanup',
+        'delete_no_vlan' => 'Delete MACs without VLAN',
+        'delete_no_vlan_confirm' => 'Delete :count MACs without VLAN from the PLUGIN database? LibreNMS is not touched. This cannot be undone.',
+        'delete_no_vlan_help' => 'Deletes FDB entries with VLAN 0 / empty and their timeline only from the plugin database. LibreNMS database is only read, never changed.',
+        'deleted_no_vlan' => 'Deleted :count MACs without VLAN from the plugin database.',
         'retention_days' => 'Keep history (days)',
         'retention_help' => '0 = keep forever',
         'timeline_range' => 'Default timeline range',
