@@ -202,6 +202,8 @@ class Updater
         $php = Background::php();
         Background::run([
             'echo "=== 1/3 Download '.$version.' ==="',
+            // stale Composer metadata would report "Nothing to modify" -> clear it first (never fatal)
+            "($php scripts/composer_wrapper.php clear-cache || composer clear-cache || true)",
             "$php lnms plugin:add ".self::PACKAGE." $version",
             'echo "=== 2/3 Database update ==="',
             "$php lnms librefdb:install",

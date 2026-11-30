@@ -27,6 +27,8 @@
 
 - Header on every tab: next synchronization time (and in how many minutes) + last synchronization.
 
+- Web update clears the Composer cache first (stale metadata caused "Nothing to modify").
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.
