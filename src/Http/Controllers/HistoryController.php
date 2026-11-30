@@ -45,6 +45,8 @@ class HistoryController extends Controller
             'options' => PluginSettings::OPTIONS,
             'isAdmin' => (bool) $request->user()?->can('admin'),
             'status' => session('librefdb_status'),
+            'nextSync' => PluginSettings::nextSync(),
+            'headerRun' => $this->lastRun(),
         ];
 
         if ($tab === 'overview') {
@@ -134,6 +136,15 @@ class HistoryController extends Controller
             return ['counts' => $counts, 'entries' => $entries, 'lastRun' => $lastRun, 'dbError' => null];
         } catch (Throwable $e) {
             return ['counts' => [], 'entries' => null, 'lastRun' => null, 'dbError' => $e->getMessage()];
+        }
+    }
+
+    private function lastRun(): ?object
+    {
+        try {
+            return DB::connection(P::DB_CONNECTION)->table('sync_runs')->orderByDesc('id')->first();
+        } catch (Throwable) {
+            return null;
         }
     }
 

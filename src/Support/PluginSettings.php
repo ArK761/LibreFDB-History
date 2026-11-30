@@ -97,6 +97,18 @@ class PluginSettings
         return $interval >= 60 ? [$offset] : range($offset, 59, $interval);
     }
 
+    /** Next automatic synchronization time. */
+    public static function nextSync(): ?\Illuminate\Support\Carbon
+    {
+        try {
+            $next = (new \Cron\CronExpression(self::syncCron()))->getNextRunDate(now(), 0, false);
+
+            return \Illuminate\Support\Carbon::instance($next);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /** Language used by the plugin UI. */
     public static function locale(): string
     {

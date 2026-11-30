@@ -25,6 +25,8 @@
 - Update history: every update keeps its own log; expandable list (date, from -> to version, OK/failed).
 - Copy button on every log (updates, manual synchronization).
 
+- Header on every tab: next synchronization time (and in how many minutes) + last synchronization.
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

@@ -8,6 +8,7 @@ return [
         'updates' => 'Aktualizácie',
         'settings' => 'Nastavenia',
     ],
+    'header' => ['next_sync' => 'Najbližšia synchronizácia', 'in_minutes' => 'o :minutes min', 'last_sync' => 'Posledná'],
     'coming_soon' => 'Táto časť bude doplnená v ďalších krokoch.',
     'overview' => [
         'intro' => 'Trvalá história FDB (tabuľky MAC adries). Dáta sa z LibreNMS iba čítajú a ukladajú sa do vlastnej databázy pluginu.',
