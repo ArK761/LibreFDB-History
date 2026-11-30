@@ -70,6 +70,8 @@
   rack/position, IPs, cluster, tags, custom fields, former names.
 - "Load from NetBox" button: lists the API endpoints of your NetBox to tick which objects to search.
 - NetBox token is stored encrypted (LibreNMS APP_KEY).
+- NetBox: "Fields whose name contains" (default "mac", any case): the MAC is searched only in fields whose name
+  contains the text (mac_address, MAC_PC, wifi_mac...); empty = whole object.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

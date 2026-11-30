@@ -25,7 +25,7 @@ class PluginSettings
         // NetBox (read only)
         'netbox_url' => '',                  // e.g. https://netbox.example.com
         'netbox_token' => '',                // read-only API token (never shown in full)
-        'netbox_mac_fields' => '',           // optional: only these custom fields; empty = search the MAC value anywhere
+        'netbox_mac_fields' => 'mac',        // search only fields whose NAME contains this text (case-insensitive); empty = anywhere
         'netbox_endpoints' => 'dcim/devices/', // objects to search, comma separated
         'netbox_interfaces' => 1,            // also search MAC on interfaces (dcim/interfaces/?mac_address=)
         'netbox_verify_ssl' => 1,

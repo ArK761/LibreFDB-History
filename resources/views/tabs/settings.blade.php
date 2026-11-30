@@ -136,7 +136,7 @@
                         <div class="librefdb-list" data-name="netbox_mac_fields">
                             @foreach(array_filter(array_map('trim', explode(',', $settings['netbox_mac_fields']))) ?: [''] as $item)
                                 <div class="input-group" style="margin-bottom: 4px">
-                                    <input name="netbox_mac_fields_list[]" class="form-control" value="{{ $item }}" placeholder="{{ $t('netbox.anywhere') }}">
+                                    <input name="netbox_mac_fields_list[]" class="form-control" value="{{ $item }}" placeholder="mac">
                                     <span class="input-group-btn"><button type="button" class="btn btn-default librefdb-list-del" title="{{ $t('netbox.remove') }}"><i class="fa fa-times"></i></button></span>
                                 </div>
                             @endforeach

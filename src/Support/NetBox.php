@@ -203,13 +203,8 @@ class NetBox
                 foreach ($page['results'] ?? [] as $obj) {
                     $stats['objects']++;
                     $found = [];
-                    if ($only) {
-                        foreach ($only as $field) {
-                            self::scan($obj['custom_fields'][$field] ?? null, "cf: $field", $found);
-                        }
-                    } else {
-                        self::scan($obj, '', $found);
-                    }
+                    // $only = name parts, e.g. ["mac"]: only fields whose name contains one of them (any case)
+                    self::scan($obj, '', $found, $only);
                     $d = self::describe($obj, $endpoint, '');
                     foreach ($found as $mac => $field) {
                         $fresh["$mac|$d[object]|$d[id]"] = ['mac_address' => $mac, 'object' => $d['object'], 'object_id' => (int) $d['id'],
@@ -279,10 +274,12 @@ class NetBox
     }
 
     /** Walk any value and collect MACs with the name of the field they were found in. */
-    private static function scan(mixed $value, string $path, array &$found): void
+    private static function scan(mixed $value, string $path, array &$found, array $nameParts = [], bool $nameOk = false): void
     {
         if (is_array($value)) {
             foreach ($value as $k => $v) {
+                // field name filter: once a field name matches, everything below it is searched
+                $ok = $nameOk || ! $nameParts || (is_string($k) && array_filter($nameParts, fn ($p) => stripos($k, $p) !== false));
                 // skip NetBox links/nested ids, keep everything else (custom fields, description, comments...)
                 if (in_array($k, ['url', 'display_url', 'config_context'], true)) {
                     continue;
@@ -291,9 +288,12 @@ class NetBox
                 if ($path === 'custom_fields') {
                     $name = "cf: $k";
                 }
-                self::scan($v, $name, $found);
+                self::scan($v, $name, $found, $nameParts, (bool) $ok);
             }
 
+            return;
+        }
+        if (! $nameOk && $nameParts) {
             return;
         }
         if (is_string($value) && preg_match_all(self::MAC_RE, $value, $m)) {
