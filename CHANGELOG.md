@@ -73,6 +73,8 @@
 - NetBox: "Fields whose name contains" (default "mac", any case): the MAC is searched only in fields whose name
   contains the text (mac_address, MAC_PC, wifi_mac...); empty = whole object.
 
+- NetBox live lookup button at the MAC is a refresh icon.
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

@@ -23,7 +23,7 @@
                 <td style="white-space: nowrap">
                 <a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $e->mac_address }}"><code>{{ implode(':', str_split($e->mac_address, 2)) }}</code></a>
                 @if($netboxOn ?? false)
-                    <a href="#" class="librefdb-nb-live" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look') }}"><i class="fa fa-search-plus"></i></a>
+                    <a href="#" class="librefdb-nb-live" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look') }}"><i class="fa fa-refresh"></i></a>
                 @endif
             </td>
                 <td>{{ $e->vendor }}</td>
