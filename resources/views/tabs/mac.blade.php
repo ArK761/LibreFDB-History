@@ -72,7 +72,12 @@
                     else { $clusters[] = ['left' => $ev['left'], 'items' => [$ev]]; }
                 }
             @endphp
-            <div class="librefdb-story" style="margin-top: 14px">
+            <div class="btn-group btn-group-xs" style="margin-top: 12px" id="librefdb-view-btns">
+                <button type="button" class="btn btn-default active" data-view="axis"><i class="fa fa-align-left"></i> {{ $t('story.view_axis') }}</button>
+                <button type="button" class="btn btn-default" data-view="clock"><i class="fa fa-clock-o"></i> {{ $t('story.view_clock') }}</button>
+            </div>
+            @include('librefdb-history::partials.story_clock')
+            <div class="librefdb-story" id="librefdb-view-axis" style="margin-top: 8px">
                 <div class="librefdb-story-row librefdb-story-axis">
                     <div class="librefdb-story-label"></div>
                     <div class="librefdb-story-track" style="background: none; border: 0">
@@ -195,6 +200,20 @@
 </div>
 @include('librefdb-history::partials.suggest')
 <script>
+    // switch between time axis and circular view (remembered per browser)
+    (function () {
+        var btns = document.querySelectorAll('#librefdb-view-btns [data-view]');
+        if (!btns.length) return;
+        var show = function (v) {
+            btns.forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); });
+            document.getElementById('librefdb-view-axis').style.display = v === 'axis' ? '' : 'none';
+            document.getElementById('librefdb-view-clock').style.display = v === 'clock' ? '' : 'none';
+            try { localStorage.setItem('librefdb-story-view', v); } catch (e) {}
+        };
+        btns.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.view); }); });
+        var saved = null; try { saved = localStorage.getItem('librefdb-story-view'); } catch (e) {}
+        show(saved === 'clock' ? 'clock' : 'axis');
+    })();
     // picking a MAC from the suggestions opens its story right away
     document.querySelectorAll('.librefdb-mac-go').forEach(function (i) {
         i.addEventListener('change', function () { if (i.value.replace(/[^0-9a-f]/gi, '').length === 12) i.form.submit(); });

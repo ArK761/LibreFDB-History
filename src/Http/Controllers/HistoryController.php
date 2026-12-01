@@ -347,7 +347,7 @@ class HistoryController extends Controller
         $cFrom = self::date($request->query('date_from'));
         $cTo = self::date($request->query('date_to'));
         $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
-            'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => [], 'head' => null];
+            'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => [], 'head' => null, 'clock' => null];
         if (strlen($mac) !== 12) {
             return $data;
         }
@@ -473,6 +473,7 @@ class HistoryController extends Controller
             $data['summary'] = self::storySummary($entries, $segments, $data['events'], $from, $now);
             $data['range'] = $range;
             $data['periods'] = self::storyPeriods($entries, $segments, $from, $now, $since);
+            $data['clock'] = self::storyClock($entries, $onlineOf, $from, $now, $since);
             $lastE = $entries->sortByDesc('last_seen')->first();
             $firstE = $entries->first();
             $data['head'] = [
@@ -493,6 +494,72 @@ class HistoryController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * Circular view: share of time online for every hour of the day (0-23) in the period and the online time
+     * per place (switch / port / VLAN). Only time the plugin knows (after first seen and after the first sync).
+     */
+    private static function storyClock($entries, array $onlineOf, Carbon $from, Carbon $now, int $since): array
+    {
+        $start = max($from->getTimestamp(), $since, Carbon::parse($entries->min('first_seen'))->getTimestamp());
+        $end = $now->getTimestamp();
+        $total = array_fill(0, 24, 0);
+        $online = array_fill(0, 24, 0);
+        $spread = function (int $a, int $b, array &$bucket): void { // seconds of [a, b) into hour-of-day buckets
+            while ($a < $b) {
+                $t = Carbon::createFromTimestamp($a);
+                $next = min($b, $t->copy()->startOfHour()->addHour()->getTimestamp());
+                $bucket[(int) $t->format('G')] += $next - $a;
+                $a = $next;
+            }
+        };
+        if ($end > $start && $end - $start <= 400 * 86400 * 2) {
+            $spread($start, $end, $total);
+        }
+        // union of online intervals of all places (several VLANs at once count once)
+        $all = [];
+        foreach ($onlineOf as $ivs) {
+            array_push($all, ...$ivs);
+        }
+        usort($all, fn ($x, $y) => $x[0] <=> $y[0]);
+        $union = [];
+        foreach ($all as [$a, $b]) {
+            $a = max($a, $start);
+            if ($b <= $a) {
+                continue;
+            }
+            if ($union && $a <= $union[count($union) - 1][1]) {
+                $union[count($union) - 1][1] = max($union[count($union) - 1][1], $b);
+            } else {
+                $union[] = [$a, $b];
+            }
+        }
+        foreach ($union as [$a, $b]) {
+            $spread($a, $b, $online);
+        }
+        $hours = [];
+        for ($h = 0; $h < 24; $h++) {
+            $hours[$h] = $total[$h] > 0 ? round(min(1, $online[$h] / $total[$h]) * 100, 1) : null;
+        }
+        $places = [];
+        foreach ($entries as $e) {
+            $sec = 0;
+            foreach ($onlineOf[$e->id] ?? [] as [$a, $b]) {
+                $sec += max(0, $b - max($a, $start));
+            }
+            if ($sec > 0) {
+                $places[] = ['label' => ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.' · VLAN '.($e->vlan ?: '—'),
+                    'sec' => $sec, 'duration' => self::words($sec)];
+            }
+        }
+        usort($places, fn ($x, $y) => $y['sec'] <=> $x['sec']);
+        $sum = array_sum(array_column($places, 'sec')) ?: 1;
+        foreach ($places as &$p) {
+            $p['pct'] = round($p['sec'] / $sum * 100, 1);
+        }
+
+        return ['hours' => $hours, 'places' => $places];
     }
 
     /** Scale of the time axis: hours / days / weeks / months depending on the shown period. */

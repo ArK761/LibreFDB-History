@@ -170,3 +170,4 @@
 - 0.0.78 MAC story: place label on three lines (switch / port + description / VLAN + name).
 - 0.0.79 Optional VLAN names + VLAN groups from NetBox (Settings → NetBox): downloaded into memory with the NetBox refresh, stored historically in the plugin DB (netbox_vlans), VLAN ID matched per switch by its NetBox site (location → site → site group → region → global; ambiguous = LibreNMS name + ⚠). Shown in tables, stats, MAC story and VLAN suggestions (search by NetBox name/group too); LibreNMS name in the tooltip.
 - 0.0.80 MAC story: predictive MAC search with dropdown arrow in both MAC fields; picking a MAC opens its story.
+- 0.0.81 MAC story: switch "Time axis | Circular" (remembered). Circular = 24-hour dial (share of time online in every hour of the day in the chosen period) + pie of online time per place.
