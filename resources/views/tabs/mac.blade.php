@@ -52,7 +52,7 @@
                             $clusters[] = ['left' => $ev['left'], 'items' => [$ev]];
                         }
                     }
-                    $icon = ['new' => '★', 'move' => '▲', 'netbox' => '◆', 'rename' => '●'];
+                    $icon = ['new' => '★', 'move' => '▲', 'vlan' => '+', 'netbox' => '◆', 'rename' => '●'];
                 @endphp
                 <div class="librefdb-story-row" style="border-bottom: 0">
                     <div class="librefdb-story-label"><strong>{{ $t('story.events') }}</strong></div>
@@ -68,10 +68,12 @@
                 @foreach($places as $p)
                     @php $e = $p['entry']; $di = $deviceInfo[$e->librenms_device_id] ?? null; @endphp
                     <div class="librefdb-story-row">
-                        <div class="librefdb-story-label">
-                            <strong>{{ $e->device_display ?: ($e->device_sysname ?: $e->device_hostname) }}</strong>
+                        <div class="librefdb-story-label" title="{{ ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.($e->port_ifalias ? ' · '.$e->port_ifalias : '').' · VLAN '.($e->vlan ?: '—').($e->vlan_name ? ' '.$e->vlan_name : '') }}">
+                            <span class="label label-primary" style="font-size: 12px">VLAN {{ $e->vlan ?: '—' }}</span>
+                            @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif
                             @if($di && $di['deleted'])<span class="label label-default"><i class="fa fa-trash"></i></span>@endif
-                            <br><span class="text-muted">{{ $e->port_ifname }}@if($e->port_ifalias) · {{ $e->port_ifalias }}@endif · VLAN {{ $e->vlan ?: '—' }}@if($e->vlan_name) {{ $e->vlan_name }}@endif</span>
+                            <br><strong>{{ $e->device_display ?: ($e->device_sysname ?: $e->device_hostname) }}</strong>
+                            <span class="text-muted">· {{ $e->port_ifname }}@if($e->port_ifalias) · {{ $e->port_ifalias }}@endif</span>
                         </div>
                         <div class="librefdb-story-track">
                             @foreach($p['bars'] as $b)
@@ -114,7 +116,7 @@
 <style>
     .librefdb-story-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
     .librefdb-story-axis { font-size: 11px; color: #888; border-bottom: 0; height: 18px; }
-    .librefdb-story-label { flex: 0 0 280px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .librefdb-story-label { flex: 0 0 320px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .librefdb-story-track { flex: 1; position: relative; height: 18px; background: rgba(0,0,0,.05); border-radius: 3px; }
     .librefdb-story-state { flex: 0 0 18px; text-align: center; }
     .librefdb-story-bar { position: absolute; top: 0; bottom: 0; border-radius: 2px; cursor: help; }
@@ -125,6 +127,6 @@
     .librefdb-ev { position: absolute; top: -1px; transform: translateX(-50%); font-size: 14px; line-height: 18px; cursor: help; }
     .librefdb-ev sup { font-size: 9px; }
     .librefdb-ev-move { color: #337ab7; } .librefdb-ev-netbox { color: #8e44ad; } .librefdb-ev-rename { color: #777; }
-    .librefdb-ev-new { color: #f0ad4e; } .librefdb-ev-mixed { color: #333; }
+    .librefdb-ev-new { color: #f0ad4e; } .librefdb-ev-vlan { color: #31b0d5; font-weight: bold; } .librefdb-ev-mixed { color: #333; }
     @media (max-width: 700px) { .librefdb-story-label { flex-basis: 140px; } }
 </style>

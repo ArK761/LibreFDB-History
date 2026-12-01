@@ -124,6 +124,8 @@ return [
         'tags' => 'Tagy',
     ],
     'story' => [
+        'ev_vlan' => 'nová VLAN na tom istom porte',
+        't_vlan' => 'nová VLAN na porte',
         'events' => 'Udalosti',
         'time' => 'Čas',
         'type' => 'Typ',

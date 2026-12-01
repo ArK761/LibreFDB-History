@@ -124,6 +124,8 @@ return [
         'tags' => 'Tags',
     ],
     'story' => [
+        'ev_vlan' => 'new VLAN on the same port',
+        't_vlan' => 'new VLAN on port',
         'events' => 'Events',
         'time' => 'Time',
         'type' => 'Type',

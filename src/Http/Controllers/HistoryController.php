@@ -381,7 +381,7 @@ class HistoryController extends Controller
     private static function storyEvents($db, string $mac, $entries, Carbon $from, Carbon $now, int $span): array
     {
         $events = [];
-        $place = fn ($e) => ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' '.$e->port_ifname.' · VLAN '.($e->vlan ?: '—');
+        $place = fn ($e) => 'VLAN '.($e->vlan ?: '—').' · '.($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' '.$e->port_ifname;
         $add = function (string $type, string $time, string $text) use (&$events, $from, $now, $span): void {
             $ts = Carbon::parse($time);
             if ($ts->lt($from) || $ts->gt($now)) {
@@ -396,6 +396,13 @@ class HistoryController extends Controller
         foreach ($sorted as $i => $e) {
             if ($i === 0) {
                 $add('new', $e->first_seen, T::get('story.ev_first').': '.$place($e));
+                continue;
+            }
+            // same switch + port, only another VLAN (e.g. an AP with several SSIDs) = "new VLAN on the port", not a move
+            $samePort = $sorted->slice(0, $i)->first(fn ($p) => $p->librenms_device_id === $e->librenms_device_id
+                && $p->port_key === $e->port_key && (int) $p->vlan !== (int) $e->vlan);
+            if ($samePort) {
+                $add('vlan', $e->first_seen, T::get('story.ev_vlan').': '.$place($e));
                 continue;
             }
             $prev = $sorted->slice(0, $i)->sortByDesc('last_seen')->first(); // where it was seen last before
@@ -414,9 +421,19 @@ class HistoryController extends Controller
                     } else {
                         $old = $list[$i - 1];
                         $ch = [];
-                        foreach (['name' => 'Name', 'tenant' => 'Tenant', 'site' => 'Site', 'role' => 'Role', 'status' => 'Status'] as $k => $label) {
+                        foreach (['name' => 'Name', 'tenant' => 'Tenant', 'site' => 'Site', 'role' => 'Role', 'status' => 'Status', 'field' => 'Field'] as $k => $label) {
                             if ((string) $old->{$k} !== (string) $st->{$k}) {
                                 $ch[] = $label.': '.($old->{$k} ?: '—').' → '.($st->{$k} ?: '—');
+                            }
+                        }
+                        // which other fields changed (all NetBox attributes are stored)
+                        $labels = T::fields();
+                        $da = json_decode((string) $old->details, true) ?: [];
+                        $dn = json_decode((string) $st->details, true) ?: [];
+                        foreach (array_unique(array_merge(array_keys($da), array_keys($dn))) as $k) {
+                            if (! in_array($k, ['created', 'last_updated'], true) && (string) ($da[$k] ?? '') !== (string) ($dn[$k] ?? '')) {
+                                $name = str_starts_with($k, 'cf: ') ? substr($k, 4) : ($labels[$k] ?? ucfirst(str_replace('_', ' ', $k)));
+                                $ch[] = $name.': '.(($da[$k] ?? '') !== '' ? $da[$k] : '—').' → '.(($dn[$k] ?? '') !== '' ? $dn[$k] : '—');
                             }
                         }
                         $add('netbox', $st->first_seen, 'NetBox '.$st->name.': '.($ch ? implode('; ', $ch) : T::get('story.ev_nb_other')));

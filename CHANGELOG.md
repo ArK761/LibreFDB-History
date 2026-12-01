@@ -114,6 +114,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- MAC story: VLAN numbers were cut off (VLAN is now first and highlighted); another VLAN on the same port (e.g. an AP with several SSIDs) is "new VLAN on port", not a "move"; NetBox events list the changed fields instead of "other attributes changed".
 - Field list under a NetBox object collapsed after every tick; it stays open now (expanded objects are remembered). Settings show "Unsaved changes" after any change until saved.
 - Fields that were empty on the sample objects were not offered for the NetBox column; now every attribute the object has is offered.
 - Field lists under the NetBox objects were built only from the index (old data until the next refresh). Now sample objects are always read from NetBox too, so all fields are offered immediately.
