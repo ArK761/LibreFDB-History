@@ -53,7 +53,7 @@ class NetBox
     }
 
     /** GET only. $query may contain repeated keys: [['k', 'v'], ['k', 'v2']]. */
-    private static function get(string $path, array $query = []): array
+    public static function get(string $path, array $query = []): array
     {
         $token = (string) PluginSettings::get('netbox_token');
         $qs = implode('&', array_map(fn ($p) => rawurlencode($p[0]).'='.rawurlencode((string) $p[1]), $query));

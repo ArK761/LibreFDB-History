@@ -168,3 +168,4 @@
 - 0.0.76 NetBox index: new rows written in bulk; Settings show how long the last refresh took (total, NetBox API download, DB write).
 - 0.0.77 Every MAC in the plugin shown as AA:BB:CC:DD:EE:FF (upper case, colons) with a copy button; search suggestions too.
 - 0.0.78 MAC story: place label on three lines (switch / port + description / VLAN + name).
+- 0.0.79 Optional VLAN names + VLAN groups from NetBox (Settings → NetBox): downloaded into memory with the NetBox refresh, stored historically in the plugin DB (netbox_vlans), VLAN ID matched per switch by its NetBox site (location → site → site group → region → global; ambiguous = LibreNMS name + ⚠). Shown in tables, stats, MAC story and VLAN suggestions (search by NetBox name/group too); LibreNMS name in the tooltip.

@@ -30,6 +30,7 @@ class PluginSettings
         'netbox_endpoints' => 'dcim/devices/', // objects to search, comma separated
         'netbox_interfaces' => 1,            // also search MAC on interfaces (dcim/interfaces/?mac_address=)
         'netbox_verify_ssl' => 1,
+        'netbox_vlans' => 0,                 // 1 = VLAN names + VLAN groups from NetBox (by the switch's site / group scope)
         'netbox_refresh' => 60,
         'netbox_columns' => 'tenant',        // NetBox attributes shown in the NetBox column (comma separated)              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
@@ -43,6 +44,7 @@ class PluginSettings
         'skip_own_macs' => [0, 1],
         'netbox_interfaces' => [0, 1],
         'netbox_verify_ssl' => [0, 1],
+        'netbox_vlans' => [0, 1],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];

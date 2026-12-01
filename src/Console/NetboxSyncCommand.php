@@ -46,6 +46,11 @@ class NetboxSyncCommand extends Command
         try {
             $st = NetBox::syncIndex();
             $timing = "NetBox API {$st['download_s']} s, DB {$st['db_s']} s";
+            if ((int) PluginSettings::get('netbox_vlans')) {
+                $t = microtime(true);
+                $v = \ArK761\LibreFdbHistory\Support\NetBoxVlans::sync();
+                $timing .= "; VLAN: $v[vlans] (".round(microtime(true) - $t, 1)." s), switch+VLAN: $v[resolved] OK, $v[ambiguous] ambiguous, $v[not_found] not found";
+            }
             unset($st['download_s'], $st['db_s']);
             $db->table('netbox_syncs')->where('id', $id)->update(['status' => 'ok', 'finished_at' => Carbon::now(), 'message' => $timing] + $st);
             $this->info($timing);

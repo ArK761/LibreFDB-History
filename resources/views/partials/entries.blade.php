@@ -51,7 +51,7 @@
                     @else{{ $e->port_ifname }}@endif
                     @if($e->port_ifalias)<br><small class="text-muted">{{ $e->port_ifalias }}</small>@endif
                 </td>
-                <td data-col="vlan">{{ $e->vlan ?: '' }} @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif</td>
+                <td data-col="vlan">@include('librefdb-history::partials.vlan', ['v' => $e])</td>
                 <td data-col="first">{{ \Illuminate\Support\Carbon::parse($e->first_seen)->format('d.m.Y H:i') }}</td>
                 <td data-col="last">
                     {{ \Illuminate\Support\Carbon::parse($e->last_seen)->format('d.m.Y H:i') }}

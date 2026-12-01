@@ -89,7 +89,9 @@
                     <tr>
                         <td>
                             <a href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch']]) }}">{{ $v->vlan ?: '—' }}</a>
-                            @if($v->vlan_name)<small class="text-muted">{{ $v->vlan_name }}</small>@endif
+                            @if(! empty($v->vlan_url))<a href="{{ $v->vlan_url }}" target="_blank" rel="noopener"><small>{{ $v->vlan_name }}</small></a>
+                            @elseif($v->vlan_name)<small class="text-muted">{{ $v->vlan_name }}</small>@endif
+                            @if(! empty($v->vlan_group))<small class="text-muted">· {{ $v->vlan_group }}</small>@endif
                         </td>
                         <td class="text-right"><strong>{{ number_format($v->macs, 0, ',', ' ') }}</strong></td>
                         <td class="text-right"><a class="text-success" title="{{ $tipOn }}" href="{{ $searchLink(['vlan_in' => $v->vlan, 'switch' => $f['switch'], 'state' => 'online']) }}">{{ number_format($v->online, 0, ',', ' ') }}</a></td>

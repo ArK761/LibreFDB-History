@@ -304,6 +304,8 @@ class HistoryController extends Controller
                 ->appends(['tab' => 'overview'] + array_filter($request->only(['sort', 'dir'])));
             $lastRun = $db->table('sync_runs')->orderByDesc('id')->first();
 
+            \ArK761\LibreFdbHistory\Support\NetBoxVlans::decorate($entries);
+
             return ['counts' => $counts, 'entries' => $entries, 'lastRun' => $lastRun, 'dbError' => null, 'deviceInfo' => self::deviceInfo($entries)];
         } catch (Throwable $e) {
             return ['counts' => [], 'entries' => null, 'lastRun' => null, 'dbError' => $e->getMessage(), 'deviceInfo' => []];
@@ -323,6 +325,10 @@ class HistoryController extends Controller
             } catch (Throwable $e) {
                 $error = $e->getMessage();
             }
+        }
+
+        if ($entries) {
+            \ArK761\LibreFdbHistory\Support\NetBoxVlans::decorate($entries);
         }
 
         return ['filter' => $filter->values, 'entries' => $entries, 'dbError' => $error, 'deviceInfo' => $entries ? self::deviceInfo($entries) : []];
@@ -348,6 +354,7 @@ class HistoryController extends Controller
         try {
             $db = DB::connection(P::DB_CONNECTION);
             $entries = $db->table('fdb_entries')->where('mac_address', $mac)->orderBy('first_seen')->get();
+            \ArK761\LibreFdbHistory\Support\NetBoxVlans::decorate($entries);
             $now = Carbon::now();
             $from = $range === 'all'
                 ? Carbon::parse($entries->min('first_seen') ?? $now)
@@ -687,7 +694,7 @@ class HistoryController extends Controller
             $samePort = $sorted->slice(0, $i)->first(fn ($p) => $p->librenms_device_id === $e->librenms_device_id
                 && $p->port_key === $e->port_key && (int) $p->vlan !== (int) $e->vlan);
             $sw = fn ($x) => $x->device_display ?: ($x->device_sysname ?: $x->device_hostname);
-            $card = fn ($x) => ['sw' => $sw($x), 'port' => $x->port_ifname, 'alias' => $x->port_ifalias, 'vlan' => $x->vlan ?: '—', 'vlan_name' => $x->vlan_name];
+            $card = fn ($x) => ['sw' => $sw($x), 'port' => $x->port_ifname, 'alias' => $x->port_ifalias, 'vlan' => $x->vlan ?: '—', 'vlan_name' => trim($x->vlan_name.(! empty($x->vlan_group) ? ' · '.$x->vlan_group : ''))];
             $pv = fn ($x) => T::get('story.port').' '.$x->port_ifname.' · VLAN '.($x->vlan ?: '—');
             if ($samePort) { // VLAN move on the same port: from the VLAN seen there last before
                 $fromVlan = $sorted->slice(0, $i)->filter(fn ($p) => $p->librenms_device_id === $e->librenms_device_id && $p->port_key === $e->port_key)
@@ -843,6 +850,14 @@ class HistoryController extends Controller
                     $db->raw('COUNT(DISTINCT CASE WHEN is_online = 1 THEN mac_address END) AS online'),
                     $db->raw('COUNT(DISTINCT librenms_device_id) AS switches'))
                 ->groupBy('vlan')->orderByDesc('macs')->limit(50)->get();
+            $nbv = \ArK761\LibreFdbHistory\Support\NetBoxVlans::names($data['vlans']->pluck('vlan')->all());
+            foreach ($data['vlans'] as $v) {
+                if (isset($nbv[$v->vlan])) {
+                    $v->vlan_name = $nbv[$v->vlan]->name;
+                    $v->vlan_group = $nbv[$v->vlan]->group_name;
+                    $v->vlan_url = $nbv[$v->vlan]->url;
+                }
+            }
 
             if ($data['vlans']->isNotEmpty()) {
                 foreach ($scope($db->table('fdb_entries'))->whereIn('vlan', $data['vlans']->pluck('vlan')->all())
@@ -938,11 +953,24 @@ class HistoryController extends Controller
                 $last = trim((string) array_pop($parts));
                 $prefix = $parts ? implode(', ', $parts).', ' : '';
                 $limit = 50;
-                foreach ($db->table('fdb_entries')->when($last !== '', fn ($w) => $w->where(fn ($x) => $x
-                        ->whereRaw('CAST(vlan AS CHAR) LIKE ?', [$last.'%'])->orWhereRaw('LOWER(vlan_name) LIKE ?', ['%'.mb_strtolower($last).'%'])))
+                // VLAN IDs whose NetBox name / group matches the typed text
+                $nbVids = [];
+                if ($last !== '' && ! ctype_digit($last) && (int) PluginSettings::get('netbox_vlans')) {
+                    try {
+                        $nbVids = $db->table('vlan_names')->where(fn ($x) => $x->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($last).'%'])
+                            ->orWhereRaw('LOWER(group_name) LIKE ?', ['%'.mb_strtolower($last).'%']))->distinct()->pluck('vid')->all();
+                    } catch (Throwable) {
+                    }
+                }
+                $list = $db->table('fdb_entries')->when($last !== '', fn ($w) => $w->where(fn ($x) => $x
+                        ->whereRaw('CAST(vlan AS CHAR) LIKE ?', [$last.'%'])->orWhereRaw('LOWER(vlan_name) LIKE ?', ['%'.mb_strtolower($last).'%'])
+                        ->orWhereIn('vlan', $nbVids ?: [-1])))
                     ->groupBy('vlan')->orderByRaw('COUNT(*) DESC')->limit(50)
-                    ->select('vlan', $db->raw('MAX(vlan_name) AS vlan_name'), $db->raw('COUNT(DISTINCT mac_address) AS macs'))->get() as $v) {
-                    $out[] = ['value' => $prefix.$v->vlan, 'label' => $v->vlan.($v->vlan_name ? ' – '.$v->vlan_name : '').' ('.number_format($v->macs, 0, ',', ' ').' MAC)'];
+                    ->select('vlan', $db->raw('MAX(vlan_name) AS vlan_name'), $db->raw('COUNT(DISTINCT mac_address) AS macs'))->get();
+                $nbv = \ArK761\LibreFdbHistory\Support\NetBoxVlans::names($list->pluck('vlan')->all());
+                foreach ($list as $v) {
+                    $name = isset($nbv[$v->vlan]) ? $nbv[$v->vlan]->name.($nbv[$v->vlan]->group_name ? ' · '.$nbv[$v->vlan]->group_name : '') : $v->vlan_name;
+                    $out[] = ['value' => $prefix.$v->vlan, 'label' => $v->vlan.($name ? ' – '.$name : '').' ('.number_format($v->macs, 0, ',', ' ').' MAC)'];
                 }
 
                 return $out;

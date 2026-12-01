@@ -23,7 +23,7 @@
 @elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
 @elseif($status === 'error')
-    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl')]; @endphp
+    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl'), 'netbox_vlans' => $t('netbox.vlans')]; @endphp
     <div class="alert alert-danger">
         {{ $t('settings.error') }}
         @if($rejected)
@@ -232,6 +232,16 @@
                             <option value="1" @selected($settings['netbox_verify_ssl'] == 1)>{{ $t('settings.yes') }}</option>
                             <option value="0" @selected($settings['netbox_verify_ssl'] == 0)>{{ $t('settings.no') }}</option>
                         </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.vlans') }}</label>
+                    <div class="col-sm-7">
+                        <select name="netbox_vlans" class="form-control" style="max-width: 220px">
+                            <option value="0" @selected($settings['netbox_vlans'] == 0)>{{ $t('settings.no') }}</option>
+                            <option value="1" @selected($settings['netbox_vlans'] == 1)>{{ $t('settings.yes') }}</option>
+                        </select>
+                        <span class="help-block">{{ $t('netbox.vlans_help') }}</span>
                     </div>
                 </div>
                 <div class="form-group">

@@ -106,7 +106,9 @@
                             @if($di && $di['deleted'])<span class="label label-default"><i class="fa fa-trash"></i></span>@endif
                             <br><span>port {{ $e->port_ifname }}</span>@if($e->port_ifalias) <span class="text-muted">· {{ $e->port_ifalias }}</span>@endif
                             <br><span class="label label-primary">VLAN {{ $e->vlan ?: '—' }}</span>
-                            @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif
+                            @if(! empty($e->vlan_url))<a href="{{ $e->vlan_url }}" target="_blank" rel="noopener"><small>{{ $e->vlan_name }}</small></a>
+                            @elseif($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif
+                            @if(! empty($e->vlan_group))<small class="text-muted">· {{ $e->vlan_group }}</small>@endif
                         </div>
                         <div class="librefdb-story-track">
                             @foreach($ticks as $tk)<span class="librefdb-grid-line" style="left: {{ $tk['left'] }}%"></span>@endforeach
