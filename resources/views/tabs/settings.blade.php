@@ -1,5 +1,22 @@
 @if($status === 'netbox_refresh')
-    <div class="alert alert-info"><i class="fa fa-spinner fa-spin"></i> {{ $t('netbox.index_running') }}</div>
+    <div class="alert alert-info" id="librefdb-nb-run"><i class="fa fa-spinner fa-spin"></i> {{ $t('netbox.index_running') }}</div>
+    <script>
+        (function () {
+            var box = document.getElementById('librefdb-nb-run'), T = @js(['done' => $t('netbox.index_done'), 'failed' => $t('netbox.index_failed')]);
+            var timer = setInterval(function () {
+                fetch(@js(url('plugin/librefdb-history').'?tab=settings&poll=netbox'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+                    .then(function (r) { return r.json(); }).then(function (d) {
+                        if (d.running) return;
+                        clearInterval(timer);
+                        var l = d.last || {}, ok = l.status === 'ok';
+                        box.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
+                        box.textContent = ok
+                            ? T.done.replace(':objects', l.objects).replace(':macs', l.macs).replace(':added', l.added).replace(':changed', l.changed).replace(':deleted', l.deleted)
+                            : T.failed + ' ' + (l.message || '');
+                    }).catch(function () {});
+            }, 3000);
+        })();
+    </script>
 @elseif($status === 'deleted_no_vlan')
     <div class="alert alert-success">{{ $t('settings.deleted_no_vlan', ['count' => number_format((int) $deletedCount, 0, ',', ' ')]) }}</div>
 @elseif($status === 'saved')

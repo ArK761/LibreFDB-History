@@ -34,6 +34,8 @@ return [
         'refresh' => 'Refresh NetBox index every',
         'index' => 'NetBox index',
         'index_running' => 'NetBox index is being refreshed...',
+        'index_done' => 'NetBox index refreshed: :objects objects, :macs MACs (new :added, changed :changed, gone :deleted).',
+        'index_failed' => 'NetBox index refresh failed:',
         'objects' => 'objects',
         'refresh_now' => 'Refresh NetBox index now',
         'deleted' => 'deleted in NetBox',

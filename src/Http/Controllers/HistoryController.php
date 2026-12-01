@@ -104,6 +104,15 @@ class HistoryController extends Controller
         if ($request->query('poll') === 'state') {
             return response()->json(['state' => $this->dataState()]);
         }
+        if ($request->query('poll') === 'netbox') {
+            $last = null;
+            try {
+                $last = DB::connection(P::DB_CONNECTION)->table('netbox_syncs')->orderByDesc('id')->first();
+            } catch (Throwable) {
+            }
+
+            return response()->json(['running' => Background::status(self::netboxLog())['running'], 'last' => $last]);
+        }
         if ($request->query('poll') === 'sync') {
             return response()->json(['running' => self::syncStatus()['running']]);
         }
