@@ -189,6 +189,7 @@ class NetBox
     {
         $db = DB::connection(P::DB_CONNECTION);
         $only = self::list('netbox_mac_fields');
+        self::purgeForeignFields($only);
         $now = Carbon::now();
         $stats = ['added' => 0, 'changed' => 0, 'deleted' => 0];
         $objects = $db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
@@ -342,6 +343,7 @@ class NetBox
         $now = Carbon::now();
         $only = self::list('netbox_mac_fields');
         $stats = ['objects' => 0, 'macs' => 0, 'added' => 0, 'changed' => 0, 'deleted' => 0];
+        self::purgeForeignFields($only);
         $fresh = []; // "mac|object|id" => state
         $alive = []; // "object|id" of every object NetBox returned (with or without a MAC)
 
@@ -386,6 +388,30 @@ class NetBox
         return $stats;
     }
 
+
+    /**
+     * MACs found in a field that the current setting does not search (e.g. "comments" from a time when all fields
+     * were searched) were never a real assignment -> remove them from the index completely (no history, no "deleted").
+     */
+    private static function purgeForeignFields(array $only): void
+    {
+        if (! $only) {
+            return;
+        }
+        $db = DB::connection(P::DB_CONNECTION);
+        $ids = [];
+        foreach ($db->table('netbox_macs')->select('id', 'field')->lazyById(5000) as $r) {
+            if (! array_filter($only, fn ($p) => stripos((string) $r->field, $p) !== false)) {
+                $ids[] = $r->id;
+            }
+        }
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $db->table('netbox_macs')->whereIn('id', $chunk)->delete();
+        }
+        if ($ids) {
+            $db->table('netbox_cache')->delete();
+        }
+    }
 
     /** Write only the changes between the fresh states (from NetBox) and the current ones (plugin DB). */
     private static function applyStates(array $fresh, array $current, Carbon $now, array &$stats, array $alive = []): void

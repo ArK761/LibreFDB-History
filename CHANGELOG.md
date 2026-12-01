@@ -162,3 +162,4 @@
 - 0.0.70 Switch and port in result tables link to the device / port page in LibreNMS (new tab; not for deleted switches).
 - 0.0.71 NetBox: when an object still exists but its MAC changed, the old MAC shows "MAC no longer on this object" + the MAC it has now (was wrongly "deleted in NetBox"); fixed for old rows on the next NetBox sync.
 - 0.0.72 NetBox detail always shows the object (endpoint #id), the field the MAC was found in and since when.
+- 0.0.73 NetBox index: MACs found in fields the current setting does not search (e.g. "comments" from an earlier all-fields scan) are removed from the index completely instead of showing as "deleted in NetBox".
