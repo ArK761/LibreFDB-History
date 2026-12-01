@@ -110,7 +110,7 @@
     /* NetBox (read only): fill the NetBox column for the visible MACs (one request), "circle" = live detail. */
     (function () {
         var url = @js(url('plugin/librefdb-history').'?tab=search');
-        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes'), 'all_fields' => $t('netbox.all_fields')]);
+        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes'), 'all_fields' => $t('netbox.all_fields'), 'src_db' => $t('netbox.src_db'), 'src_live' => $t('netbox.src_live')]);
         var F = @js(\ArK761\LibreFdbHistory\Support\T::fields());
         var COLS = @js(array_values(array_filter(array_map('trim', explode(',', (string) ($settings['netbox_columns'] ?? 'tenant'))))));
         function attr(m, k) { return ['tenant', 'site', 'role', 'type', 'status', 'field'].indexOf(k) >= 0 ? (k === 'field' ? m.via : m[k]) : (m.details || {})[k]; }
@@ -128,18 +128,11 @@
             return '<tr><td class="text-muted" style="padding: 1px 14px 1px 0; white-space: nowrap">' + label(k) + '</td><td style="padding: 1px 0">'
                 + (v === '' || v == null ? '<span class="text-muted">—</span>' : esc(v)) + '</td></tr>';
         }
-        // detail: the CHOSEN fields first (always shown, "—" when this device does not have it), then "show all"
+        // detail: ONLY the chosen fields (always shown, "—" when this device does not have it)
         function infoTable(m) {
             var chosen = chosenFor(m), all = m.details || {};
             var html = chosen.length ? '<table class="table table-condensed" style="margin: 4px 0 0; width: auto; background: transparent">'
                 + chosen.map(function (k) { return row(k, attr(m, k)); }).join('') + '</table>' : '';
-            var rest = Object.keys(all).filter(function (k) { return chosen.indexOf(k) < 0 && all[k] !== '' && all[k] != null; });
-            ['tenant', 'site', 'role', 'type', 'status'].forEach(function (k) { if (chosen.indexOf(k) < 0 && m[k]) rest.unshift(k); });
-            if (rest.length) {
-                html += '<details style="margin-top: 2px"><summary class="small text-muted" style="cursor: pointer">' + esc(L.all_fields) + ' (' + rest.length + ')</summary>'
-                    + '<table class="table table-condensed" style="margin: 2px 0 0; width: auto; background: transparent">'
-                    + rest.map(function (k) { return row(k, attr(m, k)); }).join('') + '</table></details>';
-            }
             return html;
         }
         function details(o) {
@@ -176,12 +169,10 @@
                     }).join('; ');
                     return '<li><small class="text-muted">' + d(h.from) + ' – ' + d(h.to) + '</small> ' + (ch || esc(h.name)) + '</li>';
                 }).join('');
-                return '<strong>' + esc(m.name) + '</strong> <small class="text-muted">(' + esc(m.object) + ', ' + esc(L.since) + ' ' + d(m.since) + ')</small>'
+                return '<strong>' + esc(m.name) + '</strong>'
                     + (m.deleted ? ' &nbsp; <span class="label label-default"><i class="fa fa-trash"></i> ' + esc(L.deleted) + ' ' + d(m.deleted) + '</span>' : '')
-                    + ' &nbsp; <small class="text-muted">' + esc(L.via) + ' ' + esc(m.via) + '</small>'
                     + (m.url && !m.deleted ? ' &nbsp; <a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(L.open) + ' <i class="fa fa-external-link"></i></a>' : '')
-                    + infoTable(m)
-                    + (hist ? '<div class="small" style="margin-top: 3px"><i class="fa fa-history"></i> ' + esc(L.changes) + ':<ul style="margin: 2px 0 0 18px; padding: 0">' + hist + '</ul></div>' : '');
+                    + infoTable(m);
             }).join('<br>');
         }
         function get(mode, macs) {
@@ -198,20 +189,34 @@
                 });
             }).catch(function () { cells.forEach(function (c) { c.innerHTML = '<i class="fa fa-exclamation-triangle text-warning"></i>'; }); });
         };
+        // arrow = data stored in the plugin DB, circle = live from NetBox (also updates the plugin DB)
         document.addEventListener('click', function (ev) {
-            var a = ev.target.closest('.librefdb-nb-live');
+            var a = ev.target.closest('.librefdb-nb-live, .librefdb-nb-db');
             if (!a) return;
             ev.preventDefault();
+            var live = a.classList.contains('librefdb-nb-live');
             var tr = a.closest('tr'), next = tr.nextElementSibling;
-            if (next && next.classList.contains('librefdb-nb-detail')) { next.remove(); return; }
+            var arrow = tr.querySelector('.librefdb-nb-db i');
+            if (next && next.classList.contains('librefdb-nb-detail')) {
+                var same = next.dataset.mode === (live ? 'live' : 'db');
+                next.remove();
+                if (arrow) arrow.className = 'fa fa-caret-right';
+                if (same) return; // same button again = close
+            }
             var row = document.createElement('tr');
             row.className = 'librefdb-nb-detail';
+            row.dataset.mode = live ? 'live' : 'db';
             row.innerHTML = '<td colspan="' + tr.children.length + '" style="background: rgba(0,163,163,.08); padding-left: 30px"><i class="fa fa-spinner fa-spin"></i> NetBox…</td>';
             tr.after(row);
-            get('live', [a.dataset.mac]).then(function (d) {
-                row.firstChild.innerHTML = 'NetBox: ' + (d.error ? '<span class="text-danger">' + esc(d.error) + '</span>' : detail((d.results || {})[a.dataset.mac]));
+            if (arrow) arrow.className = 'fa fa-caret-down';
+            get(live ? 'live' : 'lookup', [a.dataset.mac]).then(function (res) {
+                var list = (res.results || {})[a.dataset.mac];
+                var src = live
+                    ? '<span class="label label-success"><i class="fa fa-refresh"></i> ' + esc(L.src_live) + '</span> '
+                    : '<span class="label label-default"><i class="fa fa-database"></i> ' + esc(L.src_db) + (list && list[0] && list[0].checked ? ' ' + d(list[0].checked) + ' ' + String(list[0].checked).substr(11, 5) : '') + '</span> ';
+                row.firstChild.innerHTML = src + (res.error ? '<span class="text-danger">' + esc(res.error) + '</span>' : detail(list));
                 var cell = tr.querySelector('.librefdb-nb-cell');
-                if (cell && !d.error) cell.innerHTML = short((d.results || {})[a.dataset.mac]);
+                if (cell && !res.error) cell.innerHTML = short(list);
             }).catch(function () { row.firstChild.innerHTML = '<span class="text-danger">NetBox ?</span>'; });
         });
         window.librefdbNetboxFill();

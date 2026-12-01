@@ -185,6 +185,46 @@ class NetBox
         return $result;
     }
 
+    /**
+     * Live: download the current state of the NetBox objects that hold these MACs and update the index
+     * (changes -> history, object gone -> deleted). GET only.
+     */
+    public static function refreshObjects(array $macs): void
+    {
+        $db = DB::connection(P::DB_CONNECTION);
+        $only = self::list('netbox_mac_fields');
+        $now = Carbon::now();
+        $stats = ['added' => 0, 'changed' => 0, 'deleted' => 0];
+        $objects = $db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
+            ->select('object', 'object_id')->distinct()->get();
+        foreach ($objects as $o) {
+            $fresh = [];
+            try {
+                $obj = self::get($o->object.'/'.$o->object_id);
+                $found = [];
+                self::scan($obj, '', $found, $only);
+                $d = self::describe($obj, $o->object, '');
+                foreach ($found as $mac => $field) {
+                    $fresh["$mac|$d[object]|$d[id]"] = ['mac_address' => $mac, 'object' => $d['object'], 'object_id' => (int) $d['id'],
+                        'name' => mb_substr((string) $d['name'], 0, 255), 'tenant' => $d['tenant'], 'site' => $d['site'],
+                        'role' => $d['role'], 'type' => $d['type'], 'status' => $d['status'],
+                        'field' => mb_substr($field, 0, 255), 'url' => $d['url'],
+                        'details' => json_encode($d['details'], JSON_UNESCAPED_UNICODE)];
+                }
+            } catch (RuntimeException $e) {
+                if (! str_contains($e->getMessage(), 'HTTP 404')) {
+                    throw $e;
+                }
+                // object deleted in NetBox -> $fresh stays empty -> its rows get "deleted"
+            }
+            $current = [];
+            foreach ($db->table('netbox_macs')->where('object', $o->object)->where('object_id', $o->object_id)->whereNull('valid_to')->get() as $row) {
+                $current["$row->mac_address|$row->object|$row->object_id"] = $row;
+            }
+            self::applyStates($fresh, $current, $now, $stats);
+        }
+    }
+
     /** Test connection: returns NetBox version. */
     public static function test(): string
     {
@@ -204,6 +244,9 @@ class NetBox
         $macs = array_values(array_unique(array_filter(array_map(fn ($m) => self::normalize($m), $macs))));
         $db = DB::connection(P::DB_CONNECTION);
         $result = [];
+        if ($fresh) {
+            self::refreshObjects($macs); // "refresh" button = current state straight from NetBox
+        }
 
         if (! $fresh) {
             foreach ($db->table('netbox_cache')->whereIn('mac_address', $macs)
@@ -256,6 +299,7 @@ class NetBox
             $match = ['object' => $row->object, 'id' => (int) $row->object_id, 'name' => $row->name, 'tenant' => $row->tenant,
                 'site' => $row->site, 'role' => $row->role, 'type' => $row->type, 'status' => $row->status,
                 'via' => $row->field, 'url' => $row->url, 'deleted' => $row->deleted_at, 'since' => $row->first_seen,
+                'checked' => $row->last_seen, // when this state was last confirmed by NetBox
                 'details' => json_decode((string) $row->details, true) ?: [],
                 'history' => $history["$row->mac_address|$row->object|$row->object_id"] ?? []];
             $dup = false;
@@ -327,7 +371,17 @@ class NetBox
         foreach ($db->table('netbox_macs')->whereNull('valid_to')->get() as $row) {
             $current["$row->mac_address|$row->object|$row->object_id"] = $row;
         }
+        self::applyStates($fresh, $current, $now, $stats);
+        $db->table('netbox_cache')->delete(); // live answers are rebuilt with the new index
 
+        return $stats;
+    }
+
+
+    /** Write only the changes between the fresh states (from NetBox) and the current ones (plugin DB). */
+    private static function applyStates(array $fresh, array $current, Carbon $now, array &$stats): void
+    {
+        $db = DB::connection(P::DB_CONNECTION);
         $db->transaction(function () use ($db, $now, $fresh, $current, &$stats): void {
             $touch = [];
             foreach ($fresh as $key => $state) {
@@ -381,11 +435,8 @@ class NetBox
             foreach (array_chunk($gone, 1000) as $ids) {
                 $db->table('netbox_macs')->whereIn('id', $ids)->update(['deleted_at' => $now]);
             }
-            $stats['deleted'] = count($gone);
+            $stats['deleted'] += count($gone);
         });
-        $db->table('netbox_cache')->delete(); // live answers are rebuilt with the new index
-
-        return $stats;
     }
 
     /** Walk any value and collect MACs with the name of the field they were found in. */
