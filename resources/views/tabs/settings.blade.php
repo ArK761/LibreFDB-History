@@ -448,6 +448,19 @@
             var sum = cb.closest('details').querySelector('summary');
             var n = cb.closest('details').querySelectorAll('input:checked').length;
             sum.innerHTML = '<i class="fa fa-columns"></i> ' + @js($t('netbox.obj_fields')) + (n ? ' (' + n + ')' : '');
+            // save the selection right away (only the ticked fields, nothing else from the form)
+            var fd = new FormData();
+            fd.append('_token', (document.querySelector('input[name=_token]') || {}).value || '');
+            fd.append('action', 'save_columns');
+            fd.append('netbox_columns', chosen().filter(Boolean).join(', '));
+            var note = document.createElement('span');
+            note.className = 'small text-muted'; note.style.marginLeft = '6px';
+            note.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+            sum.appendChild(note);
+            fetch(@js(url('plugin/librefdb-history').'?tab=settings'), {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+                .then(function (r) { return r.json(); })
+                .then(function (d) { note.innerHTML = d.ok ? '<span class="text-success"><i class="fa fa-check"></i> ' + @js($t('settings.saved_short')) + '</span>' : '<span class="text-danger">!</span>'; setTimeout(function () { note.remove(); }, 2000); })
+                .catch(function () { note.innerHTML = '<span class="text-danger">!</span>'; });
         });
     })();
 </script>
@@ -463,7 +476,7 @@
         warn.innerHTML = '<i class="fa fa-exclamation-triangle"></i> ' + @js($t('settings.unsaved'));
         form.parentNode.insertBefore(warn, form);
         var show = function () { warn.style.display = ''; };
-        form.addEventListener('change', show);
+        form.addEventListener('change', function (ev) { if (!ev.target.classList.contains('librefdb-col-cb')) show(); });
         form.addEventListener('click', function (ev) { if (ev.target.closest('.librefdb-list-add, .librefdb-list-del')) show(); });
         form.addEventListener('submit', function () { warn.style.display = 'none'; });
     })();

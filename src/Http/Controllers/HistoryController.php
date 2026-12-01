@@ -181,6 +181,13 @@ class HistoryController extends Controller
             }
         }
 
+        // field ticks are saved immediately (only the NetBox field selection, nothing else)
+        if ($tab === 'settings' && $request->input('action') === 'save_columns') {
+            $rejected = PluginSettings::save(['netbox_columns' => (string) $request->input('netbox_columns', '')]);
+
+            return response()->json(['ok' => ! $rejected]);
+        }
+
         if ($tab === 'settings' && $request->input('action') === 'netbox_test') {
             // "save and test": store the form first, then test with the new values
             $rejected = PluginSettings::save($request->only(array_keys(PluginSettings::DEFAULTS)));

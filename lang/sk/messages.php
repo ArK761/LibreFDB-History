@@ -249,6 +249,7 @@ return [
         'delete_own_macs_help' => 'Zmaže FDB záznamy, ktorých MAC je MAC portu switcha (už prevzaté), iba z databázy pluginu.',
         'deleted_own_macs' => 'Z databázy pluginu zmazaných :count záznamov s vlastnými MAC portov.',
         'unsaved' => 'Neuložené zmeny - klikni dole na Uložiť.',
+        'saved_short' => 'uložené',
         'retention_days' => 'Uchovávať históriu (dní)',
         'retention_help' => '0 = navždy',
         'timeline_range' => 'Predvolený rozsah časovej osi',

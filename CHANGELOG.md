@@ -95,6 +95,8 @@
 
 - Chosen NetBox fields are shown in the expanded detail at the MAC (always in the same order, "—" when a device does not have the field) with "show all fields" for the rest; the NetBox column shows the device name only.
 
+- NetBox field ticks are saved immediately (only the field selection, no Save button needed), with a short "saved" note.
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

@@ -249,6 +249,7 @@ return [
         'delete_own_macs_help' => 'Deletes FDB entries whose MAC is a MAC of a switch port (already imported) only from the plugin database.',
         'deleted_own_macs' => 'Deleted :count entries with own port MACs from the plugin database.',
         'unsaved' => 'Unsaved changes - click Save at the bottom.',
+        'saved_short' => 'saved',
         'retention_days' => 'Keep history (days)',
         'retention_help' => '0 = keep forever',
         'timeline_range' => 'Default timeline range',
