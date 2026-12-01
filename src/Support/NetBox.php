@@ -279,12 +279,11 @@ class NetBox
                         $changes[] = ['what' => $attr, 'from' => $old->{$attr}, 'to' => $new->{$attr}];
                     }
                 }
-                $da = json_decode((string) $old->details, true) ?: [];
-                $db2 = json_decode((string) $new->details, true) ?: [];
-                foreach (array_unique(array_merge(array_keys($da), array_keys($db2))) as $k) {
-                    if (! in_array($k, self::VOLATILE, true) && (string) ($da[$k] ?? '') !== (string) ($db2[$k] ?? '')) {
-                        $changes[] = ['what' => $k, 'from' => $da[$k] ?? null, 'to' => $db2[$k] ?? null];
-                    }
+                foreach (self::detailChanges(json_decode((string) $old->details, true) ?: [], json_decode((string) $new->details, true) ?: []) as $k => [$f, $t]) {
+                    $changes[] = ['what' => $k, 'from' => $f, 'to' => $t];
+                }
+                if (! $changes) {
+                    continue; // only an artefact of a plugin upgrade -> not a change
                 }
                 $history[$key][] = ['name' => $old->name, 'tenant' => $old->tenant, 'from' => $old->first_seen,
                     'to' => $old->valid_to, 'changes' => $changes];
@@ -391,15 +390,12 @@ class NetBox
                 $onlyNewKeys = false;
                 foreach (self::STATE as $attr) {
                     if ($attr === 'details') {
-                        $a = array_map('strval', array_diff_key(json_decode((string) $old->details, true) ?: [], array_flip(self::VOLATILE)));
-                        $b = array_map('strval', array_diff_key(json_decode((string) $state['details'], true) ?: [], array_flip(self::VOLATILE)));
-                        ksort($a);
-                        ksort($b);
-                        if ($a !== $b) {
-                            // only newly stored keys (plugin now stores more fields), old values unchanged -> no history
-                            $sameOld = array_intersect_key($b, $a) == $a && count(array_intersect_key($b, $a)) === count($a);
-                            $onlyNewKeys = $sameOld;
-                            $changed = $changed || ! $sameOld;
+                        $a = json_decode((string) $old->details, true) ?: [];
+                        $b = json_decode((string) $state['details'], true) ?: [];
+                        if (self::detailChanges($a, $b)) {
+                            $changed = true;
+                        } elseif ($a != $b) {
+                            $onlyNewKeys = true; // new keys / format of an older version / timestamps -> refresh, no history
                         }
                     } else {
                         $changed = $changed || (string) $old->{$attr} !== (string) $state[$attr];
@@ -606,6 +602,47 @@ class NetBox
         // every custom field, also the empty ones (so they can be chosen for the NetBox column)
         foreach ((array) ($obj['custom_fields'] ?? []) as $cf => $cv) {
             $out["cf: $cf"] = mb_substr((string) (self::text($cv) ?? ''), 0, 255);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Value as it is compared: older plugin versions stored choice fields as raw JSON {"value":..,"label":..}
+     * -> compare the label, so an upgrade is never seen as a change.
+     */
+    public static function norm(mixed $v): string
+    {
+        $v = (string) $v;
+        if ($v !== '' && $v[0] === '{') {
+            $j = json_decode($v, true);
+            if (is_array($j)) {
+                return (string) ($j['label'] ?? $j['value'] ?? $j['display'] ?? $j['name'] ?? $v);
+            }
+        }
+
+        return $v;
+    }
+
+    /**
+     * Real changes between two stored detail sets: a key that was not stored before (plugin now stores more fields)
+     * is NOT a change, created / last_updated are ignored. Returns [key => [old, new]].
+     */
+    public static function detailChanges(array $old, array $new): array
+    {
+        $out = [];
+        foreach ($new as $k => $v) {
+            if (in_array($k, self::VOLATILE, true) || ! array_key_exists($k, $old)) {
+                continue;
+            }
+            if (self::norm($old[$k]) !== self::norm($v)) {
+                $out[$k] = [self::norm($old[$k]), self::norm($v)];
+            }
+        }
+        foreach ($old as $k => $v) { // removed values
+            if (! array_key_exists($k, $new) && ! in_array($k, self::VOLATILE, true) && self::norm($v) !== '') {
+                $out[$k] = [self::norm($v), ''];
+            }
         }
 
         return $out;

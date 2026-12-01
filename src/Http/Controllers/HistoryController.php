@@ -426,17 +426,15 @@ class HistoryController extends Controller
                                 $ch[] = $label.': '.($old->{$k} ?: '—').' → '.($st->{$k} ?: '—');
                             }
                         }
-                        // which other fields changed (all NetBox attributes are stored)
+                        // which other fields really changed (upgrade artefacts are not changes)
                         $labels = T::fields();
-                        $da = json_decode((string) $old->details, true) ?: [];
-                        $dn = json_decode((string) $st->details, true) ?: [];
-                        foreach (array_unique(array_merge(array_keys($da), array_keys($dn))) as $k) {
-                            if (! in_array($k, ['created', 'last_updated'], true) && (string) ($da[$k] ?? '') !== (string) ($dn[$k] ?? '')) {
-                                $name = str_starts_with($k, 'cf: ') ? substr($k, 4) : ($labels[$k] ?? ucfirst(str_replace('_', ' ', $k)));
-                                $ch[] = $name.': '.(($da[$k] ?? '') !== '' ? $da[$k] : '—').' → '.(($dn[$k] ?? '') !== '' ? $dn[$k] : '—');
-                            }
+                        foreach (NetBox::detailChanges(json_decode((string) $old->details, true) ?: [], json_decode((string) $st->details, true) ?: []) as $k => [$f, $to]) {
+                            $name = str_starts_with($k, 'cf: ') ? substr($k, 4) : ($labels[$k] ?? ucfirst(str_replace('_', ' ', $k)));
+                            $ch[] = $name.': '.($f !== '' ? $f : '—').' → '.($to !== '' ? $to : '—');
                         }
-                        $add('netbox', $st->first_seen, 'NetBox '.$st->name.': '.($ch ? implode('; ', $ch) : T::get('story.ev_nb_other')));
+                        if ($ch) {
+                            $add('netbox', $st->first_seen, 'NetBox '.$st->name.': '.implode('; ', $ch));
+                        }
                     }
                     if ($st->deleted_at) {
                         $add('netbox', $st->deleted_at, 'NetBox: '.$st->name.' – '.T::get('netbox.deleted'));
