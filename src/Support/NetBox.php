@@ -136,10 +136,11 @@ class NetBox
             }
             unset($keys);
         }
-        // index still empty (never refreshed): read a few sample objects of each endpoint directly from NetBox (GET only)
-        if (! $out) {
-            foreach (self::list('netbox_endpoints') as $endpoint) {
-                $keys = [];
+        // plus a few sample objects of each endpoint read directly from NetBox (GET only), so ALL fields are offered
+        // right away - also before the index is refreshed by the new version, or when it is still empty
+        foreach (self::list('netbox_endpoints') as $endpoint) {
+            try {
+                $keys = $out[trim($endpoint, '/')] ?? [];
                 foreach (self::get($endpoint, [['limit', 25]])['results'] ?? [] as $obj) {
                     $d = self::describe($obj, $endpoint, '');
                     foreach ($core as $k) {
@@ -158,6 +159,8 @@ class NetBox
                 if ($keys) {
                     $out[trim($endpoint, '/')] = $keys;
                 }
+            } catch (Throwable) {
+                // NetBox not reachable -> offer what the index has
             }
         }
         ksort($out);
