@@ -428,3 +428,11 @@
         }
     });
 </script>
+
+<script>
+    // show the field tree right away (no need to click "Load fields")
+    (function () {
+        var b = document.querySelector('.librefdb-nb-fields');
+        if (b && !b.disabled) b.click();
+    })();
+</script>
