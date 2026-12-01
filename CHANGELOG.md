@@ -105,6 +105,9 @@
 - MAC story (timeline): history icon at every MAC opens a page with every place the MAC was seen
   (switch + port + VLAN, also deleted switches) and a left-to-right bar: green online, red offline, grey not there yet;
   range 24 h / 7 / 30 / 90 / 365 days / all; hover a bar for from - to and duration. Plugin DB only.
+- MAC story events: lane above the bars + list below (exact time, newest first): first seen, move (switch / port /
+  VLAN change: from -> to), NetBox changes (name, tenant, site, role, status, found / deleted in NetBox),
+  switch / port renamed in LibreNMS. Close markers are merged with a count; hover shows all. Plugin DB only.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

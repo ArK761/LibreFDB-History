@@ -41,6 +41,30 @@
                     </div>
                     <div class="librefdb-story-state"></div>
                 </div>
+                @php
+                    // markers close to each other (< 1.5 % of the axis) are merged into one with a count
+                    $clusters = [];
+                    foreach (collect($events)->sortBy('ts') as $ev) {
+                        $last = count($clusters) - 1;
+                        if ($last >= 0 && $ev['left'] - $clusters[$last]['left'] < 1.5) {
+                            $clusters[$last]['items'][] = $ev;
+                        } else {
+                            $clusters[] = ['left' => $ev['left'], 'items' => [$ev]];
+                        }
+                    }
+                    $icon = ['new' => '★', 'move' => '▲', 'netbox' => '◆', 'rename' => '●'];
+                @endphp
+                <div class="librefdb-story-row" style="border-bottom: 0">
+                    <div class="librefdb-story-label"><strong>{{ $t('story.events') }}</strong></div>
+                    <div class="librefdb-story-track" style="background: none">
+                        @foreach($clusters as $c)
+                            @php $types = array_unique(array_column($c['items'], 'type')); $type = count($types) === 1 ? $types[0] : 'mixed'; @endphp
+                            <span class="librefdb-ev librefdb-ev-{{ $type }}" style="left: {{ $c['left'] }}%"
+                                  title="{{ implode("\n", array_map(fn ($i) => $i['time'].'  '.$i['text'], $c['items'])) }}">{{ $icon[$type] ?? '◆' }}@if(count($c['items']) > 1)<sup>{{ count($c['items']) }}</sup>@endif</span>
+                        @endforeach
+                    </div>
+                    <div class="librefdb-story-state"></div>
+                </div>
                 @foreach($places as $p)
                     @php $e = $p['entry']; $di = $deviceInfo[$e->librenms_device_id] ?? null; @endphp
                     <div class="librefdb-story-row">
@@ -68,6 +92,22 @@
                 <span class="librefdb-legend none"></span> {{ $t('story.not_there') }}
                 &nbsp;·&nbsp; {{ $t('story.hint') }}
             </p>
+
+            @if($events)
+                <h5 style="margin-top: 16px"><i class="fa fa-list"></i> {{ $t('story.events') }} ({{ count($events) }})</h5>
+                <table class="table table-condensed table-striped librefdb-grid" data-grid="story-events" style="max-width: 1000px">
+                    <thead><tr><th data-col="time">{{ $t('story.time') }}</th><th data-col="type">{{ $t('story.type') }}</th><th data-col="text">{{ $t('story.what') }}</th></tr></thead>
+                    <tbody>
+                    @foreach($events as $ev)
+                        <tr>
+                            <td style="white-space: nowrap">{{ $ev['time'] }}</td>
+                            <td style="white-space: nowrap"><span class="librefdb-ev-{{ $ev['type'] }}">{{ $icon[$ev['type']] ?? '◆' }}</span> {{ $t('story.t_'.$ev['type']) }}</td>
+                            <td>{{ $ev['text'] }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            @endif
         @endif
     </div>
 </div>
@@ -82,5 +122,9 @@
     .librefdb-story-bar.off, .librefdb-legend.off { background: #d9534f; }
     .librefdb-legend { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
     .librefdb-legend.none { background: rgba(0,0,0,.08); }
+    .librefdb-ev { position: absolute; top: -1px; transform: translateX(-50%); font-size: 14px; line-height: 18px; cursor: help; }
+    .librefdb-ev sup { font-size: 9px; }
+    .librefdb-ev-move { color: #337ab7; } .librefdb-ev-netbox { color: #8e44ad; } .librefdb-ev-rename { color: #777; }
+    .librefdb-ev-new { color: #f0ad4e; } .librefdb-ev-mixed { color: #333; }
     @media (max-width: 700px) { .librefdb-story-label { flex-basis: 140px; } }
 </style>

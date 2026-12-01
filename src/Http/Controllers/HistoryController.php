@@ -329,7 +329,7 @@ class HistoryController extends Controller
         $mac = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $request->query('mac', '')));
         $range = (string) $request->query('range', '30');
         $range = array_key_exists($range, self::STORY_RANGES) ? $range : '30';
-        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
+        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
         if (strlen($mac) !== 12) {
             return $data;
         }
@@ -365,12 +365,100 @@ class HistoryController extends Controller
                 $data['places'][] = ['entry' => $e, 'bars' => $bars];
             }
             $data['from'] = $from;
+            $data['events'] = self::storyEvents($db, $mac, $entries, $from, $now, $span);
             $data['deviceInfo'] = self::deviceInfo(new \Illuminate\Pagination\Paginator($entries->all(), max(1, $entries->count())));
         } catch (Throwable $e) {
             $data['dbError'] = $e->getMessage();
         }
 
         return $data;
+    }
+
+    /**
+     * Events of a MAC from the plugin DB: moves (new switch / port / VLAN), NetBox changes (name, tenant, ...
+     * deleted in NetBox) and renamed switches / ports in LibreNMS. Exact times, newest first.
+     */
+    private static function storyEvents($db, string $mac, $entries, Carbon $from, Carbon $now, int $span): array
+    {
+        $events = [];
+        $place = fn ($e) => ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' '.$e->port_ifname.' · VLAN '.($e->vlan ?: '—');
+        $add = function (string $type, string $time, string $text) use (&$events, $from, $now, $span): void {
+            $ts = Carbon::parse($time);
+            if ($ts->lt($from) || $ts->gt($now)) {
+                return;
+            }
+            $events[] = ['type' => $type, 'time' => $ts->format('d.m.Y H:i'), 'ts' => $ts->getTimestamp(), 'text' => $text,
+                'left' => round(($ts->getTimestamp() - $from->getTimestamp()) / $span * 100, 3)];
+        };
+
+        // 1) moves: the MAC appeared at a new place; "from" = the place where it was seen last before
+        $sorted = $entries->sortBy('first_seen')->values();
+        foreach ($sorted as $i => $e) {
+            if ($i === 0) {
+                $add('new', $e->first_seen, T::get('story.ev_first').': '.$place($e));
+                continue;
+            }
+            $prev = $sorted->slice(0, $i)->sortByDesc('last_seen')->first(); // where it was seen last before
+            $add('move', $e->first_seen, T::get('story.ev_move').': '.($prev ? $place($prev).' → ' : '').$place($e));
+        }
+
+        // 2) NetBox: every newer state of the objects holding this MAC (what changed), deleted in NetBox
+        try {
+            $states = $db->table('netbox_macs')->where('mac_address', $mac)->orderBy('first_seen')->orderBy('id')->get()
+                ->groupBy(fn ($r) => $r->object.'|'.$r->object_id);
+            foreach ($states as $list) {
+                $list = $list->values();
+                foreach ($list as $i => $st) {
+                    if ($i === 0) {
+                        $add('netbox', $st->first_seen, 'NetBox: '.$st->name.' ('.T::get('story.ev_nb_new').')');
+                    } else {
+                        $old = $list[$i - 1];
+                        $ch = [];
+                        foreach (['name' => 'Name', 'tenant' => 'Tenant', 'site' => 'Site', 'role' => 'Role', 'status' => 'Status'] as $k => $label) {
+                            if ((string) $old->{$k} !== (string) $st->{$k}) {
+                                $ch[] = $label.': '.($old->{$k} ?: '—').' → '.($st->{$k} ?: '—');
+                            }
+                        }
+                        $add('netbox', $st->first_seen, 'NetBox '.$st->name.': '.($ch ? implode('; ', $ch) : T::get('story.ev_nb_other')));
+                    }
+                    if ($st->deleted_at) {
+                        $add('netbox', $st->deleted_at, 'NetBox: '.$st->name.' – '.T::get('netbox.deleted'));
+                    }
+                }
+            }
+        } catch (Throwable) {
+            // NetBox tables not there yet
+        }
+
+        // 3) LibreNMS: switch / port of the places renamed (history of names in the plugin DB)
+        try {
+            $devIds = $entries->pluck('librenms_device_id')->filter()->unique()->all();
+            foreach ($db->table('device_names')->whereIn('librenms_device_id', $devIds ?: [0])->orderBy('valid_from')->get()
+                ->groupBy('librenms_device_id') as $list) {
+                $list = $list->values();
+                for ($i = 1; $i < count($list); $i++) {
+                    $a = $list[$i - 1];
+                    $b = $list[$i];
+                    $add('rename', $b->valid_from, T::get('story.ev_sw').': '.($a->display ?: ($a->sysname ?: $a->hostname)).' → '.($b->display ?: ($b->sysname ?: $b->hostname)));
+                }
+            }
+            $portIds = $entries->pluck('librenms_port_id')->filter()->unique()->all();
+            foreach ($db->table('port_names')->whereIn('librenms_port_id', $portIds ?: [0])->orderBy('valid_from')->get()
+                ->groupBy('librenms_port_id') as $list) {
+                $list = $list->values();
+                for ($i = 1; $i < count($list); $i++) {
+                    $a = $list[$i - 1];
+                    $b = $list[$i];
+                    $add('rename', $b->valid_from, T::get('story.ev_port').': '.trim($a->ifname.' '.$a->ifalias).' → '.trim($b->ifname.' '.$b->ifalias));
+                }
+            }
+        } catch (Throwable) {
+            // name history tables not there yet
+        }
+
+        usort($events, fn ($x, $y) => $y['ts'] <=> $x['ts']);
+
+        return $events;
     }
 
     private function stats(Request $request): array
