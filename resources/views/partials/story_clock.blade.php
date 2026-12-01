@@ -26,7 +26,7 @@
     <div class="small text-muted" id="librefdb-dial-legend" style="margin-top: 6px"></div>
     <div id="librefdb-hour" class="panel panel-default" style="display: none; margin-top: 10px; max-width: 820px">
         <div class="panel-heading" style="padding: 6px 10px"><strong id="librefdb-hour-title"></strong>
-            <a href="#" class="pull-right text-muted" onclick="document.getElementById('librefdb-hour').style.display = 'none'; return false;">&times;</a></div>
+            <a href="#" class="pull-right text-muted" id="librefdb-hour-close">&times;</a></div>
         <div class="panel-body" style="padding: 6px 10px" id="librefdb-hour-body"></div>
     </div>
     <style>.librefdb-pie-table td { padding: 3px 8px !important; vertical-align: middle !important; } #librefdb-dial path { cursor: pointer; } #librefdb-dial path.sel { stroke: #333; stroke-width: 2; }</style>
@@ -68,8 +68,8 @@
                 var q = pt(121, h * 15), t = el('text', {x: q[0], y: q[1], 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, fill: '#888'});
                 t.textContent = pad(h); dial.appendChild(t);
             });
-            var c = el('text', {x: 130, y: 128, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 'bold', fill: STEPS[Math.round(v.online / 10)]}); c.textContent = v.online + ' %'; dial.appendChild(c);
-            var c2 = el('text', {x: 130, y: 148, 'text-anchor': 'middle', 'font-size': 11, fill: '#888'}); c2.textContent = 'online'; dial.appendChild(c2);
+            var c = el('text', {x: 130, y: 128, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 'bold', fill: STEPS[Math.round(v.online / 10)], id: 'librefdb-dial-pct'}); c.textContent = v.online + ' %'; dial.appendChild(c);
+            var c2 = el('text', {x: 130, y: 148, 'text-anchor': 'middle', 'font-size': 11, fill: '#888', id: 'librefdb-dial-sub'}); c2.textContent = 'online'; dial.appendChild(c2);
 
             var pie = document.getElementById('librefdb-pie'), tab = document.getElementById('librefdb-pie-table');
             pie.innerHTML = ''; tab.innerHTML = '';
@@ -144,6 +144,10 @@
                 html += '<tr><td colspan="3"><strong>' + (pa === null ? T.nodata : pa + ' % · online ' + dur(tot[0]) + ' · offline ' + dur(tot[1])) + '</strong></td></tr>';
             }
             html += body2;
+            // the middle of the dial shows the clicked hour only
+            var pct = tot[0] + tot[1] ? Math.round(tot[0] / (tot[0] + tot[1]) * 1000) / 10 : null, cp = document.getElementById('librefdb-dial-pct');
+            cp.textContent = pct === null ? '—' : pct + ' %'; cp.setAttribute('fill', pct === null ? '#999' : STEPS[Math.round(pct / 10)]);
+            document.getElementById('librefdb-dial-sub').textContent = pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00';
             document.getElementById('librefdb-hour-title').textContent = title;
             body.innerHTML = html + '</table>';
             box.style.display = '';
@@ -162,6 +166,7 @@
                 draw();
             });
         });
+        document.getElementById('librefdb-hour-close').addEventListener('click', function (e) { e.preventDefault(); draw(); });
         draw();
     })();
 </script>
