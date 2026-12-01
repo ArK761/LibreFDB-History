@@ -179,3 +179,4 @@
 - 0.0.87 Hour detail: no switch/VLAN, exact online and offline time (min, s) per day and for the whole period, pieces with exact times.
 - 0.0.88 Clicked hour: the middle of the dial shows the % of that hour only (× returns to the whole view).
 - 0.0.89 Clicked hour on a day = only that hour of that day (whole period = only the total of that hour). Fixed: hours of the dial and times in the MAC statistics were in UTC instead of the server time zone (Carbon 3).
+- 0.0.90 Dial is always one day (default the last one), ◀ ▶ move day by day and keep the clicked hour; click an hour = exact online/offline pieces of that hour on that day.

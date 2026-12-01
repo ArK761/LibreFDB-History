@@ -4,7 +4,7 @@
     <div class="form-inline" style="margin-bottom: 8px">
         <div class="btn-group btn-group-sm">
             <button type="button" class="btn btn-default" data-clock="prev" title="{{ $t('story.day_prev') }}"><i class="fa fa-chevron-left"></i></button>
-            <button type="button" class="btn btn-default" data-clock="all" id="librefdb-clock-label" style="min-width: 230px"></button>
+            <button type="button" class="btn btn-default" data-clock="none" id="librefdb-clock-label" style="min-width: 150px; cursor: default"></button>
             <button type="button" class="btn btn-default" data-clock="next" title="{{ $t('story.day_next') }}"><i class="fa fa-chevron-right"></i></button>
         </div>
         <span class="small text-muted" style="margin-left: 8px">{{ $t('story.day_hint') }}</span>
@@ -38,7 +38,7 @@
         // 0 % red ... 100 % green, one colour per 10 %
         var STEPS = ['#c0392b', '#d9534f', '#e8743b', '#f0973c', '#f5b843', '#f2d74e', '#c9d84f', '#9bcb55', '#6cbb5a', '#45a64f', '#2e8b3e'];
         var PAL = ['#337ab7', '#5cb85c', '#f0ad4e', '#8e44ad', '#31b0d5', '#d9534f', '#16a085', '#7f8c8d'];
-        var days = Object.keys(C.days || {}), idx = -1; // -1 = whole period
+        var days = Object.keys(C.days || {}), idx = days.length - 1, selHour = null; // the dial is always ONE day (default: the last one)
         var NS = 'http://www.w3.org/2000/svg';
         function pt(r, deg) { var a = (deg - 90) * Math.PI / 180; return [130 + r * Math.cos(a), 130 + r * Math.sin(a)]; }
         function sector(r1, r2, a1, a2) {
@@ -56,6 +56,8 @@
             var v = idx < 0 ? C.all : C.days[days[idx]];
             document.getElementById('librefdb-clock-label').textContent = idx < 0 ? T.all + (C.range ? ' (' + C.range + ')' : '') : days[idx];
             document.getElementById('librefdb-hour').style.display = 'none';
+            var keep = selHour; // moving to another day keeps the chosen hour open
+            if (keep !== null) setTimeout(function () { var x = document.querySelector('#librefdb-dial path[data-h="' + keep + '"]'); if (x) hourDetail(keep, x); }, 0);
             var dial = document.getElementById('librefdb-dial'); dial.innerHTML = '';
             for (var h = 0; h < 24; h++) {
                 var p = v.hours[h];
@@ -126,6 +128,7 @@
         function hourDetail(h, path) {
             document.querySelectorAll('#librefdb-dial path.sel').forEach(function (x) { x.classList.remove('sel'); });
             path.classList.add('sel');
+            selHour = h;
             var box = document.getElementById('librefdb-hour'), body = document.getElementById('librefdb-hour-body');
             var title = pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00', html = '<table class="table table-condensed small" style="width: auto; margin: 0">';
             var list = idx < 0 ? days.slice().reverse() : [days[idx]];
@@ -161,13 +164,13 @@
             b.addEventListener('click', function () {
                 var a = b.dataset.clock;
                 if (!days.length) return;
-                if (a === 'all') idx = -1;
-                else if (a === 'prev') idx = idx < 0 ? days.length - 1 : Math.max(0, idx - 1);
+                if (a === 'none') return;
+                if (a === 'prev') idx = idx < 0 ? days.length - 1 : Math.max(0, idx - 1);
                 else idx = idx < 0 ? days.length - 1 : Math.min(days.length - 1, idx + 1);
                 draw();
             });
         });
-        document.getElementById('librefdb-hour-close').addEventListener('click', function (e) { e.preventDefault(); draw(); });
+        document.getElementById('librefdb-hour-close').addEventListener('click', function (e) { e.preventDefault(); selHour = null; draw(); });
         draw();
     })();
 </script>

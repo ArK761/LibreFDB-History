@@ -186,7 +186,7 @@ return [
         'nodata_short' => 'no data',
         'day_prev' => 'previous day',
         'day_next' => 'next day',
-        'day_hint' => '◀ ▶ day by day, click the middle = whole period',
+        'day_hint' => '◀ ▶ day by day · click an hour = exact pieces of that hour on this day',
         'whole_period' => 'whole period',
         'view_axis' => 'Time axis',
         'view_clock' => 'Circular',

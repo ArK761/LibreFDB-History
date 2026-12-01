@@ -186,7 +186,7 @@ return [
         'nodata_short' => 'bez dát',
         'day_prev' => 'predchádzajúci deň',
         'day_next' => 'nasledujúci deň',
-        'day_hint' => '◀ ▶ po dňoch, klik na stred = celé obdobie',
+        'day_hint' => '◀ ▶ deň po dni · klik na hodinu = presné úseky tej hodiny v tento deň',
         'whole_period' => 'celé obdobie',
         'view_axis' => 'Časová os',
         'view_clock' => 'Kruhový',
