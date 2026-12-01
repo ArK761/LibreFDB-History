@@ -925,7 +925,7 @@ class HistoryController extends Controller
                 foreach ($db->table('fdb_entries')->when($hex !== '', fn ($w) => $w->where('mac_address', 'like', "%$hex%"))
                     ->groupBy('mac_address')->orderByRaw('MAX(last_seen) DESC')->limit($limit)
                     ->select('mac_address', $db->raw('MAX(vendor) AS vendor'))->get() as $m) {
-                    $mac = implode(':', str_split($m->mac_address, 2));
+                    $mac = strtoupper(implode(':', str_split($m->mac_address, 2)));
                     $add($mac, $m->vendor ? "  ($m->vendor)" : '');
                 }
 

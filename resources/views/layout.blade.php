@@ -236,3 +236,17 @@
 </script>
 @endif
 @endsection
+<script>
+    // copy button next to every MAC (works also over plain http)
+    document.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.librefdb-copy');
+        if (!b) return;
+        ev.preventDefault();
+        var t = b.dataset.copy, icon = b.innerHTML;
+        var done = function () { b.innerHTML = '<i class="fa fa-check text-success"></i>'; setTimeout(function () { b.innerHTML = icon; }, 1200); };
+        if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(done); return; }
+        var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
+        document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); done();
+    });
+</script>
+<style>.librefdb-copy { color: #aaa; margin-left: 2px; } .librefdb-copy:hover { color: #337ab7; }</style>

@@ -1,5 +1,5 @@
 @php
-    $macText = implode(':', str_split($mac, 2));
+    $macText = strtoupper(implode(':', str_split($mac, 2)));
     $first = $places[0]['entry'] ?? null;
     $rangeLabel = fn ($k) => match ((string) $k) { '1' => '24 h', '7' => $t('story.r7'), '30' => $t('story.r30'), '90' => $t('story.r90'), '365' => $t('story.r365'), default => $t('story.all') };
     $icon = ['new' => '★', 'move_port' => '▲', 'move_sw' => '▲', 'vlan' => '+', 'netbox' => '◆', 'rename' => '●'];

@@ -135,7 +135,8 @@
                 @forelse($movers as $m)
                     <tr>
                         <td title="{{ $m->online ? $tipOn : $tipOff }}" style="cursor: help"><i class="fa fa-circle {{ $m->online ? 'text-success' : 'text-danger' }}"></i></td>
-                        <td><a href="{{ $searchLink(['mac' => $m->mac_address]) }}"><code>{{ implode(':', str_split($m->mac_address, 2)) }}</code></a></td>
+                        <td><a href="{{ $searchLink(['mac' => $m->mac_address]) }}"><code>{{ strtoupper(implode(':', str_split($m->mac_address, 2))) }}</code></a>
+                            <a href="#" class="librefdb-copy" data-copy="{{ strtoupper(implode(':', str_split($m->mac_address, 2))) }}" title="{{ $t('log.copy') }}"><i class="fa fa-clipboard"></i></a></td>
                         <td>{{ $m->vendor }}</td>
                         <td class="text-right"><strong>{{ $m->locations }}</strong></td>
                         <td class="text-right">{{ $m->switches }}</td>
