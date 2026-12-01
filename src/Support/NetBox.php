@@ -136,6 +136,30 @@ class NetBox
             }
             unset($keys);
         }
+        // index still empty (never refreshed): read a few sample objects of each endpoint directly from NetBox (GET only)
+        if (! $out) {
+            foreach (self::list('netbox_endpoints') as $endpoint) {
+                $keys = [];
+                foreach (self::get($endpoint, [['limit', 25]])['results'] ?? [] as $obj) {
+                    $d = self::describe($obj, $endpoint, '');
+                    foreach ($core as $k) {
+                        if ($k === 'field' || ($d[$k] ?? null) !== null) {
+                            $keys[$k] = true;
+                        }
+                    }
+                    foreach (array_keys($d['details']) as $k) {
+                        $keys[$k] = true;
+                    }
+                    // custom fields that are empty on these samples still exist -> offer them too
+                    foreach (array_keys((array) ($obj['custom_fields'] ?? [])) as $cf) {
+                        $keys["cf: $cf"] = true;
+                    }
+                }
+                if ($keys) {
+                    $out[trim($endpoint, '/')] = $keys;
+                }
+            }
+        }
         ksort($out);
         $result = [];
         foreach ($out as $object => $keys) {

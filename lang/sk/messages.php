@@ -50,6 +50,7 @@ return [
         'load_fields' => 'Načítať polia',
         'columns_help' => 'Údaje zobrazené pri názve zariadenia v stĺpci NetBox. "Načítať polia" ukáže všetky polia, ktoré sa v tvojich objektoch z NetBoxu vyskytujú (aj custom fieldy).',
         'pick_fields' => 'Zaškrtni, čo má stĺpec NetBox ukazovať, potom Ulož.',
+        'no_fields' => 'Nenašli sa žiadne polia: index NetBoxu je prázdny a NetBox nevrátil žiadne objekty pre zvolené endpointy. Skontroluj spojenie (Uložiť a otestovať) a "Prehľadávané objekty".',
         'test' => 'Otestovať spojenie s NetBoxom',
         'test_help' => 'Najprv ulož nastavenia.',
         'col' => 'NetBox',

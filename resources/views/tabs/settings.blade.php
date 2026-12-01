@@ -389,7 +389,8 @@
         fetch(@js(url('plugin/librefdb-history').'?tab=settings&netbox=fields'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json(); })
             .then(function (d) {
-                if (d.error) { box.textContent = d.error; return; }
+                if (d.error) { box.innerHTML = '<span class="text-danger">' + d.error.replace(/</g, '&lt;') + '</span>'; return; }
+                if (!Object.keys(d.fields || {}).length) { box.innerHTML = '<span class="text-warning">' + @js($t('netbox.no_fields')) + '</span>'; return; }
                 // tree: one collapsible branch per NetBox object, its fields inside
                 box.innerHTML = '<small class="text-muted">' + @js($t('netbox.pick_fields')) + '</small>' + Object.keys(d.fields).map(function (obj, i) {
                     return '<details' + (i === 0 ? ' open' : '') + ' style="margin-top: 6px"><summary style="cursor: pointer; font-weight: bold">' + obj + '</summary>'

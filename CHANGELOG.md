@@ -96,6 +96,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- "Load fields" showed nothing while the NetBox index was still empty; fields are now read from sample objects directly from NetBox, and a clear message is shown when nothing can be found.
 - NetBox column showed "formerly: <same name>" when only another attribute changed. Former names are shown only when the name really changed; the detail shows "History of changes" with what changed (e.g. tenant: A -> B). Details are compared order-independent.
 - Settings page opened slowly (cleanup counts were computed before showing the page). The counts are now loaded in the background.
 - Own port MACs of network devices (e.g. MikroTik reports its local port MAC in the FDB) were imported as clients.

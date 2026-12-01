@@ -50,6 +50,7 @@ return [
         'load_fields' => 'Load fields',
         'columns_help' => 'Attributes shown next to the device name in the NetBox column. "Load fields" lists all attributes found in your NetBox objects (incl. custom fields).',
         'pick_fields' => 'Tick what the NetBox column shows, then Save.',
+        'no_fields' => 'No fields found: the NetBox index is empty and NetBox returned no objects for the selected endpoints. Check the connection (Save and test) and "Objects to search".',
         'test' => 'Test NetBox connection',
         'test_help' => 'Save settings first.',
         'col' => 'NetBox',
