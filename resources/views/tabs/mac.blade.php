@@ -38,6 +38,13 @@
                     </div>
                     <div class="small"><span class="text-muted">{{ $t('story.first_seen') }}:</span> <strong>{{ $head['first'] }}</strong> <span class="text-muted">({{ $pl($head['first_e']) }})</span></div>
                     <div class="small"><span class="text-muted">{{ $t('story.last_seen') }}:</span> <strong>{{ $head['last'] }}</strong> <span class="text-muted">({{ $pl($head['last_e']) }})</span></div>
+                    @php $pOn = $periods['online_pct'] ?? 0; $pOff = $periods['offline_pct'] ?? 0; @endphp
+                    <div class="small" style="margin-top: 6px">
+                        <span class="text-muted">{{ $t('story.in_period') }} ({{ $range === 'custom' ? $from->format('d.m.Y').' – '.$to->format('d.m.Y') : $rangeLabel($range) }}):</span>
+                        <strong class="text-success">{{ $pOn }} % online</strong> ({{ $periods['online_total'] ?? '0' }}) ·
+                        <strong class="text-danger">{{ $pOff }} % offline</strong> ({{ $periods['offline_total'] ?? '0' }})
+                        <div class="librefdb-pct"><span class="on" style="width: {{ $pOn }}%"></span><span class="off" style="width: {{ $pOff }}%"></span></div>
+                    </div>
                     @foreach($netboxNames as $nb)
                         <div>
                             <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%2300a3a3'/></svg>" style="height: 10px">
@@ -224,6 +231,8 @@
     .librefdb-mv-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #eaf2fa; color: #337ab7; font-size: 12px; }
     .librefdb-mv-tag-vlan { background: #e6f6fa; color: #1b8eae; } .librefdb-mv-tag-netbox { background: #f3eaf8; color: #8e44ad; } .librefdb-mv-tag-rename { background: #eee; color: #666; }
     @media (max-width: 700px) { .librefdb-mv { flex-direction: column; } .librefdb-mv-arrow { transform: rotate(90deg); align-self: flex-start; margin-left: 20px; } }
+    .librefdb-pct { display: flex; width: 360px; max-width: 100%; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(0,0,0,.08); margin-top: 3px; }
+    .librefdb-pct .on { background: #5cb85c; } .librefdb-pct .off { background: #d9534f; }
     .librefdb-empty summary { color: #aaa; cursor: default; }
     .librefdb-story-bar.nodata, .librefdb-legend.nodata { background: repeating-linear-gradient(90deg, #e3e3e3 0 2px, transparent 2px 6px); }
     @media (max-width: 700px) { .librefdb-story-label { flex-basis: 140px; } .librefdb-sec-title { min-width: 0; } }

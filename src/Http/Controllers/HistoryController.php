@@ -573,7 +573,7 @@ class HistoryController extends Controller
         }
         $onSum = array_sum(array_map(fn ($p) => $p[1] - $p[0], $on));
         $offSum = array_sum(array_map(fn ($p) => $p[1] - $p[0], $off));
-        $pct = fn (int $x) => $onSum + $offSum > 0 ? (int) round($x / ($onSum + $offSum) * 100) : 0;
+        $pct = fn (int $x) => $onSum + $offSum > 0 ? round($x / ($onSum + $offSum) * 100, 1) : 0;
         $fmt = function (array $p): array {
             $a = Carbon::createFromTimestamp($p[0]);
             $b = Carbon::createFromTimestamp($p[1]);
