@@ -157,8 +157,23 @@
                             <table class="table table-condensed" style="width: auto; margin: 4px 0 0 22px">
                                 @foreach($list as $ev)
                                     <tr id="{{ $ev['id'] }}"><td style="white-space: nowrap">{{ $ev['time'] }}</td>
-                                        <td><span class="librefdb-ev-{{ $ev['type'] }}">{{ $icon[$ev['type']] ?? '◆' }}</span> {{ $t('story.t_'.$ev['type']) }}</td>
-                                        <td>{!! str_replace(' → ', '<br><span class="text-muted">→</span> ', e($ev['text'])) !!}</td></tr>
+                                        <td style="white-space: nowrap"><span class="librefdb-mv-tag librefdb-mv-tag-{{ $ev['type'] }}">{{ $icon[$ev['type']] ?? '◆' }} {{ $t('story.t_'.$ev['type']) }}</span></td>
+                                        <td>@if(! empty($ev['move']))
+                                            @php $ch = $ev['move']['changed']; @endphp
+                                            <div class="librefdb-mv">
+                                                @foreach(['from', 'to'] as $side)
+                                                    @php $c = $ev['move'][$side]; @endphp
+                                                    @if($side === 'to')<div class="librefdb-mv-arrow">➜</div>@endif
+                                                    <div class="librefdb-mv-card librefdb-mv-{{ $side }}">
+                                                        <div class="librefdb-mv-head">{{ $t('story.mv_'.$side) }}</div>
+                                                        <div @class(['librefdb-mv-sw', 'librefdb-mv-ch' => in_array('sw', $ch)])>{{ $c['sw'] }}</div>
+                                                        <div><span @class(['librefdb-mv-ch' => in_array('port', $ch)])>{{ $t('story.port') }} {{ $c['port'] }}</span>
+                                                            · <span @class(['librefdb-mv-ch' => in_array('vlan', $ch)])>VLAN {{ $c['vlan'] }}</span></div>
+                                                        @if($c['vlan_name'] || $c['alias'])<div class="text-muted small">{{ trim(($c['vlan_name'] ?? '').($c['alias'] ? ' · '.$c['alias'] : ''), ' ·') }}</div>@endif
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @else{{ $ev['text'] }}@endif</td></tr>
                                 @endforeach
                             </table>
                         @endif
@@ -199,6 +214,16 @@
     .librefdb-story-sections details { border-top: 1px solid rgba(0,0,0,.08); padding: 6px 0; }
     .librefdb-story-sections summary { cursor: pointer; font-size: 14px; }
     .librefdb-sec-title { display: inline-block; min-width: 320px; font-weight: bold; white-space: nowrap; }
+    .librefdb-mv { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
+    .librefdb-mv-card { border: 1px solid #ccc; border-left-width: 4px; border-radius: 4px; padding: 5px 10px; min-width: 210px; background: #fafafa; }
+    .librefdb-mv-to { border-color: #337ab7; background: #f2f7fc; }
+    .librefdb-mv-head { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #888; }
+    .librefdb-mv-sw { font-weight: bold; } div.librefdb-mv-ch { display: table; }
+    .librefdb-mv-ch { background: #fff3c4; border-radius: 3px; padding: 0 3px; }
+    .librefdb-mv-arrow { align-self: center; font-size: 20px; color: #337ab7; }
+    .librefdb-mv-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #eaf2fa; color: #337ab7; font-size: 12px; }
+    .librefdb-mv-tag-vlan { background: #e6f6fa; color: #1b8eae; } .librefdb-mv-tag-netbox { background: #f3eaf8; color: #8e44ad; } .librefdb-mv-tag-rename { background: #eee; color: #666; }
+    @media (max-width: 700px) { .librefdb-mv { flex-direction: column; } .librefdb-mv-arrow { transform: rotate(90deg); align-self: flex-start; margin-left: 20px; } }
     .librefdb-empty summary { color: #aaa; cursor: default; }
     .librefdb-story-bar.nodata, .librefdb-legend.nodata { background: repeating-linear-gradient(90deg, #e3e3e3 0 2px, transparent 2px 6px); }
     @media (max-width: 700px) { .librefdb-story-label { flex-basis: 140px; } .librefdb-sec-title { min-width: 0; } }

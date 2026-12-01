@@ -170,6 +170,8 @@ return [
         'places' => 'miest',
         'now' => 'teraz',
         'not_there' => 'ešte tam nebola',
+        'mv_from' => 'odkiaľ',
+        'mv_to' => 'kam',
         'online_now' => 'online teraz',
         'offline_since' => 'offline od :time',
         'first_seen' => 'Prvýkrát videná',

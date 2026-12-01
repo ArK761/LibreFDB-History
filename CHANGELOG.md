@@ -156,3 +156,4 @@
   time before the first plugin sync shown as "no data" (not offline, not counted); when the MAC is offline
   everywhere only the place where it was seen last is red; ONLINE/OFFLINE with percentages; empty sections greyed;
   section counts aligned.
+- 0.0.67 MAC story: moves shown as from → to cards (switch, port, VLAN, VLAN name, port description), changed part highlighted.

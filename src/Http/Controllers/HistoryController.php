@@ -658,12 +658,12 @@ class HistoryController extends Controller
     {
         $events = [];
         $place = fn ($e) => 'VLAN '.($e->vlan ?: '—').' · '.($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' '.$e->port_ifname;
-        $add = function (string $type, string $time, string $text) use (&$events, $from, $now, $span): void {
+        $add = function (string $type, string $time, string $text, ?array $move = null) use (&$events, $from, $now, $span): void {
             $ts = Carbon::parse($time);
             if ($ts->lt($from) || $ts->gt($now)) {
                 return;
             }
-            $events[] = ['type' => $type, 'time' => $ts->format('d.m.Y H:i'), 'ts' => $ts->getTimestamp(), 'text' => $text,
+            $events[] = ['type' => $type, 'time' => $ts->format('d.m.Y H:i'), 'ts' => $ts->getTimestamp(), 'text' => $text, 'move' => $move,
                 'left' => round(($ts->getTimestamp() - $from->getTimestamp()) / $span * 100, 3)];
         };
 
@@ -678,12 +678,13 @@ class HistoryController extends Controller
             $samePort = $sorted->slice(0, $i)->first(fn ($p) => $p->librenms_device_id === $e->librenms_device_id
                 && $p->port_key === $e->port_key && (int) $p->vlan !== (int) $e->vlan);
             $sw = fn ($x) => $x->device_display ?: ($x->device_sysname ?: $x->device_hostname);
+            $card = fn ($x) => ['sw' => $sw($x), 'port' => $x->port_ifname, 'alias' => $x->port_ifalias, 'vlan' => $x->vlan ?: '—', 'vlan_name' => $x->vlan_name];
             $pv = fn ($x) => T::get('story.port').' '.$x->port_ifname.' · VLAN '.($x->vlan ?: '—');
             if ($samePort) { // VLAN move on the same port: from the VLAN seen there last before
                 $fromVlan = $sorted->slice(0, $i)->filter(fn ($p) => $p->librenms_device_id === $e->librenms_device_id && $p->port_key === $e->port_key)
                     ->sortByDesc('last_seen')->first();
                 $add('vlan', $e->first_seen, T::get('story.txt_vlan', ['switch' => $sw($e), 'port' => $e->port_ifname,
-                    'from' => $fromVlan->vlan ?: '—', 'to' => $e->vlan ?: '—']));
+                    'from' => $fromVlan->vlan ?: '—', 'to' => $e->vlan ?: '—']), ['from' => $card($fromVlan), 'to' => $card($e), 'changed' => ['vlan']]);
                 continue;
             }
             $prev = $sorted->slice(0, $i)->sortByDesc('last_seen')->first(); // where it was seen last before
@@ -692,9 +693,11 @@ class HistoryController extends Controller
             }
             if ($prev->librenms_device_id === $e->librenms_device_id) { // same switch, other port
                 $add('move_port', $e->first_seen, T::get('story.txt_move_port', ['switch' => $sw($e),
-                    'from_port' => $prev->port_ifname, 'from_vlan' => $prev->vlan ?: '—', 'to_port' => $e->port_ifname, 'to_vlan' => $e->vlan ?: '—']));
+                    'from_port' => $prev->port_ifname, 'from_vlan' => $prev->vlan ?: '—', 'to_port' => $e->port_ifname, 'to_vlan' => $e->vlan ?: '—']),
+                    ['from' => $card($prev), 'to' => $card($e), 'changed' => array_merge(['port'], (int) $prev->vlan !== (int) $e->vlan ? ['vlan'] : [])]);
             } else { // other switch
-                $add('move_sw', $e->first_seen, T::get('story.txt_move_sw', ['from_sw' => $sw($prev), 'from' => $pv($prev), 'to_sw' => $sw($e), 'to' => $pv($e)]));
+                $add('move_sw', $e->first_seen, T::get('story.txt_move_sw', ['from_sw' => $sw($prev), 'from' => $pv($prev), 'to_sw' => $sw($e), 'to' => $pv($e)]),
+                    ['from' => $card($prev), 'to' => $card($e), 'changed' => array_merge(['sw'], (int) $prev->vlan !== (int) $e->vlan ? ['vlan'] : [])]);
             }
         }
 

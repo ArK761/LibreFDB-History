@@ -170,6 +170,8 @@ return [
         'places' => 'places',
         'now' => 'now',
         'not_there' => 'not there yet',
+        'mv_from' => 'from',
+        'mv_to' => 'to',
         'online_now' => 'online now',
         'offline_since' => 'offline since :time',
         'first_seen' => 'First seen',
