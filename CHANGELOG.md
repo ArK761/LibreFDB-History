@@ -175,3 +175,4 @@
 - 0.0.83 Tab "MAC story" renamed to "MAC time statistics" and always shown in the menu.
 - 0.0.84 "Check now" finds a new version on the first click: newest commit read from git refs (always current) besides the GitHub Atom feed, which GitHub caches for a while.
 - 0.0.85 Circular view: "whole period" shows its real date range; place list centred next to the pie; click an hour of the dial = panel below with online/offline pieces of that hour (one day, with place) or that hour on every day (whole period).
+- 0.0.86 Clicked hour detail shows the exact online / offline pieces inside that hour (times, minutes, place) for every day, with the share per day and for the whole period.

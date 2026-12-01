@@ -95,49 +95,48 @@
         function hm(ts) { var d = new Date((ts + C.tz) * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
         function bar(p) { return '<span class="librefdb-legend" style="width: 60px; background: linear-gradient(90deg,' + STEPS[Math.round(p / 10)] + ' ' + p + '%, rgba(0,0,0,.07) ' + p + '%)"></span>'; }
         // detail of a clicked hour: one day = online / offline pieces with places, whole period = the hour on every day
+        // online / offline pieces inside one hour of one day: [[from, to, 'online'|'offline', place], ...] or null = no data
+        function pieces(d, h) {
+            var a = C.days[d].ts + h * 3600, b = a + 3600;
+            var ka = Math.max(a, C.known[0]), kb = Math.min(b, C.known[1]);
+            if (kb <= ka) return null;
+            var on = C.ivs.filter(function (v) { return v[2] > ka && v[1] < kb; })
+                .map(function (v) { return [v[0], Math.max(v[1], ka), Math.min(v[2], kb)]; }).sort(function (x, y) { return x[1] - y[1]; });
+            var rows = [], cur = ka;
+            on.forEach(function (v) {
+                if (v[1] > cur + 59) rows.push([cur, v[1], 'offline', '']);
+                rows.push([v[1], v[2], 'online', C.labels[v[0]]]);
+                cur = Math.max(cur, v[2]);
+            });
+            if (kb > cur + 59) rows.push([cur, kb, 'offline', '']);
+            return rows;
+        }
+        function esc(v) { var x = document.createElement('div'); x.textContent = v; return x.innerHTML; }
+        function pieceRows(rows) {
+            return rows.map(function (r) {
+                return '<tr><td style="padding-left: 18px">' + hm(r[0]) + ' – ' + hm(r[1]) + '</td><td><i class="fa fa-circle ' + (r[2] === 'online' ? 'text-success' : 'text-danger') + '"></i> ' + r[2]
+                    + '</td><td class="text-right">' + Math.round((r[1] - r[0]) / 60) + ' min</td><td class="text-muted">' + esc(r[3]) + '</td></tr>';
+            }).join('');
+        }
+        // detail of a clicked hour: exact online / offline pieces inside the hour (one day, or every day of the period)
         function hourDetail(h, path) {
             document.querySelectorAll('#librefdb-dial path.sel').forEach(function (x) { x.classList.remove('sel'); });
             path.classList.add('sel');
             var box = document.getElementById('librefdb-hour'), body = document.getElementById('librefdb-hour-body');
-            var title = pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00', html = '';
+            var title = pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00', html = '<table class="table table-condensed small" style="width: auto; margin: 0">';
+            var list = idx < 0 ? days.slice().reverse() : [days[idx]];
+            title += ' · ' + (idx < 0 ? T.all + (C.range ? ' (' + C.range + ')' : '') : days[idx]);
             if (idx < 0) {
-                title += ' · ' + T.all + (C.range ? ' (' + C.range + ')' : '');
-                html = '<table class="table table-condensed small" style="width: auto; margin: 0">';
-                days.slice().reverse().forEach(function (d) {
-                    var p = C.days[d].hours[h];
-                    html += '<tr><td>' + d + '</td><td>' + (p === null ? '<span class="text-muted">' + T.nodata + '</span>' : bar(p) + ' <strong>' + p + ' %</strong> online') + '</td></tr>';
-                });
-                html += '</table>';
-            } else {
-                var d = days[idx]; title += ' · ' + d;
-                var a = C.days[d].ts + h * 3600, b = a + 3600;
-                var ka = Math.max(a, C.known[0]), kb = Math.min(b, C.known[1]);
-                if (kb <= ka) html = '<span class="text-muted">' + T.nodata + '</span>';
-                else {
-                    var on = C.ivs.filter(function (v) { return v[2] > ka && v[1] < kb; })
-                        .map(function (v) { return [v[0], Math.max(v[1], ka), Math.min(v[2], kb)]; }).sort(function (x, y) { return x[1] - y[1]; });
-                    var rows = [], cur = ka;
-                    on.forEach(function (v) {
-                        if (v[1] > cur + 59) rows.push([cur, v[1], 'offline', null]);
-                        rows.push([v[1], v[2], 'online', C.labels[v[0]]]);
-                        cur = Math.max(cur, v[2]);
-                    });
-                    if (kb > cur + 59) rows.push([cur, kb, 'offline', null]);
-                    html = '<table class="table table-condensed small" style="width: auto; margin: 0">' + rows.map(function (r) {
-                        var min = Math.round((r[1] - r[0]) / 60);
-                        return '<tr><td>' + hm(r[0]) + ' – ' + hm(r[1]) + '</td><td><i class="fa fa-circle ' + (r[2] === 'online' ? 'text-success' : 'text-danger') + '"></i> ' + r[2]
-                            + '</td><td class="text-right">' + min + ' min</td><td class="text-muted"></td></tr>';
-                    }).join('') + '</table>';
-                    body.innerHTML = html;
-                    var tds = body.querySelectorAll('td.text-muted');
-                    rows.forEach(function (r, i) { if (tds[i]) tds[i].textContent = r[3] || ''; });
-                    document.getElementById('librefdb-hour-title').textContent = title;
-                    box.style.display = '';
-                    return;
-                }
+                var p = C.all.hours[h];
+                html += '<tr><td colspan="4"><strong>' + (p === null ? T.nodata : p + ' % online') + '</strong></td></tr>';
             }
+            list.forEach(function (d) {
+                var rows = pieces(d, h), p = C.days[d].hours[h];
+                html += '<tr class="active"><td colspan="4"><strong>' + d + '</strong> ' + (p === null ? '<span class="text-muted">' + T.nodata + '</span>' : bar(p) + ' ' + p + ' % online') + '</td></tr>';
+                if (rows) html += pieceRows(rows);
+            });
             document.getElementById('librefdb-hour-title').textContent = title;
-            body.innerHTML = html;
+            body.innerHTML = html + '</table>';
             box.style.display = '';
         }
         // legend 0 % ... 100 %
