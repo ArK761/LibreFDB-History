@@ -99,6 +99,9 @@
 - Two buttons at the MAC: arrow = NetBox data stored in the plugin DB (with the time they were stored),
   circle = live from NetBox: the current state of the object is downloaded and the plugin DB is updated (changes -> history).
 - The detail at the MAC shows ONLY the chosen fields (no "all fields", no change history).
+- NetBox fields: names exactly as in NetBox (Site, Location, Primary IPv4...), listed in the NetBox order;
+  Region and Site group are added from the device's site (NetBox shows them, the device API does not return them);
+  chosen fields stay visible in the collapsed list line.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

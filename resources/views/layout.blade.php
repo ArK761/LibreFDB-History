@@ -123,7 +123,10 @@
             });
             return out.filter(function (k, i) { return out.indexOf(k) === i; });
         }
-        function label(k) { return k.indexOf('cf: ') === 0 ? esc(k.substr(4)) + ' <small class="text-muted">(cf)</small>' : esc(F[k] || k); }
+        function pretty(k) { // NetBox-like name for fields without a known label
+            return F[k] || k.replace(/_count$/, 's').replace(/_/g, ' ').replace(/\bip(\d?)\b/g, function (x, n) { return n ? 'IPv' + n : 'IP'; }).replace(/^./, function (c) { return c.toUpperCase(); });
+        }
+        function label(k) { return k.indexOf('cf: ') === 0 ? esc(k.substr(4)) + ' <small class="text-muted">(cf)</small>' : esc(pretty(k)); }
         function row(k, v) {
             return '<tr><td class="text-muted" style="padding: 1px 14px 1px 0; white-space: nowrap">' + label(k) + '</td><td style="padding: 1px 0">'
                 + (v === '' || v == null ? '<span class="text-muted">—</span>' : esc(v)) + '</td></tr>';

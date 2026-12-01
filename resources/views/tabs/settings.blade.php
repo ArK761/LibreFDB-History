@@ -404,16 +404,24 @@
                     : !fields ? '<i class="fa fa-spinner fa-spin"></i>'
                     : !f ? '<span class="text-muted">' + @js($t('netbox.no_fields_obj')) + '</span>'
                     : '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 4px 0 0 4px">' + f.map(function (k) {
-                        var cf = k.indexOf('cf: ') === 0, name = cf ? k.substr(4) : (labels[k] || k), v = obj + '|' + k;
+                        var cf = k.indexOf('cf: ') === 0, v = obj + '|' + k;
+                        var name = cf ? k.substr(4) : (labels[k] || k.replace(/_count$/, 's').replace(/_/g, ' ').replace(/\bip(\d?)\b/g, function (x, n) { return n ? 'IPv' + n : 'IP'; }).replace(/^./, function (c) { return c.toUpperCase(); }));
                         var on = have.indexOf(v) >= 0 || have.indexOf(k) >= 0;
                         return '<label style="font-weight: normal; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="' + k + '">'
                             + '<input type="checkbox" class="librefdb-col-cb" value="' + v + '" data-label="' + obj.split('/').pop() + ': ' + name + '"' + (on ? ' checked' : '') + '> '
                             + name + (cf ? ' <span class="label label-default" style="font-size: 9px">cf</span>' : '') + '</label>';
                     }).join('') + '</div>';
-                var n = f ? f.filter(function (k) { return have.indexOf(obj + '|' + k) >= 0 || have.indexOf(k) >= 0; }).length : 0;
-                box.innerHTML = '<summary style="cursor: pointer; font-size: 12px" class="text-muted"><i class="fa fa-columns"></i> ' + @js($t('netbox.obj_fields')) + (n ? ' (' + n + ')' : '') + '</summary>' + inner;
+                box.innerHTML = '<summary style="cursor: pointer; font-size: 12px" class="text-muted"></summary>' + inner;
+                summary(box);
                 row.after(box);
             });
+        }
+
+        // summary line of an object's field list: the CHOSEN fields stay visible even when collapsed
+        function summary(box) {
+            var names = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (i) { return i.dataset.label.split(': ').slice(1).join(': '); });
+            box.querySelector('summary').innerHTML = '<i class="fa fa-columns"></i> ' + @js($t('netbox.obj_fields'))
+                + (names.length ? ' (' + names.length + '): <span style="color: #31708f">' + names.map(function (n) { return n.replace(/</g, '&lt;'); }).join(' · ') + '</span>' : '');
         }
 
         fetch(@js(url('plugin/librefdb-history').'?tab=settings&netbox=fields'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
@@ -445,9 +453,8 @@
                 l.appendChild(document.createTextNode(cb.dataset.label));
                 chosenBox.appendChild(l);
             }
+            summary(cb.closest('details'));
             var sum = cb.closest('details').querySelector('summary');
-            var n = cb.closest('details').querySelectorAll('input:checked').length;
-            sum.innerHTML = '<i class="fa fa-columns"></i> ' + @js($t('netbox.obj_fields')) + (n ? ' (' + n + ')' : '');
             // save the selection right away (only the ticked fields, nothing else from the form)
             var fd = new FormData();
             fd.append('_token', (document.querySelector('input[name=_token]') || {}).value || '');

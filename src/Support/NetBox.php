@@ -120,69 +120,65 @@ class NetBox
      */
     public static function fields(): array
     {
-        $core = ['tenant', 'site', 'role', 'type', 'status', 'field'];
-        $out = [];
-        foreach (DB::connection(P::DB_CONNECTION)->table('netbox_macs')->whereNull('valid_to')
-            ->select('object', 'tenant', 'site', 'role', 'type', 'status', 'details')->limit(20000)->get() as $row) {
-            $keys = &$out[$row->object];
-            $keys ??= [];
-            foreach ($core as $k) {
-                if ($k === 'field' || ($row->{$k} ?? null) !== null) {
-                    $keys[$k] = true;
-                }
+        $out = []; // object => ordered list of fields (insertion order = NetBox order)
+        // add a field; a new one goes right after the field that precedes it in NetBox (keeps the NetBox order)
+        $add = function (string $object, string $k, ?string $after = null) use (&$out): void {
+            $out[$object] ??= [];
+            if (in_array($k, $out[$object], true)) {
+                return;
             }
-            foreach (array_keys(json_decode((string) $row->details, true) ?: []) as $k) {
-                $keys[$k] = true;
+            $pos = $after === null ? false : array_search($after, $out[$object], true);
+            if ($pos === false) {
+                $out[$object][] = $k;
+            } else {
+                array_splice($out[$object], $pos + 1, 0, [$k]);
             }
-            unset($keys);
-        }
-        // plus a few sample objects of each endpoint read directly from NetBox (GET only), so ALL fields are offered
-        // right away - also before the index is refreshed by the new version, or when it is still empty
+        };
+        // sample objects straight from NetBox give the real field ORDER (as in the NetBox API / UI)
         foreach (self::list('netbox_endpoints') as $endpoint) {
+            $object = trim($endpoint, '/');
             try {
-                $keys = $out[trim($endpoint, '/')] ?? [];
+                $cfs = [];
                 foreach (self::get($endpoint, [['limit', 25]])['results'] ?? [] as $obj) {
-                    $d = self::describe($obj, $endpoint, '');
-                    foreach ($core as $k) {
-                        if ($k === 'field' || ($d[$k] ?? null) !== null) {
-                            $keys[$k] = true;
+                    $prev = null;
+                    foreach (array_keys(self::withSiteInfo($obj)) as $k) {
+                        if (! is_string($k) || in_array($k, ['id', 'url', 'display_url', 'display', 'name', 'config_context', 'local_context_data'], true)) {
+                            continue;
                         }
-                    }
-                    foreach (array_keys($d['details']) as $k) {
-                        $keys[$k] = true;
-                    }
-                    // every attribute the object HAS, also when it is empty on these samples
-                    foreach (array_keys($obj) as $k) {
-                        if (is_string($k) && ! in_array($k, self::SKIP, true)) {
-                            $keys[$k] = true;
+                        if ($k === 'custom_fields') {
+                            foreach (array_keys((array) ($obj['custom_fields'] ?? [])) as $cf) {
+                                $cfs["cf: $cf"] = true;
+                            }
+                            continue;
                         }
-                    }
-                    // custom fields that are empty on these samples still exist -> offer them too
-                    foreach (array_keys((array) ($obj['custom_fields'] ?? [])) as $cf) {
-                        $keys["cf: $cf"] = true;
+                        $k = $k === 'device_role' ? 'role' : $k;
+                        $add($object, $k, $prev);
+                        $prev = $k;
                     }
                 }
-                if ($keys) {
-                    $out[trim($endpoint, '/')] = $keys;
+                foreach (array_keys($cfs) as $cf) { // custom fields after the standard ones
+                    $add($object, $cf);
                 }
             } catch (Throwable) {
-                // NetBox not reachable -> offer what the index has
+                // NetBox not reachable -> use what the index has
             }
         }
-        ksort($out);
-        $result = [];
-        foreach ($out as $object => $keys) {
-            $list = array_keys($keys);
-            // core attributes first, then other fields, custom fields last
-            usort($list, function ($x, $y) use ($core) {
-                $rank = fn ($k) => in_array($k, $core, true) ? 0 : (str_starts_with($k, 'cf: ') ? 2 : 1);
-
-                return [$rank($x), $x] <=> [$rank($y), $y];
-            });
-            $result[$object] = $list;
+        // plus fields known only from the index
+        foreach (DB::connection(P::DB_CONNECTION)->table('netbox_macs')->whereNull('valid_to')
+            ->select('object', 'details')->limit(20000)->get() as $row) {
+            foreach (['tenant', 'site', 'role', 'status'] as $k) {
+                $add($row->object, $k);
+            }
+            foreach (array_keys(json_decode((string) $row->details, true) ?: []) as $k) {
+                $add($row->object, $k);
+            }
         }
+        foreach (array_keys($out) as $object) {
+            $add($object, 'field'); // "found in field" last
+        }
+        ksort($out);
 
-        return $result;
+        return $out;
     }
 
     /**
@@ -516,8 +512,59 @@ class NetBox
         return is_array($v) ? ($v['display'] ?? $v['name'] ?? null) : null;
     }
 
+    /** @var array<int, array{region: ?string, site_group: ?string}>|null  site id -> region / site group */
+    private static ?array $sites = null;
+
+    /** Region and site group of a site (NetBox shows them with the device, the device API does not return them). */
+    private static function siteInfo(int $siteId): array
+    {
+        if (self::$sites === null) {
+            self::$sites = [];
+            try {
+                $page = self::get('dcim/sites', [['limit', 1000]]);
+                $seen = [];
+                while (true) {
+                    foreach ($page['results'] ?? [] as $site) {
+                        self::$sites[(int) $site['id']] = ['region' => self::name($site['region'] ?? null), 'site_group' => self::name($site['group'] ?? null)];
+                    }
+                    $next = (string) ($page['next'] ?? '');
+                    if ($next === '' || isset($seen[$next]) || count($seen) > 1000) {
+                        break;
+                    }
+                    $seen[$next] = true;
+                    $page = self::get($next);
+                }
+            } catch (Throwable) {
+                // token without access to sites -> no region / site group
+            }
+        }
+
+        return self::$sites[$siteId] ?? ['region' => null, 'site_group' => null];
+    }
+
+    /** Insert region / site group right after "site" (same order as NetBox shows them). */
+    private static function withSiteInfo(array $obj): array
+    {
+        $siteId = (int) ($obj['site']['id'] ?? 0);
+        if ($siteId === 0 || array_key_exists('region', $obj)) {
+            return $obj;
+        }
+        $info = self::siteInfo($siteId);
+        $out = [];
+        foreach ($obj as $k => $v) {
+            if ($k === 'site') {
+                $out['region'] = $info['region'];
+                $out['site_group'] = $info['site_group'];
+            }
+            $out[$k] = $v;
+        }
+
+        return $out;
+    }
+
     private static function describe(array $obj, string $endpoint, string $via): array
     {
+        $obj = self::withSiteInfo($obj);
         $apiUrl = (string) ($obj['url'] ?? '');
 
         return [
