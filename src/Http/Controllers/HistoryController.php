@@ -504,17 +504,18 @@ class HistoryController extends Controller
     {
         $start = max($from->getTimestamp(), $since, Carbon::parse($entries->min('first_seen'))->getTimestamp());
         $end = $now->getTimestamp();
-        $total = array_fill(0, 24, 0);
-        $online = array_fill(0, 24, 0);
-        $spread = function (int $a, int $b, array &$bucket): void { // seconds of [a, b) into hour-of-day buckets
+        // seconds of [a, b) into "Y-m-d|hour" buckets
+        $spread = function (int $a, int $b, array &$bucket): void {
             while ($a < $b) {
                 $t = Carbon::createFromTimestamp($a);
                 $next = min($b, $t->copy()->startOfHour()->addHour()->getTimestamp());
-                $bucket[(int) $t->format('G')] += $next - $a;
+                $k = $t->format('Y-m-d').'|'.$t->format('G');
+                $bucket[$k] = ($bucket[$k] ?? 0) + $next - $a;
                 $a = $next;
             }
         };
-        if ($end > $start && $end - $start <= 400 * 86400 * 2) {
+        $total = [];
+        if ($end > $start && $end - $start <= 800 * 86400) {
             $spread($start, $end, $total);
         }
         // union of online intervals of all places (several VLANs at once count once)
@@ -535,31 +536,71 @@ class HistoryController extends Controller
                 $union[] = [$a, $b];
             }
         }
+        $online = [];
         foreach ($union as [$a, $b]) {
             $spread($a, $b, $online);
         }
-        $hours = [];
-        for ($h = 0; $h < 24; $h++) {
-            $hours[$h] = $total[$h] > 0 ? round(min(1, $online[$h] / $total[$h]) * 100, 1) : null;
-        }
-        $places = [];
+        // per place and day
+        $labels = [];
+        $placeDay = []; // index => [day => sec]
         foreach ($entries as $e) {
-            $sec = 0;
+            $buck = [];
             foreach ($onlineOf[$e->id] ?? [] as [$a, $b]) {
-                $sec += max(0, $b - max($a, $start));
+                if ($b > max($a, $start)) {
+                    $spread(max($a, $start), $b, $buck);
+                }
             }
-            if ($sec > 0) {
-                $places[] = ['label' => ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.' · VLAN '.($e->vlan ?: '—'),
-                    'sec' => $sec, 'duration' => self::words($sec)];
+            if ($buck) {
+                $i = count($labels);
+                $labels[] = ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.' · VLAN '.($e->vlan ?: '—');
+                foreach ($buck as $k => $sec) {
+                    $day = explode('|', $k)[0];
+                    $placeDay[$i][$day] = ($placeDay[$i][$day] ?? 0) + $sec;
+                }
             }
         }
-        usort($places, fn ($x, $y) => $y['sec'] <=> $x['sec']);
-        $sum = array_sum(array_column($places, 'sec')) ?: 1;
-        foreach ($places as &$p) {
-            $p['pct'] = round($p['sec'] / $sum * 100, 1);
+        $pct = fn ($on, $tot) => $tot > 0 ? round(min(1, $on / $tot) * 100, 1) : null;
+        // whole period + every single day
+        $days = [];
+        foreach ($total as $k => $sec) {
+            [$day, $h] = explode('|', $k);
+            $days[$day]['t'][(int) $h] = ($days[$day]['t'][(int) $h] ?? 0) + $sec;
+            $days[$day]['o'][(int) $h] = ($days[$day]['o'][(int) $h] ?? 0) + ($online[$k] ?? 0);
         }
+        ksort($days);
+        $view = function (array $t, array $o, array $placeSec) use ($pct, $labels): array {
+            $hours = [];
+            for ($h = 0; $h < 24; $h++) {
+                $hours[] = $pct($o[$h] ?? 0, $t[$h] ?? 0);
+            }
+            $places = [];
+            $sum = array_sum($placeSec) ?: 1;
+            arsort($placeSec);
+            foreach ($placeSec as $i => $sec) {
+                if ($sec > 0) {
+                    $places[] = ['i' => $i, 'label' => $labels[$i], 'pct' => round($sec / $sum * 100, 1), 'duration' => self::words((int) $sec)];
+                }
+            }
 
-        return ['hours' => $hours, 'places' => $places];
+            return ['hours' => $hours, 'online' => $pct(array_sum($o), array_sum($t)) ?? 0, 'places' => $places];
+        };
+        $out = ['labels' => $labels, 'days' => []];
+        $allT = array_fill(0, 24, 0);
+        $allO = array_fill(0, 24, 0);
+        foreach ($days as $day => $d) {
+            foreach ($d['t'] as $h => $v) {
+                $allT[$h] += $v;
+                $allO[$h] += $d['o'][$h] ?? 0;
+            }
+            $ps = [];
+            foreach ($placeDay as $i => $byDay) {
+                $ps[$i] = $byDay[$day] ?? 0;
+            }
+            $out['days'][Carbon::parse($day)->format('d.m.Y')] = $view($d['t'], $d['o'], $ps);
+        }
+        $out['all'] = $view($allT, $allO, array_map(fn ($byDay) => array_sum($byDay), $placeDay));
+
+        return $out;
     }
 
     /** Scale of the time axis: hours / days / weeks / months depending on the shown period. */
