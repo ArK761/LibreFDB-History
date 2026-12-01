@@ -150,7 +150,7 @@
                                 @foreach($list as $ev)
                                     <tr><td style="white-space: nowrap">{{ $ev['time'] }}</td>
                                         <td><span class="librefdb-ev-{{ $ev['type'] }}">{{ $icon[$ev['type']] ?? '◆' }}</span> {{ $t('story.t_'.$ev['type']) }}</td>
-                                        <td>{{ $ev['text'] }}</td></tr>
+                                        <td>{!! str_replace(' → ', '<br><span class="text-muted">→</span> ', e($ev['text'])) !!}</td></tr>
                                 @endforeach
                             </table>
                         @endif

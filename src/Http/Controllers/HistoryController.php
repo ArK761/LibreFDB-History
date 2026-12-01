@@ -624,14 +624,22 @@ class HistoryController extends Controller
             // same switch + port, only another VLAN (e.g. an AP with several SSIDs) = "new VLAN on the port", not a move
             $samePort = $sorted->slice(0, $i)->first(fn ($p) => $p->librenms_device_id === $e->librenms_device_id
                 && $p->port_key === $e->port_key && (int) $p->vlan !== (int) $e->vlan);
+            $sw = fn ($x) => $x->device_display ?: ($x->device_sysname ?: $x->device_hostname);
+            $pv = fn ($x) => T::get('story.port').' '.$x->port_ifname.' · VLAN '.($x->vlan ?: '—');
             if ($samePort) {
-                $add('vlan', $e->first_seen, T::get('story.ev_vlan').': '.$place($e));
+                $add('vlan', $e->first_seen, T::get('story.txt_vlan', ['switch' => $sw($e), 'port' => $e->port_ifname, 'vlan' => $e->vlan ?: '—']));
                 continue;
             }
             $prev = $sorted->slice(0, $i)->sortByDesc('last_seen')->first(); // where it was seen last before
-            // same switch, other port = port move; other switch = switch move
-            $type = $prev && $prev->librenms_device_id === $e->librenms_device_id ? 'move_port' : 'move_sw';
-            $add($type, $e->first_seen, ($prev ? $place($prev).' → ' : '').$place($e));
+            if (! $prev) {
+                continue;
+            }
+            if ($prev->librenms_device_id === $e->librenms_device_id) { // same switch, other port
+                $add('move_port', $e->first_seen, T::get('story.txt_move_port', ['switch' => $sw($e),
+                    'from_port' => $prev->port_ifname, 'from_vlan' => $prev->vlan ?: '—', 'to_port' => $e->port_ifname, 'to_vlan' => $e->vlan ?: '—']));
+            } else { // other switch
+                $add('move_sw', $e->first_seen, T::get('story.txt_move_sw', ['from_sw' => $sw($prev), 'from' => $pv($prev), 'to_sw' => $sw($e), 'to' => $pv($e)]));
+            }
         }
 
         // 2) NetBox: only what changes the meaning of the MAC - device RENAMED and DELETED in NetBox

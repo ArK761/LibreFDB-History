@@ -116,6 +116,8 @@
   sections ONLINE and OFFLINE (total time + every period with day, from, to, duration), moves port -> port,
   moves switch -> switch, other changes (new VLAN on port, renamed port / switch, NetBox rename / delete).
 
+- MAC story move texts: "from switch A (port 16 · VLAN 959) → to switch B (port 3 · VLAN 1161)", "on switch X: from port 1 (VLAN ..) → to port 7 (VLAN ..)", "on switch X, port 1: VLAN 422 was added"; sections "MAC moves switch ⇄ switch / port ⇄ port".
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.
