@@ -249,20 +249,20 @@
             <hr>
             <h4><i class="fa fa-eraser"></i> {{ $t('settings.cleanup') }}</h4>
             <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings"
-                  onsubmit="return confirm(@js($t('settings.delete_no_vlan_confirm', ['count' => number_format($noVlanCount, 0, ',', ' ')])))">
+                  onsubmit="return confirm(@js($t('settings.delete_no_vlan_confirm', ['count' => '__N__'])).replace('__N__', this.querySelector('.librefdb-count').textContent))">
                 @csrf
                 <input type="hidden" name="action" value="delete_no_vlan">
-                <button type="submit" class="btn btn-danger" @disabled($noVlanCount === 0)>
-                    <i class="fa fa-trash"></i> {{ $t('settings.delete_no_vlan') }} ({{ number_format($noVlanCount, 0, ',', ' ') }})
+                <button type="submit" class="btn btn-danger" disabled data-count="no_vlan">
+                    <i class="fa fa-trash"></i> {{ $t('settings.delete_no_vlan') }} (<span class="librefdb-count"><i class="fa fa-spinner fa-spin"></i></span>)
                 </button>
                 <span class="help-block">{{ $t('settings.delete_no_vlan_help') }}</span>
             </form>
             <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings" style="margin-top: 8px"
-                  onsubmit="return confirm(@js($t('settings.delete_own_macs_confirm', ['count' => number_format($ownMacCount ?? 0, 0, ',', ' ')])))">
+                  onsubmit="return confirm(@js($t('settings.delete_own_macs_confirm', ['count' => '__N__'])).replace('__N__', this.querySelector('.librefdb-count').textContent))">
                 @csrf
                 <input type="hidden" name="action" value="delete_own_macs">
-                <button type="submit" class="btn btn-danger" @disabled(($ownMacCount ?? 0) === 0)>
-                    <i class="fa fa-trash"></i> {{ $t('settings.delete_own_macs') }} ({{ number_format($ownMacCount ?? 0, 0, ',', ' ') }})
+                <button type="submit" class="btn btn-danger" disabled data-count="own_macs">
+                    <i class="fa fa-trash"></i> {{ $t('settings.delete_own_macs') }} (<span class="librefdb-count"><i class="fa fa-spinner fa-spin"></i></span>)
                 </button>
                 <span class="help-block">{{ $t('settings.delete_own_macs_help') }}</span>
             </form>
@@ -339,4 +339,21 @@
             match.forEach(function (r) { if (list.querySelectorAll('.input-group').length > 1) r.remove(); else r.querySelector('input').value = ''; });
         }
     });
+</script>
+
+<script>
+    // cleanup counts are loaded in the background so the settings page opens immediately
+    (function () {
+        var buttons = document.querySelectorAll('button[data-count]');
+        if (!buttons.length) return;
+        fetch(@js(url('plugin/librefdb-history').'?tab=settings&counts=cleanup'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                buttons.forEach(function (b) {
+                    var n = d[b.dataset.count];
+                    b.querySelector('.librefdb-count').textContent = n == null ? '?' : n.toLocaleString('sk-SK');
+                    b.disabled = !n;
+                });
+            }).catch(function () { buttons.forEach(function (b) { b.querySelector('.librefdb-count').textContent = '?'; }); });
+    })();
 </script>

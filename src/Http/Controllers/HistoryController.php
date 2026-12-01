@@ -45,6 +45,21 @@ class HistoryController extends Controller
             return response()->json($this->suggest($request->query('suggest'), (string) $request->query('q', ''), (string) $request->query('switch', '')));
         }
 
+        // counts for the cleanup buttons on the settings page (loaded in the background)
+        if ($request->query('counts') === 'cleanup') {
+            try {
+                $db = DB::connection(P::DB_CONNECTION);
+                $own = 0;
+                foreach (array_chunk(array_keys(\ArK761\LibreFdbHistory\Sync\FdbSync::ownMacs()), 2000) as $chunk) {
+                    $own += $db->table('fdb_entries')->whereIn('mac_address', $chunk)->count();
+                }
+
+                return response()->json(['no_vlan' => $db->table('fdb_entries')->where('vlan', 0)->count(), 'own_macs' => $own]);
+            } catch (Throwable $e) {
+                return response()->json(['error' => $e->getMessage()], 500);
+            }
+        }
+
         // list of NetBox endpoints to choose from (admin, read only)
         if ($request->query('netbox') === 'endpoints') {
             if (! $request->user()?->can('admin')) {
@@ -111,16 +126,9 @@ class HistoryController extends Controller
             } catch (Throwable) {
                 $data['netboxSync'] = null;
             }
-            try {
-                $data['noVlanCount'] = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->count();
-                $data['ownMacCount'] = 0;
-                foreach (array_chunk(array_keys(\ArK761\LibreFdbHistory\Sync\FdbSync::ownMacs()), 1000) as $chunk) {
-                    $data['ownMacCount'] += DB::connection(P::DB_CONNECTION)->table('fdb_entries')->whereIn('mac_address', $chunk)->count();
-                }
-            } catch (Throwable) {
-                $data['noVlanCount'] = 0;
-                $data['ownMacCount'] = 0;
-            }
+            // the cleanup counts are slow on big installations -> loaded in the background (?counts=1)
+            $data['noVlanCount'] = null;
+            $data['ownMacCount'] = null;
             $data['deletedCount'] = session('librefdb_count');
         }
 

@@ -88,6 +88,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- Settings page opened slowly (cleanup counts were computed before showing the page). The counts are now loaded in the background.
 - Own port MACs of network devices (e.g. MikroTik reports its local port MAC in the FDB) were imported as clients.
   New setting "Ignore own port MACs" (default yes; list read from LibreNMS ports.ifPhysAddress) and cleanup button
   "Delete own port MACs" (plugin DB only).
