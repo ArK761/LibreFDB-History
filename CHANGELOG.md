@@ -161,3 +161,4 @@
 - 0.0.69 MAC story: online/offline % for the shown period under the header (with bar); move labels "presun MAC switch ⇄ switch / port ⇄ port / VLAN ⇄ VLAN"; range "všetko" renamed to "celá história".
 - 0.0.70 Switch and port in result tables link to the device / port page in LibreNMS (new tab; not for deleted switches).
 - 0.0.71 NetBox: when an object still exists but its MAC changed, the old MAC shows "MAC no longer on this object" + the MAC it has now (was wrongly "deleted in NetBox"); fixed for old rows on the next NetBox sync.
+- 0.0.72 NetBox detail always shows the object (endpoint #id), the field the MAC was found in and since when.

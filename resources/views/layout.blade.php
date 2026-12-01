@@ -182,6 +182,8 @@
                 return '<strong>' + esc(m.name) + '</strong>'
                     + (m.removed ? ' &nbsp; ' + removedLabel(m) : (m.deleted ? ' &nbsp; <span class="label label-default"><i class="fa fa-trash"></i> ' + esc(L.deleted) + ' ' + d(m.deleted) + '</span>' : ''))
                     + (m.url && (!m.deleted || m.removed) ? ' &nbsp; <a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(L.open) + ' <i class="fa fa-external-link"></i></a>' : '')
+                    + '<br><small class="text-muted">' + esc(m.object) + ' #' + esc(m.id) + ' · ' + esc(L.via) + ': <strong>' + esc(m.via || '—') + '</strong>'
+                    + (m.since ? ' · ' + esc(L.since) + ' ' + d(m.since) : '') + '</small>'
                     + infoTable(m);
             }).join('<br>');
         }
