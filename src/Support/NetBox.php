@@ -151,11 +151,32 @@ class NetBox
         }
 
         // MACs found anywhere in NetBox objects (index filled by librefdb:netbox-sync)
+        // history: every older state with the list of what changed against the following (newer) state
         $history = [];
-        foreach ($db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNotNull('valid_to')
-            ->orderByDesc('valid_to')->get() as $old) {
-            $history["$old->mac_address|$old->object|$old->object_id"][] = [
-                'name' => $old->name, 'tenant' => $old->tenant, 'from' => $old->first_seen, 'to' => $old->valid_to];
+        $states = [];
+        foreach ($db->table('netbox_macs')->whereIn('mac_address', $macs)->orderBy('first_seen')->orderBy('id')->get() as $st) {
+            $states["$st->mac_address|$st->object|$st->object_id"][] = $st;
+        }
+        foreach ($states as $key => $list) {
+            for ($i = count($list) - 2; $i >= 0; $i--) {
+                $old = $list[$i];
+                $new = $list[$i + 1];
+                $changes = [];
+                foreach (['name', 'tenant', 'site', 'role', 'type', 'status', 'field'] as $attr) {
+                    if ((string) $old->{$attr} !== (string) $new->{$attr}) {
+                        $changes[] = ['what' => $attr, 'from' => $old->{$attr}, 'to' => $new->{$attr}];
+                    }
+                }
+                $da = json_decode((string) $old->details, true) ?: [];
+                $db2 = json_decode((string) $new->details, true) ?: [];
+                foreach (array_unique(array_merge(array_keys($da), array_keys($db2))) as $k) {
+                    if ((string) ($da[$k] ?? '') !== (string) ($db2[$k] ?? '')) {
+                        $changes[] = ['what' => $k, 'from' => $da[$k] ?? null, 'to' => $db2[$k] ?? null];
+                    }
+                }
+                $history[$key][] = ['name' => $old->name, 'tenant' => $old->tenant, 'from' => $old->first_seen,
+                    'to' => $old->valid_to, 'changes' => $changes];
+            }
         }
         foreach ($db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
             ->orderByRaw('deleted_at IS NOT NULL')->orderBy('name')->get() as $row) {
@@ -250,7 +271,15 @@ class NetBox
                 }
                 $changed = false;
                 foreach (self::STATE as $attr) {
-                    $changed = $changed || (string) $old->{$attr} !== (string) $state[$attr];
+                    if ($attr === 'details') {
+                        $a = json_decode((string) $old->details, true) ?: [];
+                        $b = json_decode((string) $state['details'], true) ?: [];
+                        ksort($a);
+                        ksort($b);
+                        $changed = $changed || array_map('strval', $a) !== array_map('strval', $b);
+                    } else {
+                        $changed = $changed || (string) $old->{$attr} !== (string) $state[$attr];
+                    }
                 }
                 if ($changed) {
                     // keep the old name/tenant/... as history
