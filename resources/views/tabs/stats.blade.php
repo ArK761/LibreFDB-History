@@ -68,14 +68,14 @@
     <div class="col-md-6">
         <div class="panel panel-default">
             <div class="panel-heading"><i class="fa fa-sitemap"></i> {{ $t('stats.top_vlans') }}</div>
-            <table class="table table-condensed table-striped" style="margin-bottom: 0">
+            <table class="table table-condensed table-striped librefdb-grid" data-grid="stats-vlans" style="margin-bottom: 0">
                 <thead><tr>
-                    <th>VLAN</th>
-                    <th class="text-right">MAC</th>
-                    <th class="text-right" title="{{ $tipOn }}" style="cursor: help"><i class="fa fa-circle text-success"></i></th>
-                    <th class="text-right" title="{{ $tipOff }}" style="cursor: help"><i class="fa fa-circle text-danger"></i></th>
-                    <th class="text-right">{{ $t('stats.switches') }}</th>
-                    <th style="width: 25%"></th>
+                    <th data-col="vlan">VLAN</th>
+                    <th data-col="macs" class="text-right">MAC</th>
+                    <th data-col="online" class="text-right" title="{{ $tipOn }}"><i class="fa fa-circle text-success"></i></th>
+                    <th data-col="offline" class="text-right" title="{{ $tipOff }}"><i class="fa fa-circle text-danger"></i></th>
+                    <th data-col="switches" class="text-right">{{ $t('stats.switches') }}</th>
+                    <th data-col="bar" data-nosort="1" style="width: 25%"></th>
                 </tr></thead>
                 <tbody>
                 @php $max = max(1, (int) ($vlans->max('macs') ?? 1)); @endphp
@@ -98,7 +98,7 @@
                             <div class="progress-bar progress-bar-danger" title="{{ $tipOff }}" style="width: {{ round(($v->macs - $v->online) / $max * 100) }}%"></div>
                         </div></td>
                     </tr>
-                    <tr id="librefdb-vsw-{{ $loop->index }}" style="display: none">
+                    <tr id="librefdb-vsw-{{ $loop->index }}" class="librefdb-sub" style="display: none">
                         <td colspan="6" style="background: rgba(0,0,0,.03); padding: 4px 8px 8px 24px">
                             <table class="table table-condensed" style="margin: 0; background: transparent">
                                 @foreach($vlanSwitches[$v->vlan] ?? [] as $sw)
@@ -123,8 +123,8 @@
     <div class="col-md-6">
         <div class="panel panel-default">
             <div class="panel-heading"><i class="fa fa-exchange"></i> {{ $t('stats.movers') }} <small class="text-muted">{{ $t('stats.movers_help') }}@if($period === 'now' && ! $dateFrom && ! $dateTo) · 24 h @endif</small></div>
-            <table class="table table-condensed table-striped" style="margin-bottom: 0">
-                <thead><tr><th></th><th>MAC</th><th>{{ $t('col.vendor') }}</th><th class="text-right">{{ $t('stats.locations') }}</th><th class="text-right">{{ $t('stats.switches') }}</th><th class="text-right">VLAN</th><th>{{ $t('col.last_seen') }}</th></tr></thead>
+            <table class="table table-condensed table-striped librefdb-grid" data-grid="stats-movers" style="margin-bottom: 0">
+                <thead><tr><th data-col="state"></th><th data-col="mac">MAC</th><th data-col="vendor">{{ $t('col.vendor') }}</th><th data-col="locations" class="text-right">{{ $t('stats.locations') }}</th><th data-col="switches" class="text-right">{{ $t('stats.switches') }}</th><th data-col="vlans" class="text-right">VLAN</th><th data-col="last">{{ $t('col.last_seen') }}</th></tr></thead>
                 <tbody>
                 @forelse($movers as $m)
                     <tr>

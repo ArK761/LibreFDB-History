@@ -244,10 +244,9 @@ class HistoryController extends Controller
                 'offline' => $db->table('fdb_entries')->where('is_online', 0)->count(),
                 'new_today' => $db->table('fdb_entries')->where('first_seen', '>=', $today)->count(),
             ];
-            $entries = $db->table('fdb_entries')
-                ->orderByDesc('is_online')->orderByDesc('last_seen')
+            $entries = self::sorted($db->table('fdb_entries'), $request)
                 ->paginate(50)
-                ->appends(['tab' => 'overview']);
+                ->appends(['tab' => 'overview'] + array_filter($request->only(['sort', 'dir'])));
             $lastRun = $db->table('sync_runs')->orderByDesc('id')->first();
 
             return ['counts' => $counts, 'entries' => $entries, 'lastRun' => $lastRun, 'dbError' => null, 'deviceInfo' => self::deviceInfo($entries)];
@@ -263,10 +262,9 @@ class HistoryController extends Controller
         $error = null;
         if ($filter->active()) {
             try {
-                $entries = $filter->apply(DB::connection(P::DB_CONNECTION)->table('fdb_entries'))
-                    ->orderByDesc('is_online')->orderByDesc('last_seen')
+                $entries = self::sorted($filter->apply(DB::connection(P::DB_CONNECTION)->table('fdb_entries')), $request)
                     ->paginate(100)
-                    ->appends(['tab' => 'search'] + $filter->query());
+                    ->appends(['tab' => 'search'] + $filter->query() + array_filter($request->only(['sort', 'dir'])));
             } catch (Throwable $e) {
                 $error = $e->getMessage();
             }
@@ -485,6 +483,24 @@ class HistoryController extends Controller
         }
 
         return array_values($out);
+    }
+
+    /** Server-side sorting of FDB entry tables (?sort=column&dir=asc|desc), whitelisted columns only. */
+    public const SORTS = [
+        'state' => 'is_online', 'mac' => 'mac_address', 'vendor' => 'vendor', 'port' => 'port_ifname', 'vlan' => 'vlan',
+        'first' => 'first_seen', 'last' => 'last_seen',
+        'switch' => "COALESCE(NULLIF(device_display, ''), NULLIF(device_sysname, ''), device_hostname)",
+    ];
+
+    private static function sorted($query, Request $request)
+    {
+        $sort = (string) $request->query('sort', '');
+        if (! isset(self::SORTS[$sort])) {
+            return $query->orderByDesc('is_online')->orderByDesc('last_seen');
+        }
+        $dir = $request->query('dir') === 'desc' ? 'DESC' : 'ASC';
+
+        return $query->orderByRaw(self::SORTS[$sort].' '.$dir)->orderByDesc('last_seen');
     }
 
     private static function date(mixed $value): ?Carbon

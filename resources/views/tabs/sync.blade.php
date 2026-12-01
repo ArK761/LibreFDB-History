@@ -46,17 +46,17 @@
 <div class="panel panel-default">
     <div class="panel-heading">{{ $t('sync.history') }}</div>
     <div class="table-responsive">
-        <table class="table table-condensed table-striped" style="margin-bottom: 0">
+        <table class="table table-condensed table-striped librefdb-grid" data-grid="sync-runs" style="margin-bottom: 0">
             <thead>
             <tr>
-                <th>{{ $t('sync.started') }}</th>
-                <th>{{ $t('sync.duration') }}</th>
-                <th>{{ $t('sync.status') }}</th>
-                <th class="text-right">{{ $t('sync.seen') }}</th>
-                <th class="text-right">{{ $t('sync.added') }}</th>
-                <th class="text-right"><i class="fa fa-circle text-success"></i> {{ $t('sync.came_online') }}</th>
-                <th class="text-right"><i class="fa fa-circle text-danger"></i> {{ $t('sync.went_offline') }}</th>
-                <th>{{ $t('sync.message') }}</th>
+                <th data-col="started">{{ $t('sync.started') }}</th>
+                <th data-col="duration">{{ $t('sync.duration') }}</th>
+                <th data-col="status">{{ $t('sync.status') }}</th>
+                <th data-col="seen" class="text-right">{{ $t('sync.seen') }}</th>
+                <th data-col="added" class="text-right">{{ $t('sync.added') }}</th>
+                <th data-col="online" class="text-right"><i class="fa fa-circle text-success"></i> {{ $t('sync.came_online') }}</th>
+                <th data-col="offline" class="text-right"><i class="fa fa-circle text-danger"></i> {{ $t('sync.went_offline') }}</th>
+                <th data-col="message">{{ $t('sync.message') }}</th>
             </tr>
             </thead>
             <tbody>

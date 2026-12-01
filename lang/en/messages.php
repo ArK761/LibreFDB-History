@@ -114,6 +114,7 @@ return [
         'new_place' => 'new at this place',
         'new_mac' => 'completely new MAC',
         'new_mode_tip' => 'New at this place = new on this switch/port/VLAN (may have been elsewhere before). Completely new MAC = never seen anywhere before.',
+        'new_period' => 'New (first seen) from - to',
         'search' => 'Search',
         'reset' => 'Reset',
         'quick' => 'Quick',

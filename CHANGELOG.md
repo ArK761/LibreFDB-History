@@ -78,6 +78,10 @@
 - Search filter "NetBox": all / in NetBox / not in NetBox (devices unknown to NetBox); combinable with all criteria.
 
 - Search "New (days)" mode: new at this place (switch/port/VLAN, may have been elsewhere before) or completely new MAC (never seen anywhere before).
+- Search "New (first seen)" with a calendar from - to (one day: from = to), shortcuts today / 7 / 30 only fill the
+  dates; mode "new at this place" / "completely new MAC". The duplicate quick button "New today" was removed.
+- Every table (overview, search, statistics, synchronization history): click a header to sort (asc / desc, arrow),
+  drag a header left / right to move the column; the column order is remembered in the browser.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

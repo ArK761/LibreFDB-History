@@ -114,6 +114,7 @@ return [
         'new_place' => 'nová na mieste',
         'new_mac' => 'úplne nová MAC',
         'new_mode_tip' => 'Nová na mieste = nová na tomto switchi/porte/VLAN (predtým mohla byť inde). Úplne nová MAC = nikdy predtým nikde nevidená.',
+        'new_period' => 'Nové (prvý výskyt) od - do',
         'search' => 'Hľadať',
         'reset' => 'Vymazať',
         'quick' => 'Rýchlo',

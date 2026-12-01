@@ -1,33 +1,36 @@
 {{-- FDB entries table. Param: $entries (paginator) --}}
+@php
+    // header link: sort by this column (server side), second click = reverse
+    $curSort = request()->query('sort'); $curDir = request()->query('dir') === 'desc' ? 'desc' : 'asc';
+    $sortLink = fn ($col) => request()->fullUrlWithQuery(['sort' => $col, 'dir' => ($curSort === $col && $curDir === 'asc') ? 'desc' : 'asc', 'page' => 1]);
+    $arrow = fn ($col) => $curSort === $col ? ($curDir === 'asc' ? ' ▲' : ' ▼') : '';
+    $cols = ['state' => '', 'mac' => 'MAC', 'vendor' => $t('col.vendor'), 'switch' => $t('col.switch'), 'port' => $t('col.port'),
+             'vlan' => 'VLAN', 'first' => $t('col.first_seen'), 'last' => $t('col.last_seen')];
+@endphp
 <div class="table-responsive">
-    <table class="table table-condensed table-hover table-striped">
+    <table class="table table-condensed table-hover table-striped librefdb-grid" data-grid="entries">
         <thead>
         <tr>
-            <th></th>
-            <th>MAC</th>
-            <th>{{ $t('col.vendor') }}</th>
-            <th>{{ $t('col.switch') }}</th>
-            <th>{{ $t('col.port') }}</th>
-            <th>VLAN</th>
-            <th>{{ $t('col.first_seen') }}</th>
-            <th>{{ $t('col.last_seen') }}</th>
-        @if($netboxOn ?? false)<th>{{ $t('netbox.col') }}</th>@endif
+            @foreach($cols as $key => $label)
+                <th data-col="{{ $key }}"><a href="{{ $sortLink($key) }}" class="librefdb-sort" data-server="1">{!! $key === 'state' ? '<i class="fa fa-circle-o"></i>' : e($label) !!}{{ $arrow($key) }}</a></th>
+            @endforeach
+            @if($netboxOn ?? false)<th data-col="netbox" data-nosort="1">{{ $t('netbox.col') }}</th>@endif
         </tr>
         </thead>
         <tbody>
         @foreach($entries as $e)
             <tr>
-                <td title="{{ $e->is_online ? $tipOn : $tipOff }}" style="cursor: help">
+                <td data-col="state" title="{{ $e->is_online ? $tipOn : $tipOff }}" style="cursor: help">
                     <i class="fa fa-circle {{ $e->is_online ? 'text-success' : 'text-danger' }}"></i>
                 </td>
-                <td style="white-space: nowrap">
+                <td data-col="mac" style="white-space: nowrap">
                 <a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $e->mac_address }}"><code>{{ implode(':', str_split($e->mac_address, 2)) }}</code></a>
                 @if($netboxOn ?? false)
                     <a href="#" class="librefdb-nb-live" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look') }}"><i class="fa fa-refresh"></i></a>
                 @endif
             </td>
-                <td>{{ $e->vendor }}</td>
-                <td>
+                <td data-col="vendor">{{ $e->vendor }}</td>
+                <td data-col="switch">
                     {{ ($e->device_display ?? null) ?: ($e->device_sysname ?: $e->device_hostname) }}
                     @php($di = ($deviceInfo ?? [])[$e->librenms_device_id] ?? null)
                     @if($di && $di['deleted'])
@@ -38,17 +41,17 @@
                     @endif
                     @if($e->device_ip && $e->device_ip !== $e->device_hostname)<br><small class="text-muted">{{ $e->device_ip }}</small>@endif
                 </td>
-                <td>
+                <td data-col="port">
                     {{ $e->port_ifname }}
                     @if($e->port_ifalias)<br><small class="text-muted">{{ $e->port_ifalias }}</small>@endif
                 </td>
-                <td>{{ $e->vlan ?: '' }} @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif</td>
-                <td>{{ \Illuminate\Support\Carbon::parse($e->first_seen)->format('d.m.Y H:i') }}</td>
-                <td>
+                <td data-col="vlan">{{ $e->vlan ?: '' }} @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif</td>
+                <td data-col="first">{{ \Illuminate\Support\Carbon::parse($e->first_seen)->format('d.m.Y H:i') }}</td>
+                <td data-col="last">
                     {{ \Illuminate\Support\Carbon::parse($e->last_seen)->format('d.m.Y H:i') }}
                     @unless($e->is_online)<br><small class="text-danger">{{ \Illuminate\Support\Carbon::parse($e->offline_since ?? $e->last_seen)->diffForHumans() }}</small>@endunless
                 </td>
-            @if($netboxOn ?? false)<td class="librefdb-nb-cell" data-mac="{{ $e->mac_address }}"><i class="fa fa-spinner fa-spin text-muted"></i></td>@endif
+            @if($netboxOn ?? false)<td data-col="netbox" class="librefdb-nb-cell" data-mac="{{ $e->mac_address }}"><i class="fa fa-spinner fa-spin text-muted"></i></td>@endif
             </tr>
         @endforeach
         </tbody>

@@ -48,6 +48,7 @@
             <div id="librefdb-content">
                 @include('librefdb-history::tabs.'.$tab)
             </div>
+            @include('librefdb-history::partials.grid')
         </div>
     </div>
 </div>
@@ -82,6 +83,7 @@
                     else if (tab === 'overview' || tab === 'sync') swap(doc, 'librefdb-content');
                     countdown();
                     if (window.librefdbNetboxFill) window.librefdbNetboxFill();
+                    if (window.librefdbGrid) window.librefdbGrid();
                 }).catch(function () {});
         }
 

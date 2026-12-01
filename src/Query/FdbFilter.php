@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 class FdbFilter
 {
     public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days', 'has_vlan',
-        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not', 'netbox', 'new_mode'];
+        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not', 'netbox', 'new_mode', 'new_from', 'new_to'];
 
     /** Apply a criterion as-is, or negated ("everything except") when the ≠ checkbox is ticked. */
     private function maybeNot(Builder $q, string $field, \Closure $criterion): void
@@ -107,14 +107,27 @@ class FdbFilter
         } elseif ($v['state'] === 'offline') {
             $q->where('is_online', 0);
         }
-        if ($v['new_days'] !== '' && ctype_digit($v['new_days'])) {
+        // "new" = first seen in a period: calendar from - to (one day: from = to); legacy "new_days" still works
+        $since = null;
+        $until = null;
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v['new_from'])) {
+            $since = Carbon::parse($v['new_from'])->startOfDay();
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v['new_to'])) {
+            $until = Carbon::parse($v['new_to'])->endOfDay();
+        }
+        if (! $since && ! $until && $v['new_days'] !== '' && ctype_digit($v['new_days'])) {
             $since = (int) $v['new_days'] === 0 ? Carbon::today() : Carbon::now()->subDays((int) $v['new_days']);
-            $q->where('first_seen', '>=', $since); // new at this place (switch + port + VLAN)
+        }
+        if ($since || $until) {
+            $q->when($since, fn ($w) => $w->where('first_seen', '>=', $since))
+                ->when($until, fn ($w) => $w->where('first_seen', '<=', $until)); // new at this place
             if ($v['new_mode'] === 'mac') {
-                // completely new MAC: never seen anywhere before
+                // completely new MAC: never seen anywhere before the period
+                $before = $since ?? Carbon::create(1970);
                 $q->whereNotExists(fn ($e) => $e->selectRaw('1')->from('fdb_entries AS older')
                     ->whereColumn('older.mac_address', 'fdb_entries.mac_address')
-                    ->where('older.first_seen', '<', $since));
+                    ->where('older.first_seen', '<', $before));
             }
         }
         if ($v['older_days'] !== '' && ctype_digit($v['older_days'])) {

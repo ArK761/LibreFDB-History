@@ -48,18 +48,24 @@
                         </select>
                     </div>
                 @endif
-                <div class="col-sm-2 form-group">
-                    <label>{{ $t('search.new_days') }}</label>
-                    <select name="new_days" class="form-control">
-                        <option value="">—</option>
-                        @foreach(['0' => $t('search.today'), '1' => '1', '7' => '7', '30' => '30'] as $k => $label)
-                            <option value="{{ $k }}" @selected($f['new_days'] === (string) $k)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                    <select name="new_mode" class="form-control input-sm" style="margin-top: 3px" title="{{ $t('search.new_mode_tip') }}">
-                        <option value="">{{ $t('search.new_place') }}</option>
-                        <option value="mac" @selected(($f['new_mode'] ?? '') === 'mac')>{{ $t('search.new_mac') }}</option>
-                    </select>
+                <div class="col-sm-4 form-group">
+                    <label><i class="fa fa-calendar"></i> {{ $t('search.new_period') }}</label>
+                    <div style="display: flex; gap: 4px">
+                        <input type="date" name="new_from" value="{{ $f['new_from'] ?? '' }}" class="form-control" title="{{ $t('stats.from') }}">
+                        <input type="date" name="new_to" value="{{ $f['new_to'] ?? '' }}" class="form-control" title="{{ $t('stats.to') }}">
+                    </div>
+                    <div style="display: flex; gap: 4px; margin-top: 3px; align-items: center">
+                        <select name="new_mode" class="form-control input-sm" title="{{ $t('search.new_mode_tip') }}">
+                            <option value="">{{ $t('search.new_place') }}</option>
+                            <option value="mac" @selected(($f['new_mode'] ?? '') === 'mac')>{{ $t('search.new_mac') }}</option>
+                        </select>
+                        <span class="small" style="white-space: nowrap">
+                            <a href="#" class="librefdb-newdays" data-days="0">{{ $t('search.today') }}</a> ·
+                            <a href="#" class="librefdb-newdays" data-days="7">7</a> ·
+                            <a href="#" class="librefdb-newdays" data-days="30">30</a> ·
+                            <a href="#" class="librefdb-newdays" data-days="">✕</a>
+                        </span>
+                    </div>
                 </div>
                 <div class="col-sm-2 form-group">
                     <label>{{ $t('search.older_days') }}</label>
@@ -73,7 +79,6 @@
             <a href="{{ url('plugin/librefdb-history') }}?tab=search" class="btn btn-default">{{ $t('search.reset') }}</a>
             <span class="text-muted small" style="margin-left: 10px">{{ $t('search.quick') }}:</span>
             @foreach([
-                'today' => ['new_days' => '0'],
                 'online' => ['state' => 'online'],
                 'offline' => ['state' => 'offline'],
                 'offline5' => ['state' => 'offline', 'older_days' => '5'],
@@ -86,7 +91,7 @@
                 @endphp
                 <a class="btn btn-xs {{ $active ? 'btn-primary' : 'btn-default' }}"
                    href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search'] + $params) }}">
-                    @if($active)<i class="fa fa-check"></i>@endif {{ $t('search.q_'.$label) }}@if($label === 'today' && ($f['new_mode'] ?? '') === 'mac') ({{ $t('search.new_mac') }})@endif
+                    @if($active)<i class="fa fa-check"></i>@endif {{ $t('search.q_'.$label) }}
                 </a>
             @endforeach
         </form>
@@ -108,3 +113,16 @@
 </div>
 
 @include('librefdb-history::partials.suggest')
+<script>
+    // "today / 7 / 30" only fill the calendar fields (one place for "new", no duplicates)
+    document.addEventListener('click', function (ev) {
+        var a = ev.target.closest('.librefdb-newdays');
+        if (!a) return;
+        ev.preventDefault();
+        var f = document.querySelector('input[name=new_from]'), t = document.querySelector('input[name=new_to]');
+        if (a.dataset.days === '') { f.value = ''; t.value = ''; return; }
+        var iso = function (d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().substr(0, 10); };
+        var now = new Date(), from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - parseInt(a.dataset.days, 10));
+        f.value = iso(from); t.value = iso(now);
+    });
+</script>
