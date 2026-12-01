@@ -5,7 +5,7 @@
 @elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
 @elseif($status === 'error')
-    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl')]; @endphp
+    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl')]; @endphp
     <div class="alert alert-danger">
         {{ $t('settings.error') }}
         @if($rejected)
@@ -70,6 +70,17 @@
                             <span class="input-group-addon">{{ $t('settings.minutes') }}</span>
                         </div>
                         <span class="help-block">{{ $t('settings.offline_after_help') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('settings.skip_own_macs') }}</label>
+                    <div class="col-sm-7">
+                        <select name="skip_own_macs" class="form-control">
+                            <option value="1" @selected($settings['skip_own_macs'] == 1)>{{ $t('settings.yes') }}</option>
+                            <option value="0" @selected($settings['skip_own_macs'] == 0)>{{ $t('settings.no') }}</option>
+                        </select>
+                        <span class="help-block">{{ $t('settings.skip_own_macs_help') }}</span>
                     </div>
                 </div>
 
@@ -245,6 +256,15 @@
                     <i class="fa fa-trash"></i> {{ $t('settings.delete_no_vlan') }} ({{ number_format($noVlanCount, 0, ',', ' ') }})
                 </button>
                 <span class="help-block">{{ $t('settings.delete_no_vlan_help') }}</span>
+            </form>
+            <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings" style="margin-top: 8px"
+                  onsubmit="return confirm(@js($t('settings.delete_own_macs_confirm', ['count' => number_format($ownMacCount ?? 0, 0, ',', ' ')])))">
+                @csrf
+                <input type="hidden" name="action" value="delete_own_macs">
+                <button type="submit" class="btn btn-danger" @disabled(($ownMacCount ?? 0) === 0)>
+                    <i class="fa fa-trash"></i> {{ $t('settings.delete_own_macs') }} ({{ number_format($ownMacCount ?? 0, 0, ',', ' ') }})
+                </button>
+                <span class="help-block">{{ $t('settings.delete_own_macs_help') }}</span>
             </form>
         @endif
         <p class="text-muted small"><i class="fa fa-database"></i> {{ $t('settings.stored_in') }}: <code>{{ config('librefdb-history.connection.database') }}.settings</code></p>

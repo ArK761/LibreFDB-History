@@ -21,6 +21,7 @@ class PluginSettings
         'timeline_range' => '7d',    // 24h | 7d | 30d
         'update_check' => 1,         // 1 = check GitHub for new version
         'skip_no_vlan' => 0,
+        'skip_own_macs' => 1,                // 1 = ignore MACs of the switches' own ports (LibreNMS ports.ifPhysAddress)
         'offline_after' => 20,
         // NetBox (read only)
         'netbox_url' => '',                  // e.g. https://netbox.example.com
@@ -38,6 +39,7 @@ class PluginSettings
         'timeline_range' => ['24h', '7d', '30d'],
         'update_check' => [0, 1],
         'skip_no_vlan' => [0, 1],
+        'skip_own_macs' => [0, 1],
         'netbox_interfaces' => [0, 1],
         'netbox_verify_ssl' => [0, 1],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,

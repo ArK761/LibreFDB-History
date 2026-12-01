@@ -42,6 +42,9 @@ class FdbSync
             $out('Plugin DB entries: '.count($existing));
 
             $skipNoVlan = (bool) \ArK761\LibreFdbHistory\Support\PluginSettings::get('skip_no_vlan');
+            // MACs of the network devices' own ports (e.g. MikroTik reports its local port MAC in the FDB)
+            $ownMacs = \ArK761\LibreFdbHistory\Support\PluginSettings::get('skip_own_macs') ? self::ownMacs() : [];
+            $out('Own port MACs ignored: '.count($ownMacs));
             $seenIds = [];
             $lastSeenUpdates = []; // last_seen => [ids]
 
@@ -49,13 +52,16 @@ class FdbSync
                 if ($skipNoVlan && $row['vlan'] === 0) {
                     continue; // setting: ignore MACs without VLAN
                 }
+                if (isset($ownMacs[$row['mac']])) {
+                    continue; // setting: ignore the switches' own port MACs
+                }
                 $this->stats['seen']++;
                 $key = self::identity($row['mac'], $row['device_id'], $row['port_key'], $row['vlan']);
                 $entry = $existing[$key] ?? null;
 
                 if ($entry === null) {
                     $id = $this->insertEntry($row, $vendors);
-                    $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'vlan' => $row['vlan'], 'last_seen' => $row['last_seen'], 'sig' => ''];
+                    $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'vlan' => $row['vlan'], 'mac' => $row['mac'], 'last_seen' => $row['last_seen'], 'sig' => ''];
                     $seenIds[$id] = true;
                     $this->stats['added']++;
                     continue;
@@ -86,7 +92,8 @@ class FdbSync
             // Online in plugin DB but gone from LibreNMS (e.g. device deleted) -> offline.
             $gone = [];
             foreach ($existing as $entry) {
-                if ($entry['is_online'] && ! isset($seenIds[$entry['id']]) && ! ($skipNoVlan && $entry['vlan'] === 0)) {
+                if ($entry['is_online'] && ! isset($seenIds[$entry['id']]) && ! ($skipNoVlan && $entry['vlan'] === 0)
+                    && ! isset($ownMacs[$entry['mac']])) {
                     $gone[] = $entry;
                 }
             }
@@ -120,6 +127,25 @@ class FdbSync
     public static function portKey(?int $portId, string $ifname): string
     {
         return $portId ? "p$portId" : "n:$ifname";
+    }
+
+    /**
+     * MAC addresses of the network devices' own ports, read from LibreNMS (ports.ifPhysAddress, read only).
+     *
+     * @return array<string, true>
+     */
+    public static function ownMacs(): array
+    {
+        $macs = [];
+        foreach (DB::connection()->table('ports')->whereNotNull('ifPhysAddress')->where('ifPhysAddress', '!=', '')
+            ->distinct()->pluck('ifPhysAddress') as $raw) {
+            $hex = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $raw));
+            if (strlen($hex) === 12 && $hex !== '000000000000') {
+                $macs[$hex] = true;
+            }
+        }
+
+        return $macs;
     }
 
     /** Fingerprint of descriptive fields - the row is rewritten only when it changes. */
@@ -207,6 +233,7 @@ class FdbSync
                     'id' => (int) $e->id,
                     'is_online' => (bool) $e->is_online,
                     'vlan' => (int) $e->vlan,
+                    'mac' => (string) $e->mac_address,
                     'last_seen' => (string) $e->last_seen,
                     'sig' => self::signature($e->device_hostname, $e->port_ifname, $e->port_ifdescr, $e->device_sysname, $e->device_display, $e->device_ip, $e->port_ifalias, $e->vlan_name, $e->librenms_device_id, $e->librenms_port_id),
                 ];

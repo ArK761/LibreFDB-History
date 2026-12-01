@@ -88,6 +88,9 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- Own port MACs of network devices (e.g. MikroTik reports its local port MAC in the FDB) were imported as clients.
+  New setting "Ignore own port MACs" (default yes; list read from LibreNMS ports.ifPhysAddress) and cleanup button
+  "Delete own port MACs" (plugin DB only).
 - An expanded NetBox detail or VLAN switch list closed by itself after a background synchronization (live refresh replaced the table). The refresh now waits until the detail is closed.
 - After an update LibreNMS could keep showing old plugin pages (compiled view cache looked newer than the files extracted by Composer). The update now runs "artisan view:clear".
 - NetBox token rejected as "invalid value" when copied with invisible characters (non-breaking space, zero-width, BOM) - they are removed now; a masked copy ("****") is rejected with a clear explanation.

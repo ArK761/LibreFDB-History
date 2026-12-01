@@ -113,8 +113,13 @@ class HistoryController extends Controller
             }
             try {
                 $data['noVlanCount'] = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->count();
+                $data['ownMacCount'] = 0;
+                foreach (array_chunk(array_keys(\ArK761\LibreFdbHistory\Sync\FdbSync::ownMacs()), 1000) as $chunk) {
+                    $data['ownMacCount'] += DB::connection(P::DB_CONNECTION)->table('fdb_entries')->whereIn('mac_address', $chunk)->count();
+                }
             } catch (Throwable) {
                 $data['noVlanCount'] = 0;
+                $data['ownMacCount'] = 0;
             }
             $data['deletedCount'] = session('librefdb_count');
         }
@@ -178,6 +183,16 @@ class HistoryController extends Controller
             }
 
             return $back->with('librefdb_status', 'netbox_refresh');
+        }
+
+        if ($tab === 'settings' && $request->input('action') === 'delete_own_macs') {
+            // ONLY the plugin database; the list of own port MACs is only READ from LibreNMS
+            $deleted = 0;
+            foreach (array_chunk(array_keys(\ArK761\LibreFdbHistory\Sync\FdbSync::ownMacs()), 1000) as $chunk) {
+                $deleted += DB::connection(P::DB_CONNECTION)->table('fdb_entries')->whereIn('mac_address', $chunk)->delete();
+            }
+
+            return $back->with('librefdb_status', 'deleted_own_macs')->with('librefdb_count', $deleted);
         }
 
         if ($tab === 'settings' && $request->input('action') === 'delete_no_vlan') {
