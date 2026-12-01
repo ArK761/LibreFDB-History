@@ -4,7 +4,7 @@
     <div class="form-inline" style="margin-bottom: 8px">
         <div class="btn-group btn-group-sm">
             <button type="button" class="btn btn-default" data-clock="prev" title="{{ $t('story.day_prev') }}"><i class="fa fa-chevron-left"></i></button>
-            <button type="button" class="btn btn-default" data-clock="all" id="librefdb-clock-label" style="min-width: 150px"></button>
+            <button type="button" class="btn btn-default" data-clock="all" id="librefdb-clock-label" style="min-width: 230px"></button>
             <button type="button" class="btn btn-default" data-clock="next" title="{{ $t('story.day_next') }}"><i class="fa fa-chevron-right"></i></button>
         </div>
         <span class="small text-muted" style="margin-left: 8px">{{ $t('story.day_hint') }}</span>
@@ -13,20 +13,27 @@
         <div style="text-align: center">
             <div class="small text-muted" style="margin-bottom: 4px">{{ $t('story.clock_title') }}</div>
             <svg id="librefdb-dial" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="{{ $t('story.clock_title') }}"></svg>
+            <div class="small text-muted">{{ $t('story.click_hour') }}</div>
         </div>
         <div style="text-align: center">
             <div class="small text-muted" style="margin-bottom: 4px">{{ $t('story.pie_title') }}</div>
             <svg id="librefdb-pie" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="{{ $t('story.pie_title') }}"></svg>
         </div>
-        <div style="padding-top: 24px">
-            <table class="table table-condensed small" id="librefdb-pie-table" style="width: auto; margin: 0"></table>
+        <div style="align-self: center">
+            <table class="table table-condensed small librefdb-pie-table" id="librefdb-pie-table" style="width: auto; margin: 0"></table>
         </div>
     </div>
     <div class="small text-muted" id="librefdb-dial-legend" style="margin-top: 6px"></div>
+    <div id="librefdb-hour" class="panel panel-default" style="display: none; margin-top: 10px; max-width: 820px">
+        <div class="panel-heading" style="padding: 6px 10px"><strong id="librefdb-hour-title"></strong>
+            <a href="#" class="pull-right text-muted" onclick="document.getElementById('librefdb-hour').style.display = 'none'; return false;">&times;</a></div>
+        <div class="panel-body" style="padding: 6px 10px" id="librefdb-hour-body"></div>
+    </div>
+    <style>.librefdb-pie-table td { padding: 3px 8px !important; vertical-align: middle !important; } #librefdb-dial path { cursor: pointer; } #librefdb-dial path.sel { stroke: #333; stroke-width: 2; }</style>
 </div>
 <script>
     (function () {
-        var C = @js($clock), T = @js(['all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend')]);
+        var C = @js($clock), T = @js(['all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'online' => 'online', 'offline' => 'offline']);
         if (!C) return;
         // 0 % red ... 100 % green, one colour per 10 %
         var STEPS = ['#c0392b', '#d9534f', '#e8743b', '#f0973c', '#f5b843', '#f2d74e', '#c9d84f', '#9bcb55', '#6cbb5a', '#45a64f', '#2e8b3e'];
@@ -47,12 +54,15 @@
         function pad(n) { return (n < 10 ? '0' : '') + n; }
         function draw() {
             var v = idx < 0 ? C.all : C.days[days[idx]];
-            document.getElementById('librefdb-clock-label').textContent = idx < 0 ? T.all : days[idx];
+            document.getElementById('librefdb-clock-label').textContent = idx < 0 ? T.all + (C.range ? ' (' + C.range + ')' : '') : days[idx];
+            document.getElementById('librefdb-hour').style.display = 'none';
             var dial = document.getElementById('librefdb-dial'); dial.innerHTML = '';
             for (var h = 0; h < 24; h++) {
                 var p = v.hours[h];
-                dial.appendChild(el('path', {d: sector(62, 108, h * 15 + 0.6, (h + 1) * 15 - 0.6), fill: p === null ? 'rgba(0,0,0,.07)' : STEPS[Math.round(p / 10)], style: 'cursor: help'},
-                    pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00: ' + (p === null ? T.nodata : p + ' % online')));
+                var path = el('path', {d: sector(62, 108, h * 15 + 0.6, (h + 1) * 15 - 0.6), fill: p === null ? 'rgba(0,0,0,.07)' : STEPS[Math.round(p / 10)], 'data-h': h},
+                    pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00: ' + (p === null ? T.nodata : p + ' % online'));
+                path.addEventListener('click', function () { hourDetail(+this.dataset.h, this); });
+                dial.appendChild(path);
             }
             [0, 3, 6, 9, 12, 15, 18, 21].forEach(function (h) {
                 var q = pt(121, h * 15), t = el('text', {x: q[0], y: q[1], 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, fill: '#888'});
@@ -80,6 +90,55 @@
                 tr.innerHTML = '<td><span class="librefdb-legend" style="background:' + color + '"></span></td><td></td><td class="text-right"><strong>' + pl.pct + ' %</strong></td><td class="text-muted">' + pl.duration + '</td>';
                 tr.children[1].textContent = pl.label; tab.appendChild(tr);
             });
+        }
+        // time (server time zone) of a unix timestamp as HH:MM
+        function hm(ts) { var d = new Date((ts + C.tz) * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+        function bar(p) { return '<span class="librefdb-legend" style="width: 60px; background: linear-gradient(90deg,' + STEPS[Math.round(p / 10)] + ' ' + p + '%, rgba(0,0,0,.07) ' + p + '%)"></span>'; }
+        // detail of a clicked hour: one day = online / offline pieces with places, whole period = the hour on every day
+        function hourDetail(h, path) {
+            document.querySelectorAll('#librefdb-dial path.sel').forEach(function (x) { x.classList.remove('sel'); });
+            path.classList.add('sel');
+            var box = document.getElementById('librefdb-hour'), body = document.getElementById('librefdb-hour-body');
+            var title = pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00', html = '';
+            if (idx < 0) {
+                title += ' · ' + T.all + (C.range ? ' (' + C.range + ')' : '');
+                html = '<table class="table table-condensed small" style="width: auto; margin: 0">';
+                days.slice().reverse().forEach(function (d) {
+                    var p = C.days[d].hours[h];
+                    html += '<tr><td>' + d + '</td><td>' + (p === null ? '<span class="text-muted">' + T.nodata + '</span>' : bar(p) + ' <strong>' + p + ' %</strong> online') + '</td></tr>';
+                });
+                html += '</table>';
+            } else {
+                var d = days[idx]; title += ' · ' + d;
+                var a = C.days[d].ts + h * 3600, b = a + 3600;
+                var ka = Math.max(a, C.known[0]), kb = Math.min(b, C.known[1]);
+                if (kb <= ka) html = '<span class="text-muted">' + T.nodata + '</span>';
+                else {
+                    var on = C.ivs.filter(function (v) { return v[2] > ka && v[1] < kb; })
+                        .map(function (v) { return [v[0], Math.max(v[1], ka), Math.min(v[2], kb)]; }).sort(function (x, y) { return x[1] - y[1]; });
+                    var rows = [], cur = ka;
+                    on.forEach(function (v) {
+                        if (v[1] > cur + 59) rows.push([cur, v[1], 'offline', null]);
+                        rows.push([v[1], v[2], 'online', C.labels[v[0]]]);
+                        cur = Math.max(cur, v[2]);
+                    });
+                    if (kb > cur + 59) rows.push([cur, kb, 'offline', null]);
+                    html = '<table class="table table-condensed small" style="width: auto; margin: 0">' + rows.map(function (r) {
+                        var min = Math.round((r[1] - r[0]) / 60);
+                        return '<tr><td>' + hm(r[0]) + ' – ' + hm(r[1]) + '</td><td><i class="fa fa-circle ' + (r[2] === 'online' ? 'text-success' : 'text-danger') + '"></i> ' + r[2]
+                            + '</td><td class="text-right">' + min + ' min</td><td class="text-muted"></td></tr>';
+                    }).join('') + '</table>';
+                    body.innerHTML = html;
+                    var tds = body.querySelectorAll('td.text-muted');
+                    rows.forEach(function (r, i) { if (tds[i]) tds[i].textContent = r[3] || ''; });
+                    document.getElementById('librefdb-hour-title').textContent = title;
+                    box.style.display = '';
+                    return;
+                }
+            }
+            document.getElementById('librefdb-hour-title').textContent = title;
+            body.innerHTML = html;
+            box.style.display = '';
         }
         // legend 0 % ... 100 %
         document.getElementById('librefdb-dial-legend').innerHTML = STEPS.map(function (c, i) {

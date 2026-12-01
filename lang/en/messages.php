@@ -182,6 +182,7 @@ return [
         'now' => 'now',
         'not_there' => 'not there yet',
         'mv_from' => 'from',
+        'click_hour' => 'click an hour = detail below',
         'nodata_short' => 'no data',
         'day_prev' => 'previous day',
         'day_next' => 'next day',

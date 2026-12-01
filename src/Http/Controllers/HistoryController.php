@@ -596,9 +596,26 @@ class HistoryController extends Controller
             foreach ($placeDay as $i => $byDay) {
                 $ps[$i] = $byDay[$day] ?? 0;
             }
-            $out['days'][Carbon::parse($day)->format('d.m.Y')] = $view($d['t'], $d['o'], $ps);
+            $out['days'][Carbon::parse($day)->format('d.m.Y')] = $view($d['t'], $d['o'], $ps)
+                + ['ts' => Carbon::parse($day)->startOfDay()->getTimestamp()];
         }
         $out['all'] = $view($allT, $allO, array_map(fn ($byDay) => array_sum($byDay), $placeDay));
+        // online intervals per place (for the detail of a clicked hour), known window, server time zone offset
+        $out['ivs'] = [];
+        foreach ($entries as $e) {
+            $i = array_search(($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.' · VLAN '.($e->vlan ?: '—'), $labels, true);
+            if ($i === false) {
+                continue;
+            }
+            foreach ($onlineOf[$e->id] ?? [] as [$a, $b]) {
+                if ($b > max($a, $start)) {
+                    $out['ivs'][] = [$i, max($a, $start), $b];
+                }
+            }
+        }
+        $out['known'] = [$start, $end];
+        $out['tz'] = Carbon::now()->getOffset();
+        $out['range'] = $days ? Carbon::parse(array_key_first($days))->format('d.m.Y').' – '.Carbon::parse(array_key_last($days))->format('d.m.Y') : '';
 
         return $out;
     }

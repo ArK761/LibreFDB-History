@@ -182,6 +182,7 @@ return [
         'now' => 'teraz',
         'not_there' => 'ešte tam nebola',
         'mv_from' => 'odkiaľ',
+        'click_hour' => 'klik na hodinu = detail pod grafom',
         'nodata_short' => 'bez dát',
         'day_prev' => 'predchádzajúci deň',
         'day_next' => 'nasledujúci deň',

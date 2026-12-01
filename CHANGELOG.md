@@ -174,3 +174,4 @@
 - 0.0.82 Circular view: colour per 10 % (0 % red … 100 % green) with legend, ◀ ▶ day by day (middle button = whole period), dial and pie the same size.
 - 0.0.83 Tab "MAC story" renamed to "MAC time statistics" and always shown in the menu.
 - 0.0.84 "Check now" finds a new version on the first click: newest commit read from git refs (always current) besides the GitHub Atom feed, which GitHub caches for a while.
+- 0.0.85 Circular view: "whole period" shows its real date range; place list centred next to the pie; click an hour of the dial = panel below with online/offline pieces of that hour (one day, with place) or that hour on every day (whole period).
