@@ -113,21 +113,43 @@ class NetBox
     }
 
     /**
-     * All attributes that really occur in the indexed NetBox objects (for "what to show in the NetBox column").
+     * Attributes that really occur in the indexed NetBox objects, grouped by object (endpoint):
+     * ["dcim/devices" => ["tenant", "site", ..., "serial", "cf: inventar"], "tenancy/tenants" => [...]].
      *
-     * @return string[]
+     * @return array<string, string[]>
      */
     public static function fields(): array
     {
-        $keys = ['tenant' => true, 'site' => true, 'role' => true, 'type' => true, 'status' => true, 'field' => true];
-        foreach (DB::connection(P::DB_CONNECTION)->table('netbox_macs')->whereNull('valid_to')->whereNotNull('details')
-            ->limit(5000)->pluck('details') as $json) {
-            foreach (array_keys(json_decode((string) $json, true) ?: []) as $k) {
+        $core = ['tenant', 'site', 'role', 'type', 'status', 'field'];
+        $out = [];
+        foreach (DB::connection(P::DB_CONNECTION)->table('netbox_macs')->whereNull('valid_to')
+            ->select('object', 'tenant', 'site', 'role', 'type', 'status', 'details')->limit(20000)->get() as $row) {
+            $keys = &$out[$row->object];
+            $keys ??= [];
+            foreach ($core as $k) {
+                if ($k === 'field' || ($row->{$k} ?? null) !== null) {
+                    $keys[$k] = true;
+                }
+            }
+            foreach (array_keys(json_decode((string) $row->details, true) ?: []) as $k) {
                 $keys[$k] = true;
             }
+            unset($keys);
+        }
+        ksort($out);
+        $result = [];
+        foreach ($out as $object => $keys) {
+            $list = array_keys($keys);
+            // core attributes first, then other fields, custom fields last
+            usort($list, function ($x, $y) use ($core) {
+                $rank = fn ($k) => in_array($k, $core, true) ? 0 : (str_starts_with($k, 'cf: ') ? 2 : 1);
+
+                return [$rank($x), $x] <=> [$rank($y), $y];
+            });
+            $result[$object] = $list;
         }
 
-        return array_keys($keys);
+        return $result;
     }
 
     /** Test connection: returns NetBox version. */

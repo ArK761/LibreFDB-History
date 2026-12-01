@@ -89,6 +89,8 @@
 
 - NetBox column content is configurable: "Load fields" lists every attribute found in your NetBox objects (tenant, site, role, type, status, serial, IPs, rack, tags, all custom fields...), tick what to show.
 
+- NetBox column field picker is a tree: one collapsible branch per object (dcim/devices, tenancy/tenants...) with its own fields; custom fields marked "cf"; chosen fields apply to that object only.
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

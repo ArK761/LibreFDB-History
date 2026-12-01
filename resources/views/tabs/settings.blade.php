@@ -188,7 +188,8 @@
                         <div class="librefdb-cols-chosen" style="margin-bottom: 4px">
                             @foreach(array_filter(array_map('trim', explode(',', $settings['netbox_columns']))) as $col)
                                 <label class="label label-info" style="display: inline-block; margin: 0 3px 3px 0; font-weight: normal">
-                                    <input type="hidden" name="netbox_columns_list[]" value="{{ $col }}">{{ $fieldLabels[$col] ?? $col }}
+                                    @php [$cObj, $cField] = str_contains($col, '|') ? explode('|', $col, 2) : [null, $col]; @endphp
+                                    <input type="hidden" name="netbox_columns_list[]" value="{{ $col }}">{{ $cObj ? basename($cObj).': ' : '' }}{{ $fieldLabels[$cField] ?? (str_starts_with($cField, 'cf: ') ? substr($cField, 4) : $cField) }}
                                 </label>
                             @endforeach
                         </div>
@@ -389,9 +390,17 @@
             .then(function (r) { return r.json(); })
             .then(function (d) {
                 if (d.error) { box.textContent = d.error; return; }
-                box.innerHTML = '<small class="text-muted">' + @js($t('netbox.pick_fields')) + '</small><br>' + d.fields.map(function (f) {
-                    var label = labels[f] || (f.indexOf('cf: ') === 0 ? f.substr(4) + ' (cf)' : f);
-                    return '<label style="display: inline-block; width: 49%; font-weight: normal; margin: 0"><input type="checkbox" value="' + f + '"' + (chosen.indexOf(f) >= 0 ? ' checked' : '') + '> ' + label + '</label>';
+                // tree: one collapsible branch per NetBox object, its fields inside
+                box.innerHTML = '<small class="text-muted">' + @js($t('netbox.pick_fields')) + '</small>' + Object.keys(d.fields).map(function (obj, i) {
+                    return '<details' + (i === 0 ? ' open' : '') + ' style="margin-top: 6px"><summary style="cursor: pointer; font-weight: bold">' + obj + '</summary>'
+                        + '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 4px 0 0 16px">'
+                        + d.fields[obj].map(function (f) {
+                            var cf = f.indexOf('cf: ') === 0, name = cf ? f.substr(4) : (labels[f] || f), v = obj + '|' + f;
+                            var on = chosen.indexOf(v) >= 0 || (chosen.indexOf(f) >= 0); // old global setting (e.g. "tenant")
+                            return '<label style="font-weight: normal; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="' + f + '">'
+                                + '<input type="checkbox" value="' + v + '" data-label="' + obj.split('/').pop() + ': ' + name + '"' + (on ? ' checked' : '') + '> '
+                                + name + (cf ? ' <span class="label label-default" style="font-size: 9px">cf</span>' : '') + '</label>';
+                        }).join('') + '</div></details>';
                 }).join('');
             }).catch(function () { box.textContent = '?'; });
     });
@@ -399,13 +408,19 @@
         var cb = ev.target;
         if (!cb.closest || !cb.closest('.librefdb-nb-fieldpicker')) return;
         var chosenBox = cb.closest('.col-sm-7').querySelector('.librefdb-cols-chosen');
-        var existing = Array.prototype.filter.call(chosenBox.querySelectorAll('input'), function (i) { return i.value === cb.value; });
+        var existing = Array.prototype.filter.call(chosenBox.querySelectorAll('input'), function (i) {
+            return i.value === cb.value || i.value === cb.value.split('|')[1];
+        });
         if (cb.checked && !existing.length) {
             var l = document.createElement('label');
             l.className = 'label label-info'; l.style.cssText = 'display: inline-block; margin: 0 3px 3px 0; font-weight: normal';
             l.innerHTML = '<input type="hidden" name="netbox_columns_list[]">';
             l.firstChild.value = cb.value;
-            l.appendChild(document.createTextNode(cb.parentNode.textContent.trim()));
+            l.appendChild(document.createTextNode(cb.dataset.label));
+            // an old global entry (e.g. "tenant") is replaced by the per-object one
+            Array.prototype.forEach.call(chosenBox.querySelectorAll('input'), function (i) {
+                if (i.value === cb.value.split('|')[1]) i.parentNode.remove();
+            });
             chosenBox.appendChild(l);
         } else if (!cb.checked) {
             existing.forEach(function (i) { i.parentNode.remove(); });

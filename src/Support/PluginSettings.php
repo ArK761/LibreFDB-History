@@ -53,7 +53,7 @@ class PluginSettings
         'netbox_token' => '#^[\x21-\x7E]{0,300}$#', // any visible ASCII character
         'netbox_mac_fields' => '#^[A-Za-z0-9_, ]{0,300}$#',
         'netbox_endpoints' => '#^[A-Za-z0-9_/,\- ]{0,500}$#',
-        'netbox_columns' => '#^[A-Za-z0-9_:,.\- ]{0,1000}$#',
+        'netbox_columns' => '#^[A-Za-z0-9_:,.|/\- ]{0,2000}$#',
     ];
 
     /** Limits of free numeric settings. */

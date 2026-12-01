@@ -136,7 +136,12 @@
             return list.map(function (m) {
                 var name = m.url && !m.deleted ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
                 return (m.deleted ? '<s class="text-muted">' + name + '</s> <span class="label label-default" title="' + esc(L.deleted) + ' ' + d(m.deleted) + '"><i class="fa fa-trash"></i></span>' : name)
-                    + COLS.map(function (k) { var v = attr(m, k); return v ? ' <small class="text-muted" title="' + esc(F[k] || k) + '">· ' + esc(v) + '</small>' : ''; }).join('')
+                    + COLS.map(function (k) {
+                        // "dcim/devices|site" = only for that object; plain "tenant" = for every object
+                        var p = k.split('|'); if (p.length === 2) { if (p[0] !== m.object) return ''; k = p[1]; }
+                        var v = attr(m, k);
+                        return v ? ' <small class="text-muted" title="' + esc(F[k] || (k.indexOf('cf: ') === 0 ? k.substr(4) : k)) + '">· ' + esc(v) + '</small>' : '';
+                    }).join('')
                     + formerNames(m);
             }).join('<br>');
         }
