@@ -91,6 +91,8 @@
 
 - NetBox column field picker is a tree: one collapsible branch per object (dcim/devices, tenancy/tenants...) with its own fields; custom fields marked "cf"; chosen fields apply to that object only.
 
+- NetBox column fields are chosen directly under each object in "Objects to search" (collapsible list per object with the number of chosen fields).
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

@@ -194,8 +194,6 @@
                             @endforeach
                         </div>
                         <input type="hidden" name="netbox_columns_list[]" value="">
-                        <button type="button" class="btn btn-info btn-xs librefdb-nb-fields" @disabled(! $netboxOn)><i class="fa fa-list"></i> {{ $t('netbox.load_fields') }}</button>
-                        <div class="librefdb-nb-fieldpicker well well-sm" style="display: none; margin-top: 6px; max-height: 320px; overflow: auto"></div>
                         <span class="help-block">{{ $t('netbox.columns_help') }}</span>
                     </div>
                 </div>
@@ -377,62 +375,69 @@
 </script>
 
 <script>
-    // "Load fields": all attributes found in the NetBox index -> tick what the NetBox column shows
-    document.addEventListener('click', function (ev) {
-        var btn = ev.target.closest('.librefdb-nb-fields');
-        if (!btn) return;
-        var col = btn.closest('.col-sm-7'), box = col.querySelector('.librefdb-nb-fieldpicker'), chosenBox = col.querySelector('.librefdb-cols-chosen');
-        var labels = @js($fieldLabels);
-        var chosen = Array.prototype.map.call(chosenBox.querySelectorAll('input'), function (i) { return i.value; });
-        box.style.display = '';
-        box.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+    /* Fields of every NetBox object are shown directly UNDER that object in "Objects to search"
+       (collapsible); ticked fields are shown in the NetBox column for that object. */
+    (function () {
+        var list = document.querySelector('.librefdb-list[data-name="netbox_endpoints"]');
+        var chosenBox = document.querySelector('.librefdb-cols-chosen');
+        if (!list || !chosenBox || @js(! $netboxOn)) return;
+        var labels = @js($fieldLabels), fields = null, failed = null;
+        var norm = function (v) { return (v || '').trim().replace(/^\/+|\/+$/g, ''); };
+        var chosen = function () { return Array.prototype.map.call(chosenBox.querySelectorAll('input'), function (i) { return i.value; }); };
+
+        function render() {
+            list.querySelectorAll('.librefdb-obj-fields').forEach(function (e) { e.remove(); });
+            list.querySelectorAll('.input-group').forEach(function (row) {
+                var obj = norm(row.querySelector('input').value);
+                if (!obj) return;
+                var box = document.createElement('details');
+                box.className = 'librefdb-obj-fields';
+                box.style.cssText = 'margin: -2px 0 6px 14px';
+                var have = chosen(), f = fields && fields[obj];
+                var inner = failed ? '<span class="text-danger">' + failed + '</span>'
+                    : !fields ? '<i class="fa fa-spinner fa-spin"></i>'
+                    : !f ? '<span class="text-muted">' + @js($t('netbox.no_fields_obj')) + '</span>'
+                    : '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 4px 0 0 4px">' + f.map(function (k) {
+                        var cf = k.indexOf('cf: ') === 0, name = cf ? k.substr(4) : (labels[k] || k), v = obj + '|' + k;
+                        var on = have.indexOf(v) >= 0 || have.indexOf(k) >= 0;
+                        return '<label style="font-weight: normal; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="' + k + '">'
+                            + '<input type="checkbox" class="librefdb-col-cb" value="' + v + '" data-label="' + obj.split('/').pop() + ': ' + name + '"' + (on ? ' checked' : '') + '> '
+                            + name + (cf ? ' <span class="label label-default" style="font-size: 9px">cf</span>' : '') + '</label>';
+                    }).join('') + '</div>';
+                var n = f ? f.filter(function (k) { return have.indexOf(obj + '|' + k) >= 0 || have.indexOf(k) >= 0; }).length : 0;
+                box.innerHTML = '<summary style="cursor: pointer; font-size: 12px" class="text-muted"><i class="fa fa-columns"></i> ' + @js($t('netbox.obj_fields')) + (n ? ' (' + n + ')' : '') + '</summary>' + inner;
+                row.after(box);
+            });
+        }
+
         fetch(@js(url('plugin/librefdb-history').'?tab=settings&netbox=fields'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json(); })
-            .then(function (d) {
-                if (d.error) { box.innerHTML = '<span class="text-danger">' + d.error.replace(/</g, '&lt;') + '</span>'; return; }
-                if (!Object.keys(d.fields || {}).length) { box.innerHTML = '<span class="text-warning">' + @js($t('netbox.no_fields')) + '</span>'; return; }
-                // tree: one collapsible branch per NetBox object, its fields inside
-                box.innerHTML = '<small class="text-muted">' + @js($t('netbox.pick_fields')) + '</small>' + Object.keys(d.fields).map(function (obj, i) {
-                    return '<details' + (i === 0 ? ' open' : '') + ' style="margin-top: 6px"><summary style="cursor: pointer; font-weight: bold">' + obj + '</summary>'
-                        + '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 4px 0 0 16px">'
-                        + d.fields[obj].map(function (f) {
-                            var cf = f.indexOf('cf: ') === 0, name = cf ? f.substr(4) : (labels[f] || f), v = obj + '|' + f;
-                            var on = chosen.indexOf(v) >= 0 || (chosen.indexOf(f) >= 0); // old global setting (e.g. "tenant")
-                            return '<label style="font-weight: normal; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="' + f + '">'
-                                + '<input type="checkbox" value="' + v + '" data-label="' + obj.split('/').pop() + ': ' + name + '"' + (on ? ' checked' : '') + '> '
-                                + name + (cf ? ' <span class="label label-default" style="font-size: 9px">cf</span>' : '') + '</label>';
-                        }).join('') + '</div></details>';
-                }).join('');
-            }).catch(function () { box.textContent = '?'; });
-    });
-    document.addEventListener('change', function (ev) {
-        var cb = ev.target;
-        if (!cb.closest || !cb.closest('.librefdb-nb-fieldpicker')) return;
-        var chosenBox = cb.closest('.col-sm-7').querySelector('.librefdb-cols-chosen');
-        var existing = Array.prototype.filter.call(chosenBox.querySelectorAll('input'), function (i) {
-            return i.value === cb.value || i.value === cb.value.split('|')[1];
-        });
-        if (cb.checked && !existing.length) {
-            var l = document.createElement('label');
-            l.className = 'label label-info'; l.style.cssText = 'display: inline-block; margin: 0 3px 3px 0; font-weight: normal';
-            l.innerHTML = '<input type="hidden" name="netbox_columns_list[]">';
-            l.firstChild.value = cb.value;
-            l.appendChild(document.createTextNode(cb.dataset.label));
-            // an old global entry (e.g. "tenant") is replaced by the per-object one
-            Array.prototype.forEach.call(chosenBox.querySelectorAll('input'), function (i) {
-                if (i.value === cb.value.split('|')[1]) i.parentNode.remove();
-            });
-            chosenBox.appendChild(l);
-        } else if (!cb.checked) {
-            existing.forEach(function (i) { i.parentNode.remove(); });
-        }
-    });
-</script>
+            .then(function (d) { if (d.error) failed = d.error.replace(/</g, '&lt;'); else fields = d.fields || {}; render(); })
+            .catch(function () { failed = 'NetBox ?'; render(); });
+        render();
 
-<script>
-    // show the field tree right away (no need to click "Load fields")
-    (function () {
-        var b = document.querySelector('.librefdb-nb-fields');
-        if (b && !b.disabled) b.click();
+        // rows added / removed / renamed -> redraw the field lists
+        var t = null;
+        list.addEventListener('input', function () { clearTimeout(t); t = setTimeout(render, 400); });
+        list.addEventListener('click', function (ev) { if (ev.target.closest('.librefdb-list-add, .librefdb-list-del')) setTimeout(render, 0); });
+        list.addEventListener('change', function (ev) {
+            var cb = ev.target;
+            if (cb.closest('.librefdb-nb-picker')) { setTimeout(render, 0); return; } // object ticked in "Load from NetBox"
+            if (!cb.classList.contains('librefdb-col-cb')) return;
+            var plain = cb.value.split('|')[1];
+            var existing = Array.prototype.filter.call(chosenBox.querySelectorAll('input'), function (i) { return i.value === cb.value || i.value === plain; });
+            existing.forEach(function (i) { i.parentNode.remove(); });
+            if (cb.checked) {
+                var l = document.createElement('label');
+                l.className = 'label label-info'; l.style.cssText = 'display: inline-block; margin: 0 3px 3px 0; font-weight: normal';
+                l.innerHTML = '<input type="hidden" name="netbox_columns_list[]">';
+                l.firstChild.value = cb.value;
+                l.appendChild(document.createTextNode(cb.dataset.label));
+                chosenBox.appendChild(l);
+            }
+            var sum = cb.closest('details').querySelector('summary');
+            var n = cb.closest('details').querySelectorAll('input:checked').length;
+            sum.innerHTML = '<i class="fa fa-columns"></i> ' + @js($t('netbox.obj_fields')) + (n ? ' (' + n + ')' : '');
+        });
     })();
 </script>
