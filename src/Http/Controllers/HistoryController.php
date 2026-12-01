@@ -7,6 +7,7 @@ use ArK761\LibreFdbHistory\Query\FdbFilter;
 use ArK761\LibreFdbHistory\Support\Background;
 use ArK761\LibreFdbHistory\Support\NetBox;
 use ArK761\LibreFdbHistory\Support\PluginSettings;
+use ArK761\LibreFdbHistory\Support\T;
 use ArK761\LibreFdbHistory\Support\Updater;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -55,6 +56,15 @@ class HistoryController extends Controller
                 }
 
                 return response()->json(['no_vlan' => $db->table('fdb_entries')->where('vlan', 0)->count(), 'own_macs' => $own]);
+            } catch (Throwable $e) {
+                return response()->json(['error' => $e->getMessage()], 500);
+            }
+        }
+
+        // attributes found in the NetBox index (to choose what the NetBox column shows)
+        if ($request->query('netbox') === 'fields') {
+            try {
+                return response()->json(['fields' => NetBox::fields()]);
             } catch (Throwable $e) {
                 return response()->json(['error' => $e->getMessage()], 500);
             }
@@ -118,6 +128,7 @@ class HistoryController extends Controller
         if ($tab === 'settings') {
             $token = (string) PluginSettings::get('netbox_token');
             $data['tokenMask'] = $token === '' ? '' : str_repeat('•', 8).substr($token, -4);
+            $data['fieldLabels'] = T::fields();
             $data['netboxTest'] = session('librefdb_netbox');
             $data['rejected'] = (array) session('librefdb_rejected', []);
             $data['netboxRunning'] = Background::status(self::netboxLog())['running'];
@@ -163,7 +174,7 @@ class HistoryController extends Controller
         $back = redirect(url('plugin/librefdb-history').'?tab='.$tab);
 
         // list settings come as rows (name_list[]) -> stored as comma separated text
-        foreach (['netbox_mac_fields', 'netbox_endpoints'] as $listKey) {
+        foreach (['netbox_mac_fields', 'netbox_endpoints', 'netbox_columns'] as $listKey) {
             if (is_array($request->input($listKey.'_list'))) {
                 $request->merge([$listKey => implode(', ', array_filter(array_map(
                     fn ($v) => trim((string) $v), $request->input($listKey.'_list')), fn ($v) => $v !== ''))]);

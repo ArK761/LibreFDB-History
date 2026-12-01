@@ -183,6 +183,23 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label class="col-sm-5 control-label">{{ $t('netbox.columns') }}</label>
+                    <div class="col-sm-7">
+                        <div class="librefdb-cols-chosen" style="margin-bottom: 4px">
+                            @foreach(array_filter(array_map('trim', explode(',', $settings['netbox_columns']))) as $col)
+                                <label class="label label-info" style="display: inline-block; margin: 0 3px 3px 0; font-weight: normal">
+                                    <input type="hidden" name="netbox_columns_list[]" value="{{ $col }}">{{ $fieldLabels[$col] ?? $col }}
+                                </label>
+                            @endforeach
+                        </div>
+                        <input type="hidden" name="netbox_columns_list[]" value="">
+                        <button type="button" class="btn btn-info btn-xs librefdb-nb-fields" @disabled(! $netboxOn)><i class="fa fa-list"></i> {{ $t('netbox.load_fields') }}</button>
+                        <div class="librefdb-nb-fieldpicker well well-sm" style="display: none; margin-top: 6px; max-height: 320px; overflow: auto"></div>
+                        <span class="help-block">{{ $t('netbox.columns_help') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('netbox.interfaces') }}</label>
                     <div class="col-sm-7">
                         <select name="netbox_interfaces" class="form-control">
@@ -356,4 +373,42 @@
                 });
             }).catch(function () { buttons.forEach(function (b) { b.querySelector('.librefdb-count').textContent = '?'; }); });
     })();
+</script>
+
+<script>
+    // "Load fields": all attributes found in the NetBox index -> tick what the NetBox column shows
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('.librefdb-nb-fields');
+        if (!btn) return;
+        var col = btn.closest('.col-sm-7'), box = col.querySelector('.librefdb-nb-fieldpicker'), chosenBox = col.querySelector('.librefdb-cols-chosen');
+        var labels = @js($fieldLabels);
+        var chosen = Array.prototype.map.call(chosenBox.querySelectorAll('input'), function (i) { return i.value; });
+        box.style.display = '';
+        box.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+        fetch(@js(url('plugin/librefdb-history').'?tab=settings&netbox=fields'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.error) { box.textContent = d.error; return; }
+                box.innerHTML = '<small class="text-muted">' + @js($t('netbox.pick_fields')) + '</small><br>' + d.fields.map(function (f) {
+                    var label = labels[f] || (f.indexOf('cf: ') === 0 ? f.substr(4) + ' (cf)' : f);
+                    return '<label style="display: inline-block; width: 49%; font-weight: normal; margin: 0"><input type="checkbox" value="' + f + '"' + (chosen.indexOf(f) >= 0 ? ' checked' : '') + '> ' + label + '</label>';
+                }).join('');
+            }).catch(function () { box.textContent = '?'; });
+    });
+    document.addEventListener('change', function (ev) {
+        var cb = ev.target;
+        if (!cb.closest || !cb.closest('.librefdb-nb-fieldpicker')) return;
+        var chosenBox = cb.closest('.col-sm-7').querySelector('.librefdb-cols-chosen');
+        var existing = Array.prototype.filter.call(chosenBox.querySelectorAll('input'), function (i) { return i.value === cb.value; });
+        if (cb.checked && !existing.length) {
+            var l = document.createElement('label');
+            l.className = 'label label-info'; l.style.cssText = 'display: inline-block; margin: 0 3px 3px 0; font-weight: normal';
+            l.innerHTML = '<input type="hidden" name="netbox_columns_list[]">';
+            l.firstChild.value = cb.value;
+            l.appendChild(document.createTextNode(cb.parentNode.textContent.trim()));
+            chosenBox.appendChild(l);
+        } else if (!cb.checked) {
+            existing.forEach(function (i) { i.parentNode.remove(); });
+        }
+    });
 </script>

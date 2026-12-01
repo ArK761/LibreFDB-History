@@ -30,7 +30,8 @@ class PluginSettings
         'netbox_endpoints' => 'dcim/devices/', // objects to search, comma separated
         'netbox_interfaces' => 1,            // also search MAC on interfaces (dcim/interfaces/?mac_address=)
         'netbox_verify_ssl' => 1,
-        'netbox_refresh' => 60,              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
+        'netbox_refresh' => 60,
+        'netbox_columns' => 'tenant',        // NetBox attributes shown in the NetBox column (comma separated)              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
 
     public const OPTIONS = [
@@ -52,6 +53,7 @@ class PluginSettings
         'netbox_token' => '#^[\x21-\x7E]{0,300}$#', // any visible ASCII character
         'netbox_mac_fields' => '#^[A-Za-z0-9_, ]{0,300}$#',
         'netbox_endpoints' => '#^[A-Za-z0-9_/,\- ]{0,500}$#',
+        'netbox_columns' => '#^[A-Za-z0-9_:,.\- ]{0,1000}$#',
     ];
 
     /** Limits of free numeric settings. */

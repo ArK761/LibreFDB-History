@@ -87,6 +87,8 @@
 
 - Statistics: period dropdown next to the calendar; the calendar shows the dates of the chosen period (e.g. last month = 01.11. - 30.11.). Changing a date = custom range.
 
+- NetBox column content is configurable: "Load fields" lists every attribute found in your NetBox objects (tenant, site, role, type, status, serial, IPs, rack, tags, all custom fields...), tick what to show.
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

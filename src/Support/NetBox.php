@@ -112,6 +112,24 @@ class NetBox
         return $out;
     }
 
+    /**
+     * All attributes that really occur in the indexed NetBox objects (for "what to show in the NetBox column").
+     *
+     * @return string[]
+     */
+    public static function fields(): array
+    {
+        $keys = ['tenant' => true, 'site' => true, 'role' => true, 'type' => true, 'status' => true, 'field' => true];
+        foreach (DB::connection(P::DB_CONNECTION)->table('netbox_macs')->whereNull('valid_to')->whereNotNull('details')
+            ->limit(5000)->pluck('details') as $json) {
+            foreach (array_keys(json_decode((string) $json, true) ?: []) as $k) {
+                $keys[$k] = true;
+            }
+        }
+
+        return array_keys($keys);
+    }
+
     /** Test connection: returns NetBox version. */
     public static function test(): string
     {

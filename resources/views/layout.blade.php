@@ -112,6 +112,8 @@
         var url = @js(url('plugin/librefdb-history').'?tab=search');
         var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes')]);
         var F = @js(\ArK761\LibreFdbHistory\Support\T::fields());
+        var COLS = @js(array_values(array_filter(array_map('trim', explode(',', (string) ($settings['netbox_columns'] ?? 'tenant'))))));
+        function attr(m, k) { return ['tenant', 'site', 'role', 'type', 'status', 'field'].indexOf(k) >= 0 ? (k === 'field' ? m.via : m[k]) : (m.details || {})[k]; }
         function details(o) {
             var keys = Object.keys(o || {});
             if (!keys.length) return '';
@@ -134,7 +136,7 @@
             return list.map(function (m) {
                 var name = m.url && !m.deleted ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
                 return (m.deleted ? '<s class="text-muted">' + name + '</s> <span class="label label-default" title="' + esc(L.deleted) + ' ' + d(m.deleted) + '"><i class="fa fa-trash"></i></span>' : name)
-                    + (m.tenant ? ' <small class="text-muted">· ' + esc(m.tenant) + '</small>' : '')
+                    + COLS.map(function (k) { var v = attr(m, k); return v ? ' <small class="text-muted" title="' + esc(F[k] || k) + '">· ' + esc(v) + '</small>' : ''; }).join('')
                     + formerNames(m);
             }).join('<br>');
         }
