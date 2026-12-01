@@ -34,6 +34,7 @@ return [
         'refresh' => 'Obnovovať index NetBoxu každých',
         'index' => 'Index NetBoxu',
         'index_running' => 'Index NetBoxu sa obnovuje...',
+        'took' => 'trvanie',
         'index_done' => 'Index NetBoxu obnovený: :objects objektov, :macs MAC (nové :added, zmenené :changed, zmiznuté :deleted).',
         'index_failed' => 'Obnovenie indexu NetBoxu zlyhalo:',
         'objects' => 'objektov',

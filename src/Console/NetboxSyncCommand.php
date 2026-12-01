@@ -45,7 +45,10 @@ class NetboxSyncCommand extends Command
         $id = $db->table('netbox_syncs')->insertGetId(['started_at' => Carbon::now(), 'status' => 'running']);
         try {
             $st = NetBox::syncIndex();
-            $db->table('netbox_syncs')->where('id', $id)->update(['status' => 'ok', 'finished_at' => Carbon::now()] + $st);
+            $timing = "NetBox API {$st['download_s']} s, DB {$st['db_s']} s";
+            unset($st['download_s'], $st['db_s']);
+            $db->table('netbox_syncs')->where('id', $id)->update(['status' => 'ok', 'finished_at' => Carbon::now(), 'message' => $timing] + $st);
+            $this->info($timing);
             $this->info("NetBox: $st[objects] objects, $st[macs] MACs; added $st[added], changed $st[changed], deleted $st[deleted]");
 
             return self::SUCCESS;

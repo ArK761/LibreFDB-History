@@ -343,6 +343,7 @@ class NetBox
         $now = Carbon::now();
         $only = self::list('netbox_mac_fields');
         $stats = ['objects' => 0, 'macs' => 0, 'added' => 0, 'changed' => 0, 'deleted' => 0];
+        $t0 = microtime(true);
         self::purgeForeignFields($only);
         $fresh = []; // "mac|object|id" => state
         $alive = []; // "object|id" of every object NetBox returned (with or without a MAC)
@@ -377,6 +378,8 @@ class NetBox
             }
         }
         $stats['macs'] = count($fresh);
+        $stats['download_s'] = round(microtime(true) - $t0, 1);
+        $t1 = microtime(true);
 
         // current states in the plugin DB
         $current = [];
@@ -384,7 +387,8 @@ class NetBox
             $current["$row->mac_address|$row->object|$row->object_id"] = $row;
         }
         self::applyStates($fresh, $current, $now, $stats, $alive);
-        $db->table('netbox_cache')->delete(); // live answers are rebuilt with the new index
+        $db->table('netbox_cache')->delete();
+        $stats['db_s'] = round(microtime(true) - $t1, 1); // live answers are rebuilt with the new index
 
         return $stats;
     }
@@ -420,10 +424,11 @@ class NetBox
         $db = DB::connection(P::DB_CONNECTION);
         $db->transaction(function () use ($db, $now, $fresh, $current, &$stats, $alive): void {
             $touch = [];
+            $inserts = []; // written in bulk at the end
             foreach ($fresh as $key => $state) {
                 $old = $current[$key] ?? null;
                 if ($old === null) {
-                    $db->table('netbox_macs')->insert($state + ['first_seen' => $now, 'last_seen' => $now]);
+                    $inserts[] = $state + ['first_seen' => $now, 'last_seen' => $now];
                     $stats['added']++;
                     continue;
                 }
@@ -449,11 +454,14 @@ class NetBox
                 if ($changed) {
                     // keep the old name/tenant/... as history
                     $db->table('netbox_macs')->where('id', $old->id)->update(['valid_to' => $now]);
-                    $db->table('netbox_macs')->insert($state + ['first_seen' => $now, 'last_seen' => $now]);
+                    $inserts[] = $state + ['first_seen' => $now, 'last_seen' => $now];
                     $stats['changed']++;
                 } else {
                     $touch[] = $old->id; // same state; also clears deleted_at if it came back
                 }
+            }
+            foreach (array_chunk($inserts, 500) as $rows) {
+                $db->table('netbox_macs')->insert($rows);
             }
             foreach (array_chunk($touch, 1000) as $ids) {
                 $db->table('netbox_macs')->whereIn('id', $ids)->update(['last_seen' => $now, 'deleted_at' => null, 'mac_removed' => false]);

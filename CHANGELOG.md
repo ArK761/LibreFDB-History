@@ -165,3 +165,4 @@
 - 0.0.73 NetBox index: MACs found in fields the current setting does not search (e.g. "comments" from an earlier all-fields scan) are removed from the index completely instead of showing as "deleted in NetBox".
 - 0.0.74 Settings: "NetBox index is being refreshed" message now updates itself to the result (objects, MACs, new/changed/gone) or the error when done.
 - 0.0.75 NetBox index refresh much faster: 1000 objects per page and without config_context (NetBox computes it per device); finished message shows the duration.
+- 0.0.76 NetBox index: new rows written in bulk; Settings show how long the last refresh took (total, NetBox API download, DB write).

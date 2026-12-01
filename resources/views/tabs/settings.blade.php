@@ -12,7 +12,7 @@
                         box.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
                         box.textContent = ok
                             ? T.done.replace(':objects', l.objects).replace(':macs', l.macs).replace(':added', l.added).replace(':changed', l.changed).replace(':deleted', l.deleted)
-                                + (l.started_at && l.finished_at ? ' ' + Math.round((new Date(l.finished_at.replace(' ', 'T')) - new Date(l.started_at.replace(' ', 'T'))) / 1000) + ' s' : '')
+                                + (l.started_at && l.finished_at ? ' ' + Math.round((new Date(l.finished_at.replace(' ', 'T')) - new Date(l.started_at.replace(' ', 'T'))) / 1000) + ' s' : '') + (l.message ? ' (' + l.message + ')' : '')
                             : T.failed + ' ' + (l.message || '');
                     }).catch(function () {});
             }, 3000);
@@ -251,8 +251,12 @@
                                 @if($netboxSync->status === 'ok')
                                     · {{ number_format($netboxSync->objects, 0, ',', ' ') }} {{ $t('netbox.objects') }} · {{ number_format($netboxSync->macs, 0, ',', ' ') }} MAC
                                     · +{{ $netboxSync->added }} / ✎{{ $netboxSync->changed }} / 🗑{{ $netboxSync->deleted }}
-                                @endif
-                                @if($netboxSync->message)<br><span class="text-danger">{{ $netboxSync->message }}</span>@endif
+                                    @if($netboxSync->finished_at)
+                                        <br><i class="fa fa-clock-o"></i> {{ $t('netbox.took') }}:
+                                        <strong>{{ \Illuminate\Support\Carbon::parse($netboxSync->started_at)->diffInSeconds(\Illuminate\Support\Carbon::parse($netboxSync->finished_at)) }} s</strong>
+                                        @if($netboxSync->message)({{ $netboxSync->message }})@endif
+                                    @endif
+                                @elseif($netboxSync->message)<br><span class="text-danger">{{ $netboxSync->message }}</span>@endif
                             @else
                                 {{ $t('overview.never') }}
                             @endif
