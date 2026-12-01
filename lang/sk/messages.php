@@ -124,6 +124,9 @@ return [
         'tags' => 'Tagy',
     ],
     'story' => [
+        'inactive' => ':count miest(o) bez aktivity v tomto období',
+        'elsewhere' => 'online inde',
+        'elsewhere_tip' => 'V tomto čase online na inom mieste (switch / port / VLAN)',
         'r7' => '7 dní',
         'r30' => '30 dní',
         'r90' => '90 dní',

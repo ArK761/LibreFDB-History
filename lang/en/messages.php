@@ -124,6 +124,9 @@ return [
         'tags' => 'Tags',
     ],
     'story' => [
+        'inactive' => ':count place(s) without activity in this period',
+        'elsewhere' => 'online elsewhere',
+        'elsewhere_tip' => 'Online at another place (switch / port / VLAN) at this time',
         'r7' => '7 days',
         'r30' => '30 days',
         'r90' => '90 days',

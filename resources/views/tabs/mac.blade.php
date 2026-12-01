@@ -76,9 +76,16 @@
                     </div>
                     <div class="librefdb-story-state"></div>
                 </div>
+                @php $inactive = count(array_filter($places, fn ($p) => ! $p['active'])); @endphp
                 @foreach($places as $p)
                     @php $e = $p['entry']; $di = $deviceInfo[$e->librenms_device_id] ?? null; @endphp
-                    <div class="librefdb-story-row">
+                    @if(! $p['active'] && $loop->index === count($places) - $inactive)
+                        <div class="librefdb-story-row" style="border-bottom: 0">
+                            <a href="#" class="small" onclick="document.querySelectorAll('.librefdb-inactive').forEach(function (r) { r.style.display = r.style.display === 'none' ? '' : 'none'; }); return false;">
+                                <i class="fa fa-plus-square-o"></i> {{ $t('story.inactive', ['count' => $inactive]) }}</a>
+                        </div>
+                    @endif
+                    <div class="librefdb-story-row {{ $p['active'] ? '' : 'librefdb-inactive' }}" @if(! $p['active']) style="display: none; opacity: .7" @endif>
                         <div class="librefdb-story-label" title="{{ ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.($e->port_ifalias ? ' · '.$e->port_ifalias : '').' · VLAN '.($e->vlan ?: '—').($e->vlan_name ? ' '.$e->vlan_name : '') }}">
                             <span class="label label-primary" style="font-size: 12px">VLAN {{ $e->vlan ?: '—' }}</span>
                             @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif
@@ -89,8 +96,8 @@
                         <div class="librefdb-story-track">
                             @foreach($ticks as $tk)<span class="librefdb-grid-line" style="left: {{ $tk['left'] }}%"></span>@endforeach
                             @foreach($p['bars'] as $b)
-                                <div class="librefdb-story-bar {{ $b['state'] === 'online' ? 'on' : 'off' }}" style="left: {{ $b['left'] }}%; width: {{ $b['width'] }}%"
-                                     title="{{ $b['state'] === 'online' ? $tipOn : $tipOff }}&#10;{{ $b['from'] }} – {{ $b['to'] ?? $t('story.now') }}&#10;{{ $b['duration'] }}"></div>
+                                <div class="librefdb-story-bar {{ $b['state'] === 'online' ? 'on' : ($b['state'] === 'elsewhere' ? 'else' : 'off') }}" style="left: {{ $b['left'] }}%; width: {{ $b['width'] }}%"
+                                     title="{{ $b['state'] === 'online' ? $tipOn : ($b['state'] === 'elsewhere' ? $t('story.elsewhere_tip') : $tipOff) }}&#10;{{ $b['from'] }} – {{ $b['to'] ?? $t('story.now') }}&#10;{{ $b['duration'] }}"></div>
                             @endforeach
                         </div>
                         <div class="librefdb-story-state" title="{{ $e->is_online ? $tipOn : $tipOff }}"><i class="fa fa-circle {{ $e->is_online ? 'text-success' : 'text-danger' }}"></i></div>
@@ -114,7 +121,7 @@
                 <input type="date" name="date_to" value="{{ $dateTo ?? $to->toDateString() }}" class="form-control input-sm">
                 <button type="submit" class="btn btn-default btn-sm">{{ $t('stats.apply') }}</button>
                 <span class="small text-muted" style="margin-left: 8px">
-                    <span class="librefdb-legend on"></span> online <span class="librefdb-legend off"></span> offline <span class="librefdb-legend none"></span> {{ $t('story.not_there') }}
+                    <span class="librefdb-legend on"></span> online <span class="librefdb-legend off"></span> offline <span class="librefdb-legend else"></span> {{ $t('story.elsewhere') }} <span class="librefdb-legend none"></span> {{ $t('story.not_there') }}
                 </span>
             </form>
 
@@ -162,6 +169,7 @@
     .librefdb-story-bar { position: absolute; top: 0; bottom: 0; border-radius: 2px; cursor: help; }
     .librefdb-story-bar.on, .librefdb-legend.on { background: #5cb85c; }
     .librefdb-story-bar.off, .librefdb-legend.off { background: #d9534f; }
+    .librefdb-story-bar.else, .librefdb-legend.else { background: repeating-linear-gradient(135deg, #d6dde4 0 4px, #eef1f4 4px 8px); }
     .librefdb-legend { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
     .librefdb-legend.none { background: rgba(0,0,0,.08); }
     .librefdb-grid-line { position: absolute; top: -3px; bottom: -3px; width: 1px; background: rgba(0,0,0,.18); z-index: 1; pointer-events: none; }

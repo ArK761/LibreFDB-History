@@ -121,6 +121,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- MAC story: a place the MAC left was fully red ("offline"). Red is now shown only while the MAC is online nowhere; while it is online at another place the bar is hatched grey "online elsewhere". Places without online time in the period are folded ("+ N places without activity").
 - False NetBox "changes" after plugin upgrades (choice fields stored as {"value","label"} by older versions, fields not stored before) are no longer history: they are ignored when comparing and hidden in existing history.
 - MAC story: VLAN numbers were cut off (VLAN is now first and highlighted); another VLAN on the same port (e.g. an AP with several SSIDs) is "new VLAN on port", not a "move"; NetBox events list the changed fields instead of "other attributes changed".
 - Field list under a NetBox object collapsed after every tick; it stays open now (expanded objects are remembered). Settings show "Unsaved changes" after any change until saved.

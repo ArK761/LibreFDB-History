@@ -354,25 +354,69 @@ class HistoryController extends Controller
                 ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>=', $from))
                 ->orderBy('started_at')->get()->groupBy('fdb_entry_id');
 
+            // online intervals of every place (clipped to the period)
+            $clip = function ($seg) use ($from, $now): ?array {
+                $a = max(Carbon::parse($seg->started_at)->getTimestamp(), $from->getTimestamp());
+                $b = min($seg->ended_at ? Carbon::parse($seg->ended_at)->getTimestamp() : Carbon::now()->getTimestamp(), $now->getTimestamp());
+
+                return $b > $a ? [$a, $b] : null;
+            };
+            $onlineOf = [];
             foreach ($entries as $e) {
+                foreach ($segments[$e->id] ?? [] as $seg) {
+                    if ($seg->state === 'online' && ($iv = $clip($seg))) {
+                        $onlineOf[$e->id][] = $iv;
+                    }
+                }
+            }
+            $bar = fn (string $state, int $a, int $b, bool $open) => [
+                'state' => $state,
+                'left' => round(($a - $from->getTimestamp()) / $span * 100, 3),
+                'width' => max(0.15, round(($b - $a) / $span * 100, 3)),
+                'from' => Carbon::createFromTimestamp($a)->format('d.m.Y H:i'),
+                'to' => $open ? null : Carbon::createFromTimestamp($b)->format('d.m.Y H:i'),
+                'duration' => self::words($b - $a),
+            ];
+
+            foreach ($entries as $e) {
+                // online elsewhere at the same time (other places of this MAC)
+                $elsewhere = [];
+                foreach ($onlineOf as $id => $ivs) {
+                    if ($id !== $e->id) {
+                        array_push($elsewhere, ...$ivs);
+                    }
+                }
+                usort($elsewhere, fn ($x, $y) => $x[0] <=> $y[0]);
                 $bars = [];
                 foreach ($segments[$e->id] ?? [] as $seg) {
-                    $start = max(Carbon::parse($seg->started_at)->getTimestamp(), $from->getTimestamp());
-                    $end = $seg->ended_at ? Carbon::parse($seg->ended_at)->getTimestamp() : $now->getTimestamp();
-                    if ($end <= $start) {
+                    if (! ($iv = $clip($seg))) {
                         continue;
                     }
-                    $bars[] = [
-                        'state' => $seg->state,
-                        'left' => round(($start - $from->getTimestamp()) / $span * 100, 3),
-                        'width' => max(0.15, round(($end - $start) / $span * 100, 3)),
-                        'from' => Carbon::createFromTimestamp($start)->format('d.m.Y H:i'),
-                        'to' => $seg->ended_at ? Carbon::createFromTimestamp($end)->format('d.m.Y H:i') : null,
-                        'duration' => Carbon::createFromTimestamp($start)->locale(PluginSettings::locale())->diffForHumans(Carbon::createFromTimestamp($end), true, false, 2),
-                    ];
+                    $open = $seg->ended_at === null;
+                    if ($seg->state === 'online') {
+                        $bars[] = $bar('online', $iv[0], $iv[1], $open);
+                        continue;
+                    }
+                    // offline here: red only while the MAC is online NOWHERE, otherwise "is elsewhere"
+                    $cursor = $iv[0];
+                    foreach ($elsewhere as [$ea, $eb]) {
+                        if ($eb <= $cursor || $ea >= $iv[1]) {
+                            continue;
+                        }
+                        if ($ea > $cursor) {
+                            $bars[] = $bar('offline', $cursor, $ea, false);
+                        }
+                        $bars[] = $bar('elsewhere', max($ea, $cursor), min($eb, $iv[1]), false);
+                        $cursor = max($cursor, min($eb, $iv[1]));
+                    }
+                    if ($cursor < $iv[1]) {
+                        $bars[] = $bar('offline', $cursor, $iv[1], $open);
+                    }
                 }
-                $data['places'][] = ['entry' => $e, 'bars' => $bars];
+                // a place without any online time in the period is folded away (shown on request)
+                $data['places'][] = ['entry' => $e, 'bars' => $bars, 'active' => ! empty($onlineOf[$e->id])];
             }
+            usort($data['places'], fn ($x, $y) => [$y['active'], $y['entry']->last_seen] <=> [$x['active'], $x['entry']->last_seen]);
             $data['from'] = $from;
             $data['events'] = self::storyEvents($db, $mac, $entries, $from, $now, $span);
             $data['ticks'] = self::storyTicks($from, $now);
