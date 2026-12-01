@@ -25,6 +25,7 @@ class HistoryController extends Controller
         'overview' => 'fa-dashboard',
         'search' => 'fa-search',
         'stats' => 'fa-bar-chart',
+        'mac' => 'fa-history',        // story of one MAC (timeline) - shown only when open
         'sync' => 'fa-refresh',
         'updates' => 'fa-cloud-download',
         'settings' => 'fa-cog',
@@ -153,6 +154,10 @@ class HistoryController extends Controller
 
         if ($tab === 'stats') {
             $data += $this->stats($request);
+        }
+
+        if ($tab === 'mac') {
+            $data += $this->macStory($request);
         }
 
         if ($tab === 'updates') {
@@ -315,6 +320,58 @@ class HistoryController extends Controller
     }
 
     public const STATS_PERIODS = ['all', 'now', '1', '7', '30', '90', '365', 'this_week', 'last_week', 'this_month', 'last_month'];
+
+    public const STORY_RANGES = ['1' => '24 h', '7' => '7', '30' => '30', '90' => '90', '365' => '365', 'all' => 'all'];
+
+    /** Story of one MAC: every place (switch + port + VLAN) with its online / offline timeline. */
+    private function macStory(Request $request): array
+    {
+        $mac = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $request->query('mac', '')));
+        $range = (string) $request->query('range', '30');
+        $range = array_key_exists($range, self::STORY_RANGES) ? $range : '30';
+        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
+        if (strlen($mac) !== 12) {
+            return $data;
+        }
+        try {
+            $db = DB::connection(P::DB_CONNECTION);
+            $entries = $db->table('fdb_entries')->where('mac_address', $mac)->orderBy('first_seen')->get();
+            $now = Carbon::now();
+            $from = $range === 'all'
+                ? Carbon::parse($entries->min('first_seen') ?? $now)
+                : $now->copy()->subDays((int) $range);
+            $span = max(1, $now->getTimestamp() - $from->getTimestamp());
+            $segments = $db->table('fdb_segments')->whereIn('fdb_entry_id', $entries->pluck('id')->all() ?: [0])
+                ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>=', $from))
+                ->orderBy('started_at')->get()->groupBy('fdb_entry_id');
+
+            foreach ($entries as $e) {
+                $bars = [];
+                foreach ($segments[$e->id] ?? [] as $seg) {
+                    $start = max(Carbon::parse($seg->started_at)->getTimestamp(), $from->getTimestamp());
+                    $end = $seg->ended_at ? Carbon::parse($seg->ended_at)->getTimestamp() : $now->getTimestamp();
+                    if ($end <= $start) {
+                        continue;
+                    }
+                    $bars[] = [
+                        'state' => $seg->state,
+                        'left' => round(($start - $from->getTimestamp()) / $span * 100, 3),
+                        'width' => max(0.15, round(($end - $start) / $span * 100, 3)),
+                        'from' => Carbon::createFromTimestamp($start)->format('d.m.Y H:i'),
+                        'to' => $seg->ended_at ? Carbon::createFromTimestamp($end)->format('d.m.Y H:i') : null,
+                        'duration' => Carbon::createFromTimestamp($start)->diffForHumans(Carbon::createFromTimestamp($end), true),
+                    ];
+                }
+                $data['places'][] = ['entry' => $e, 'bars' => $bars];
+            }
+            $data['from'] = $from;
+            $data['deviceInfo'] = self::deviceInfo(new \Illuminate\Pagination\Paginator($entries->all(), max(1, $entries->count())));
+        } catch (Throwable $e) {
+            $data['dbError'] = $e->getMessage();
+        }
+
+        return $data;
+    }
 
     private function stats(Request $request): array
     {

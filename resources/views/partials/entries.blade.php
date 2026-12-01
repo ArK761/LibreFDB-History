@@ -25,6 +25,7 @@
                 </td>
                 <td data-col="mac" style="white-space: nowrap">
                 <a href="{{ url('plugin/librefdb-history') }}?tab=search&mac={{ $e->mac_address }}"><code>{{ implode(':', str_split($e->mac_address, 2)) }}</code></a>
+                <a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $e->mac_address }}" title="{{ $t('story.title') }}"><i class="fa fa-history"></i></a>
                 @if($netboxOn ?? false)
                     <a href="#" class="librefdb-nb-db" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look_db') }}"><i class="fa fa-caret-right"></i></a>
                     <a href="#" class="librefdb-nb-live" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look') }}"><i class="fa fa-refresh"></i></a>

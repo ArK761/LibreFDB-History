@@ -102,6 +102,9 @@
 - NetBox fields: names exactly as in NetBox (Site, Location, Primary IPv4...), listed in the NetBox order;
   Region and Site group are added from the device's site (NetBox shows them, the device API does not return them);
   chosen fields stay visible in the collapsed list line.
+- MAC story (timeline): history icon at every MAC opens a page with every place the MAC was seen
+  (switch + port + VLAN, also deleted switches) and a left-to-right bar: green online, red offline, grey not there yet;
+  range 24 h / 7 / 30 / 90 / 365 days / all; hover a bar for from - to and duration. Plugin DB only.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
