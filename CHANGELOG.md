@@ -167,3 +167,4 @@
 - 0.0.75 NetBox index refresh much faster: 1000 objects per page and without config_context (NetBox computes it per device); finished message shows the duration.
 - 0.0.76 NetBox index: new rows written in bulk; Settings show how long the last refresh took (total, NetBox API download, DB write).
 - 0.0.77 Every MAC in the plugin shown as AA:BB:CC:DD:EE:FF (upper case, colons) with a copy button; search suggestions too.
+- 0.0.78 MAC story: place label on three lines (switch / port + description / VLAN + name).

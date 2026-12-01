@@ -102,11 +102,11 @@
                     @endif
                     <div class="librefdb-story-row {{ $p['active'] ? '' : 'librefdb-inactive' }}" @if(! $p['active']) style="display: none; opacity: .7" @endif>
                         <div class="librefdb-story-label" title="{{ ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.($e->port_ifalias ? ' · '.$e->port_ifalias : '').' · VLAN '.($e->vlan ?: '—').($e->vlan_name ? ' '.$e->vlan_name : '') }}">
-                            <span class="label label-primary" style="font-size: 12px">VLAN {{ $e->vlan ?: '—' }}</span>
-                            @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif
+                            <strong>{{ $e->device_display ?: ($e->device_sysname ?: $e->device_hostname) }}</strong>
                             @if($di && $di['deleted'])<span class="label label-default"><i class="fa fa-trash"></i></span>@endif
-                            <br><strong>{{ $e->device_display ?: ($e->device_sysname ?: $e->device_hostname) }}</strong>
-                            <span class="text-muted">· {{ $e->port_ifname }}@if($e->port_ifalias) · {{ $e->port_ifalias }}@endif</span>
+                            <br><span>port {{ $e->port_ifname }}</span>@if($e->port_ifalias) <span class="text-muted">· {{ $e->port_ifalias }}</span>@endif
+                            <br><span class="label label-primary">VLAN {{ $e->vlan ?: '—' }}</span>
+                            @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif
                         </div>
                         <div class="librefdb-story-track">
                             @foreach($ticks as $tk)<span class="librefdb-grid-line" style="left: {{ $tk['left'] }}%"></span>@endforeach
