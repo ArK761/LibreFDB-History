@@ -124,6 +124,11 @@ return [
         'tags' => 'Tagy',
     ],
     'story' => [
+        's_always' => 'online celý čas (:time), bez prerušenia',
+        's_moves' => 'presunov',
+        's_drops' => 'odpojení',
+        's_first' => 'prvý výskyt',
+        'ev_nb_rename' => 'zariadenie premenované',
         'ev_vlan' => 'nová VLAN na tom istom porte',
         't_vlan' => 'nová VLAN na porte',
         'events' => 'Udalosti',

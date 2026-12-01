@@ -108,6 +108,9 @@
 - MAC story events: lane above the bars + list below (exact time, newest first): first seen, move (switch / port /
   VLAN change: from -> to), NetBox changes (name, tenant, site, role, status, found / deleted in NetBox),
   switch / port renamed in LibreNMS. Close markers are merged with a count; hover shows all. Plugin DB only.
+- MAC story: time scale with grid lines (hours / days / weeks / months by period), one-line summary (online / offline time,
+  places, moves, disconnections, first seen), default period 30 days, durations in the plugin language; NetBox events
+  reduced to device renamed and deleted in NetBox.
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

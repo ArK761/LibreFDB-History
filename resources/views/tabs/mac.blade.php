@@ -28,16 +28,29 @@
             <h4 style="margin: 4px 0 10px">
                 <code>{{ $macText }}</code>
                 @if($first && $first->vendor) <small>{{ $first->vendor }}</small> @endif
-                <small class="text-muted">· {{ count($places) }} {{ $t('story.places') }}</small>
             </h4>
+            @if($summary)
+                <p style="margin: -4px 0 10px">
+                    @if($summary['always'])
+                        <span class="text-success"><i class="fa fa-circle"></i> {{ $t('story.s_always', ['time' => $summary['online']]) }}</span>
+                    @else
+                        <span class="text-success"><i class="fa fa-circle"></i> online {{ $summary['online'] }}</span> ·
+                        <span class="text-danger"><i class="fa fa-circle"></i> offline {{ $summary['offline'] }}</span>
+                    @endif
+                    · {{ $summary['places'] }} {{ $t('story.places') }}
+                    · {{ $summary['moves'] }} {{ $t('story.s_moves') }}
+                    · {{ $summary['drops'] }} {{ $t('story.s_drops') }}
+                    · {{ $t('story.s_first') }} {{ $summary['first'] }}
+                </p>
+            @endif
 
             <div class="librefdb-story">
                 <div class="librefdb-story-row librefdb-story-axis">
                     <div class="librefdb-story-label"></div>
                     <div class="librefdb-story-track" style="background: none; border: 0">
-                        <span style="position: absolute; left: 0">{{ $from->format('d.m.Y H:i') }}</span>
-                        <span style="position: absolute; left: 50%; transform: translateX(-50%)">{{ $from->copy()->addSeconds(intdiv($to->getTimestamp() - $from->getTimestamp(), 2))->format('d.m.Y H:i') }}</span>
-                        <span style="position: absolute; right: 0">{{ $to->format('d.m.Y H:i') }}</span>
+                        @foreach($ticks as $tk)
+                            <span style="position: absolute; left: {{ $tk['left'] }}%; transform: translateX(-50%); white-space: nowrap">{{ $tk['label'] }}</span>
+                        @endforeach
                     </div>
                     <div class="librefdb-story-state"></div>
                 </div>
@@ -76,6 +89,7 @@
                             <span class="text-muted">· {{ $e->port_ifname }}@if($e->port_ifalias) · {{ $e->port_ifalias }}@endif</span>
                         </div>
                         <div class="librefdb-story-track">
+                            @foreach($ticks as $tk)<span class="librefdb-grid-line" style="left: {{ $tk['left'] }}%"></span>@endforeach
                             @foreach($p['bars'] as $b)
                                 <div class="librefdb-story-bar {{ $b['state'] === 'online' ? 'on' : 'off' }}"
                                      style="left: {{ $b['left'] }}%; width: {{ $b['width'] }}%"
@@ -124,6 +138,7 @@
     .librefdb-story-bar.off, .librefdb-legend.off { background: #d9534f; }
     .librefdb-legend { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
     .librefdb-legend.none { background: rgba(0,0,0,.08); }
+    .librefdb-grid-line { position: absolute; top: -3px; bottom: -3px; width: 1px; background: rgba(0,0,0,.18); z-index: 1; pointer-events: none; }
     .librefdb-ev { position: absolute; top: -1px; transform: translateX(-50%); font-size: 14px; line-height: 18px; cursor: help; }
     .librefdb-ev sup { font-size: 9px; }
     .librefdb-ev-move { color: #337ab7; } .librefdb-ev-netbox { color: #8e44ad; } .librefdb-ev-rename { color: #777; }

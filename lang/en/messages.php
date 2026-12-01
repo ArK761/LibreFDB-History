@@ -124,6 +124,11 @@ return [
         'tags' => 'Tags',
     ],
     'story' => [
+        's_always' => 'online the whole time (:time), no interruption',
+        's_moves' => 'moves',
+        's_drops' => 'disconnections',
+        's_first' => 'first seen',
+        'ev_nb_rename' => 'device renamed',
         'ev_vlan' => 'new VLAN on the same port',
         't_vlan' => 'new VLAN on port',
         'events' => 'Events',

@@ -329,7 +329,7 @@ class HistoryController extends Controller
         $mac = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $request->query('mac', '')));
         $range = (string) $request->query('range', '30');
         $range = array_key_exists($range, self::STORY_RANGES) ? $range : '30';
-        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
+        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null, 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
         if (strlen($mac) !== 12) {
             return $data;
         }
@@ -359,19 +359,109 @@ class HistoryController extends Controller
                         'width' => max(0.15, round(($end - $start) / $span * 100, 3)),
                         'from' => Carbon::createFromTimestamp($start)->format('d.m.Y H:i'),
                         'to' => $seg->ended_at ? Carbon::createFromTimestamp($end)->format('d.m.Y H:i') : null,
-                        'duration' => Carbon::createFromTimestamp($start)->diffForHumans(Carbon::createFromTimestamp($end), true),
+                        'duration' => Carbon::createFromTimestamp($start)->locale(PluginSettings::locale())->diffForHumans(Carbon::createFromTimestamp($end), true, false, 2),
                     ];
                 }
                 $data['places'][] = ['entry' => $e, 'bars' => $bars];
             }
             $data['from'] = $from;
             $data['events'] = self::storyEvents($db, $mac, $entries, $from, $now, $span);
+            $data['ticks'] = self::storyTicks($from, $now);
+            $data['summary'] = self::storySummary($entries, $segments, $data['events'], $from, $now);
             $data['deviceInfo'] = self::deviceInfo(new \Illuminate\Pagination\Paginator($entries->all(), max(1, $entries->count())));
         } catch (Throwable $e) {
             $data['dbError'] = $e->getMessage();
         }
 
         return $data;
+    }
+
+    /** Scale of the time axis: hours / days / weeks / months depending on the shown period. */
+    private static function storyTicks(Carbon $from, Carbon $to): array
+    {
+        $span = max(1, $to->getTimestamp() - $from->getTimestamp());
+        $days = $span / 86400;
+        [$unit, $step, $fmt] = match (true) {
+            $days <= 1.5 => ['hour', $days <= 0.6 ? 1 : 3, 'H:i'],
+            $days <= 3 => ['hour', 6, 'd.m. H:i'],
+            $days <= 16 => ['day', 1, 'd.m.'],
+            $days <= 45 => ['day', 3, 'd.m.'],
+            $days <= 200 => ['week', 1, 'd.m.'],
+            $days <= 800 => ['month', 1, 'm/Y'],
+            default => ['month', 3, 'm/Y'],
+        };
+        $t = $from->copy();
+        $t = match ($unit) {
+            'hour' => $t->startOfHour()->addHour(),
+            'day' => $t->startOfDay()->addDay(),
+            'week' => $t->startOfWeek(Carbon::MONDAY)->addWeek(),
+            'month' => $t->startOfMonth()->addMonth(),
+        };
+        $ticks = [];
+        while ($t->lt($to) && count($ticks) < 40) {
+            $ticks[] = ['left' => round(($t->getTimestamp() - $from->getTimestamp()) / $span * 100, 3), 'label' => $t->format($fmt)];
+            $t = match ($unit) {
+                'hour' => $t->addHours($step),
+                'day' => $t->addDays($step),
+                'week' => $t->addWeeks($step),
+                'month' => $t->addMonths($step),
+            };
+        }
+
+        return $ticks;
+    }
+
+    /** One-sentence summary: time online / offline in the period, places, moves, disconnections, first seen. */
+    private static function storySummary($entries, $segments, array $events, Carbon $from, Carbon $now): array
+    {
+        $online = [];
+        $drops = 0;
+        foreach ($segments as $list) {
+            foreach ($list as $seg) {
+                $a = max(Carbon::parse($seg->started_at)->getTimestamp(), $from->getTimestamp());
+                $b = $seg->ended_at ? Carbon::parse($seg->ended_at)->getTimestamp() : $now->getTimestamp();
+                if ($b <= $a) {
+                    continue;
+                }
+                if ($seg->state === 'online') {
+                    $online[] = [$a, $b];
+                } elseif (Carbon::parse($seg->started_at)->gte($from)) {
+                    $drops++; // went offline inside the period
+                }
+            }
+        }
+        // online time = union of online intervals (several VLANs at the same time count once)
+        usort($online, fn ($x, $y) => $x[0] <=> $y[0]);
+        $total = 0;
+        $cur = null;
+        foreach ($online as $iv) {
+            if ($cur && $iv[0] <= $cur[1]) {
+                $cur[1] = max($cur[1], $iv[1]);
+            } else {
+                if ($cur) {
+                    $total += $cur[1] - $cur[0];
+                }
+                $cur = $iv;
+            }
+        }
+        if ($cur) {
+            $total += $cur[1] - $cur[0];
+        }
+        $firstSeen = Carbon::parse($entries->min('first_seen'));
+        $start = max($firstSeen->getTimestamp(), $from->getTimestamp());
+        $known = max(0, $now->getTimestamp() - $start);
+        $loc = PluginSettings::locale();
+        $human = fn (int $sec) => $sec <= 0 ? '0' : Carbon::now()->locale($loc)->subSeconds($sec)->diffForHumans(null, true, false, 2);
+
+        return [
+            'online' => $human($total),
+            'offline' => $human(max(0, $known - $total)),
+            'always' => $total >= $known - 60 && $drops === 0,
+            'places' => $entries->count(),
+            'moves' => count(array_filter($events, fn ($e) => $e['type'] === 'move')),
+            'drops' => $drops,
+            'first' => $firstSeen->format('d.m.Y H:i'),
+        ];
     }
 
     /**
@@ -409,34 +499,17 @@ class HistoryController extends Controller
             $add('move', $e->first_seen, T::get('story.ev_move').': '.($prev ? $place($prev).' → ' : '').$place($e));
         }
 
-        // 2) NetBox: every newer state of the objects holding this MAC (what changed), deleted in NetBox
+        // 2) NetBox: only what changes the meaning of the MAC - device RENAMED and DELETED in NetBox
         try {
             $states = $db->table('netbox_macs')->where('mac_address', $mac)->orderBy('first_seen')->orderBy('id')->get()
                 ->groupBy(fn ($r) => $r->object.'|'.$r->object_id);
             foreach ($states as $list) {
                 $list = $list->values();
                 foreach ($list as $i => $st) {
-                    if ($i === 0) {
-                        $add('netbox', $st->first_seen, 'NetBox: '.$st->name.' ('.T::get('story.ev_nb_new').')');
-                    } else {
-                        $old = $list[$i - 1];
-                        $ch = [];
-                        foreach (['name' => 'Name', 'tenant' => 'Tenant', 'site' => 'Site', 'role' => 'Role', 'status' => 'Status', 'field' => 'Field'] as $k => $label) {
-                            if ((string) $old->{$k} !== (string) $st->{$k}) {
-                                $ch[] = $label.': '.($old->{$k} ?: '—').' → '.($st->{$k} ?: '—');
-                            }
-                        }
-                        // which other fields really changed (upgrade artefacts are not changes)
-                        $labels = T::fields();
-                        foreach (NetBox::detailChanges(json_decode((string) $old->details, true) ?: [], json_decode((string) $st->details, true) ?: []) as $k => [$f, $to]) {
-                            $name = str_starts_with($k, 'cf: ') ? substr($k, 4) : ($labels[$k] ?? ucfirst(str_replace('_', ' ', $k)));
-                            $ch[] = $name.': '.($f !== '' ? $f : '—').' → '.($to !== '' ? $to : '—');
-                        }
-                        if ($ch) {
-                            $add('netbox', $st->first_seen, 'NetBox '.$st->name.': '.implode('; ', $ch));
-                        }
+                    if ($i > 0 && (string) $list[$i - 1]->name !== (string) $st->name) {
+                        $add('netbox', $st->first_seen, 'NetBox: '.T::get('story.ev_nb_rename').': '.$list[$i - 1]->name.' → '.$st->name);
                     }
-                    if ($st->deleted_at) {
+                    if ($st->deleted_at && $st->valid_to === null) {
                         $add('netbox', $st->deleted_at, 'NetBox: '.$st->name.' – '.T::get('netbox.deleted'));
                     }
                 }
