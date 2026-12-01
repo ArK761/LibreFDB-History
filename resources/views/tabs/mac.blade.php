@@ -7,7 +7,8 @@
     $groups = [
         'move_port' => [$t('story.g_move_port'), $byType(['move_port'])],
         'move_sw' => [$t('story.g_move_sw'), $byType(['move_sw'])],
-        'other' => [$t('story.g_other'), $byType(['vlan', 'rename', 'netbox', 'new'])],
+        'move_vlan' => [$t('story.g_move_vlan'), $byType(['vlan'])],
+        'other' => [$t('story.g_other'), $byType(['rename', 'netbox', 'new'])],
     ];
 @endphp
 <div class="panel panel-default">
@@ -70,7 +71,7 @@
                     <div class="librefdb-story-track" style="background: none">
                         @foreach($clusters as $c)
                             @php $types = array_unique(array_column($c['items'], 'type')); $type = count($types) === 1 ? $types[0] : 'mixed'; @endphp
-                            <span class="librefdb-ev librefdb-ev-{{ $type }}" style="left: {{ $c['left'] }}%"
+                            <span class="librefdb-ev librefdb-ev-{{ $type }}" style="left: {{ $c['left'] }}%" data-ev="{{ implode(',', array_column($c['items'], 'id')) }}"
                                   title="{{ implode("\n", array_map(fn ($i) => $i['time'].'  '.$t('story.t_'.$i['type']).': '.$i['text'], $c['items'])) }}">{{ $icon[$type] ?? '◆' }}@if(count($c['items']) > 1)<sup>{{ count($c['items']) }}</sup>@endif</span>
                         @endforeach
                     </div>
@@ -148,7 +149,7 @@
                         @if($list)
                             <table class="table table-condensed" style="width: auto; margin: 4px 0 0 22px">
                                 @foreach($list as $ev)
-                                    <tr><td style="white-space: nowrap">{{ $ev['time'] }}</td>
+                                    <tr id="{{ $ev['id'] }}"><td style="white-space: nowrap">{{ $ev['time'] }}</td>
                                         <td><span class="librefdb-ev-{{ $ev['type'] }}">{{ $icon[$ev['type']] ?? '◆' }}</span> {{ $t('story.t_'.$ev['type']) }}</td>
                                         <td>{!! str_replace(' → ', '<br><span class="text-muted">→</span> ', e($ev['text'])) !!}</td></tr>
                                 @endforeach
@@ -160,7 +161,18 @@
         @endif
     </div>
 </div>
+<script>
+    // click a marker on the axis -> open its section below, scroll to it and highlight it
+    document.addEventListener('click', function (ev) {
+        var m = ev.target.closest('.librefdb-ev[data-ev]');
+        if (!m) return;
+        var rows = m.dataset.ev.split(',').map(function (id) { return document.getElementById(id); }).filter(Boolean);
+        rows.forEach(function (r) { var d = r.closest('details'); if (d) d.open = true; r.classList.add('librefdb-hl'); setTimeout(function () { r.classList.remove('librefdb-hl'); }, 2500); });
+        if (rows[0]) rows[0].scrollIntoView({behavior: 'smooth', block: 'center'});
+    });
+</script>
 <style>
+    .librefdb-hl td { background: #fff3c4 !important; transition: background .3s; }
     .librefdb-story-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
     .librefdb-story-axis { font-size: 11px; color: #888; border-bottom: 0; height: 18px; }
     .librefdb-story-label { flex: 0 0 300px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -173,7 +185,7 @@
     .librefdb-legend { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
     .librefdb-legend.none { background: rgba(0,0,0,.08); }
     .librefdb-grid-line { position: absolute; top: -3px; bottom: -3px; width: 1px; background: rgba(0,0,0,.18); z-index: 1; pointer-events: none; }
-    .librefdb-ev { position: absolute; top: -1px; transform: translateX(-50%); font-size: 14px; line-height: 18px; cursor: help; }
+    .librefdb-ev { position: absolute; top: -1px; transform: translateX(-50%); font-size: 14px; line-height: 18px; cursor: pointer; }
     .librefdb-ev sup { font-size: 9px; }
     .librefdb-ev-move_port, .librefdb-ev-move_sw { color: #337ab7; } .librefdb-ev-netbox { color: #8e44ad; } .librefdb-ev-rename { color: #777; }
     .librefdb-ev-new { color: #f0ad4e; } .librefdb-ev-vlan { color: #31b0d5; font-weight: bold; } .librefdb-ev-mixed { color: #333; }

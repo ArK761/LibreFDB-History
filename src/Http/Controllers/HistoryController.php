@@ -626,8 +626,11 @@ class HistoryController extends Controller
                 && $p->port_key === $e->port_key && (int) $p->vlan !== (int) $e->vlan);
             $sw = fn ($x) => $x->device_display ?: ($x->device_sysname ?: $x->device_hostname);
             $pv = fn ($x) => T::get('story.port').' '.$x->port_ifname.' · VLAN '.($x->vlan ?: '—');
-            if ($samePort) {
-                $add('vlan', $e->first_seen, T::get('story.txt_vlan', ['switch' => $sw($e), 'port' => $e->port_ifname, 'vlan' => $e->vlan ?: '—']));
+            if ($samePort) { // VLAN move on the same port: from the VLAN seen there last before
+                $fromVlan = $sorted->slice(0, $i)->filter(fn ($p) => $p->librenms_device_id === $e->librenms_device_id && $p->port_key === $e->port_key)
+                    ->sortByDesc('last_seen')->first();
+                $add('vlan', $e->first_seen, T::get('story.txt_vlan', ['switch' => $sw($e), 'port' => $e->port_ifname,
+                    'from' => $fromVlan->vlan ?: '—', 'to' => $e->vlan ?: '—']));
                 continue;
             }
             $prev = $sorted->slice(0, $i)->sortByDesc('last_seen')->first(); // where it was seen last before
@@ -688,6 +691,10 @@ class HistoryController extends Controller
         }
 
         usort($events, fn ($x, $y) => $y['ts'] <=> $x['ts']);
+        foreach ($events as $i => &$ev) {
+            $ev['id'] = 'ev'.$i; // link between the marker on the axis and the row below
+        }
+        unset($ev);
 
         return $events;
     }
