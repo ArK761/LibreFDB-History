@@ -332,7 +332,7 @@ class HistoryController extends Controller
         $cFrom = self::date($request->query('date_from'));
         $cTo = self::date($request->query('date_to'));
         $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
-            'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
+            'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => [], 'head' => null];
         if (strlen($mac) !== 12) {
             return $data;
         }
@@ -361,14 +361,48 @@ class HistoryController extends Controller
 
                 return $b > $a ? [$a, $b] : null;
             };
+            // history is collected since the first plugin sync; before that only LibreNMS first/last seen is known
+            $since = ($s = $db->table('sync_runs')->min('started_at')) ? Carbon::parse($s)->getTimestamp() : 0;
             $onlineOf = [];
+            $lastEnd = []; // all online intervals (unclipped) to know where the MAC was seen last
             foreach ($entries as $e) {
                 foreach ($segments[$e->id] ?? [] as $seg) {
-                    if ($seg->state === 'online' && ($iv = $clip($seg))) {
-                        $onlineOf[$e->id][] = $iv;
+                    if ($seg->state === 'online') {
+                        $lastEnd[$e->id][] = [Carbon::parse($seg->started_at)->getTimestamp(), $seg->ended_at ? Carbon::parse($seg->ended_at)->getTimestamp() : PHP_INT_MAX];
+                        if ($iv = $clip($seg)) {
+                            $onlineOf[$e->id][] = $iv;
+                        }
                     }
                 }
             }
+            // offline everywhere: red only at the place where the MAC was seen last, otherwise it simply left
+            $redAt = function (int $id, int $t) use ($lastEnd): bool {
+                $best = [];
+                foreach ($lastEnd as $eid => $ivs) {
+                    foreach ($ivs as [$a, $b]) {
+                        if ($b <= $t + 60) {
+                            $best[$eid] = max($best[$eid] ?? 0, $b);
+                        }
+                    }
+                }
+                if (! $best) {
+                    return true;
+                }
+
+                return ($best[$id] ?? 0) >= max($best) - 60;
+            };
+            $offBars = function (int $id, int $a, int $b, bool $open) use (&$bar, $since, $redAt): array {
+                $out = [];
+                if ($a < $since) { // before the first plugin sync: no data
+                    $out[] = $bar('nodata', $a, min($b, $since), false);
+                    $a = min($b, $since);
+                }
+                if ($b > $a && $redAt($id, $a)) {
+                    $out[] = $bar('offline', $a, $b, $open);
+                }
+
+                return $out;
+            };
             $bar = fn (string $state, int $a, int $b, bool $open) => [
                 'state' => $state,
                 'left' => round(($a - $from->getTimestamp()) / $span * 100, 3),
@@ -404,13 +438,13 @@ class HistoryController extends Controller
                             continue;
                         }
                         if ($ea > $cursor) {
-                            $bars[] = $bar('offline', $cursor, $ea, false);
+                            array_push($bars, ...$offBars($e->id, $cursor, $ea, false));
                         }
                         $bars[] = $bar('elsewhere', max($ea, $cursor), min($eb, $iv[1]), false);
                         $cursor = max($cursor, min($eb, $iv[1]));
                     }
                     if ($cursor < $iv[1]) {
-                        $bars[] = $bar('offline', $cursor, $iv[1], $open);
+                        array_push($bars, ...$offBars($e->id, $cursor, $iv[1], $open));
                     }
                 }
                 // a place without any online time in the period is folded away (shown on request)
@@ -422,7 +456,16 @@ class HistoryController extends Controller
             $data['ticks'] = self::storyTicks($from, $now);
             $data['summary'] = self::storySummary($entries, $segments, $data['events'], $from, $now);
             $data['range'] = $range;
-            $data['periods'] = self::storyPeriods($entries, $segments, $from, $now);
+            $data['periods'] = self::storyPeriods($entries, $segments, $from, $now, $since);
+            $lastE = $entries->sortByDesc('last_seen')->first();
+            $firstE = $entries->first();
+            $data['head'] = [
+                'first' => Carbon::parse($firstE->first_seen)->format('d.m.Y H:i'), 'first_e' => $firstE,
+                'last' => Carbon::parse($lastE->last_seen)->format('d.m.Y H:i'), 'last_e' => $lastE,
+                'online' => (bool) $entries->firstWhere('is_online', true),
+                'since' => $since ? Carbon::createFromTimestamp($since)->format('d.m.Y H:i') : null,
+                'nodata' => $since > $from->getTimestamp(),
+            ];
             try { // name(s) of the device in NetBox (stored index)
                 $data['netboxNames'] = $db->table('netbox_macs')->where('mac_address', $mac)->whereNull('valid_to')
                     ->orderByRaw('deleted_at IS NOT NULL')->get(['name', 'url', 'deleted_at', 'tenant'])->all();
@@ -486,7 +529,7 @@ class HistoryController extends Controller
      * Online periods (union of all places, several VLANs at once count once) and the offline gaps between them,
      * newest first: [['from' => .., 'to' => .., 'duration' => ..], ...].
      */
-    private static function storyPeriods($entries, $segments, Carbon $from, Carbon $now): array
+    private static function storyPeriods($entries, $segments, Carbon $from, Carbon $now, int $since = 0): array
     {
         $iv = [];
         foreach ($segments as $list) {
@@ -513,16 +556,24 @@ class HistoryController extends Controller
         }
         $start = max(Carbon::parse($entries->min('first_seen'))->getTimestamp(), $from->getTimestamp());
         $off = [];
+        $cut = function (array $p) use ($since): ?array { // offline before the first plugin sync is unknown
+            $p[0] = max($p[0], $since);
+
+            return $p[1] - $p[0] > 60 ? $p : null;
+        };
         $cursor = $start;
         foreach ($on as $o) {
-            if ($o[0] - $cursor > 60) {
-                $off[] = [$cursor, $o[0], false];
+            if ($o[0] - $cursor > 60 && ($c = $cut([$cursor, $o[0], false]))) {
+                $off[] = $c;
             }
             $cursor = max($cursor, $o[1]);
         }
-        if ($now->getTimestamp() - $cursor > 60 && ! ($on && end($on)[2])) {
-            $off[] = [$cursor, $now->getTimestamp(), true];
+        if ($now->getTimestamp() - $cursor > 60 && ! ($on && end($on)[2]) && ($c = $cut([$cursor, $now->getTimestamp(), true]))) {
+            $off[] = $c;
         }
+        $onSum = array_sum(array_map(fn ($p) => $p[1] - $p[0], $on));
+        $offSum = array_sum(array_map(fn ($p) => $p[1] - $p[0], $off));
+        $pct = fn (int $x) => $onSum + $offSum > 0 ? (int) round($x / ($onSum + $offSum) * 100) : 0;
         $fmt = function (array $p): array {
             $a = Carbon::createFromTimestamp($p[0]);
             $b = Carbon::createFromTimestamp($p[1]);
@@ -539,8 +590,10 @@ class HistoryController extends Controller
         return [
             'online' => array_reverse(array_map($fmt, $on)),
             'offline' => array_reverse(array_map($fmt, $off)),
-            'online_total' => self::words(array_sum(array_map(fn ($p) => $p[1] - $p[0], $on))),
-            'offline_total' => self::words(array_sum(array_map(fn ($p) => $p[1] - $p[0], $off))),
+            'online_total' => self::words($onSum),
+            'offline_total' => self::words($offSum),
+            'online_pct' => $pct($onSum),
+            'offline_pct' => $pct($offSum),
         ];
     }
 

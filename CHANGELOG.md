@@ -152,3 +152,7 @@
 - Update check no longer uses api.github.com (60 requests/hour limit, "GitHub HTTP 403"); uses public Atom feeds.
 - Updates tab kept showing "Update is running" after updating from 0.0.3 (different done marker in the log).
 - Menu entry no longer uses a named route (stale LibreNMS route cache crashed every page).
+- 0.0.66 MAC story: first / last seen and online-now state in the header (no longer an "other change");
+  time before the first plugin sync shown as "no data" (not offline, not counted); when the MAC is offline
+  everywhere only the place where it was seen last is red; ONLINE/OFFLINE with percentages; empty sections greyed;
+  section counts aligned.

@@ -8,7 +8,7 @@
         'move_port' => [$t('story.g_move_port'), $byType(['move_port'])],
         'move_sw' => [$t('story.g_move_sw'), $byType(['move_sw'])],
         'move_vlan' => [$t('story.g_move_vlan'), $byType(['vlan'])],
-        'other' => [$t('story.g_other'), $byType(['rename', 'netbox', 'new'])],
+        'other' => [$t('story.g_other'), $byType(['rename', 'netbox'])],
     ];
 @endphp
 <div class="panel panel-default">
@@ -31,7 +31,13 @@
                         <button type="button" class="btn btn-default btn-xs" style="vertical-align: middle" title="{{ $t('log.copy') }}"
                                 onclick="var b=this,t=document.getElementById('librefdb-mac').textContent;var d=function(){b.innerHTML='<i class=\'fa fa-check\'></i>';setTimeout(function(){b.innerHTML='<i class=\'fa fa-clipboard\'></i>'},1500)};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(d)}else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();d()}"><i class="fa fa-clipboard"></i></button>
                     </div>
-                    <div class="text-muted">{{ $first->vendor ?: '—' }}</div>
+                    @php $pl = fn ($x) => ($x->device_display ?: ($x->device_sysname ?: $x->device_hostname)).' · port '.$x->port_ifname.' · VLAN '.($x->vlan ?: '—'); @endphp
+                    <div class="text-muted">{{ $first->vendor ?: '—' }} ·
+                        @if($head['online'])<span class="text-success"><i class="fa fa-circle"></i> {{ $t('story.online_now') }}</span>
+                        @else<span class="text-danger"><i class="fa fa-circle"></i> {{ $t('story.offline_since', ['time' => $head['last']]) }}</span>@endif
+                    </div>
+                    <div class="small"><span class="text-muted">{{ $t('story.first_seen') }}:</span> <strong>{{ $head['first'] }}</strong> <span class="text-muted">({{ $pl($head['first_e']) }})</span></div>
+                    <div class="small"><span class="text-muted">{{ $t('story.last_seen') }}:</span> <strong>{{ $head['last'] }}</strong> <span class="text-muted">({{ $pl($head['last_e']) }})</span></div>
                     @foreach($netboxNames as $nb)
                         <div>
                             <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%2300a3a3'/></svg>" style="height: 10px">
@@ -97,8 +103,8 @@
                         <div class="librefdb-story-track">
                             @foreach($ticks as $tk)<span class="librefdb-grid-line" style="left: {{ $tk['left'] }}%"></span>@endforeach
                             @foreach($p['bars'] as $b)
-                                <div class="librefdb-story-bar {{ $b['state'] === 'online' ? 'on' : ($b['state'] === 'elsewhere' ? 'else' : 'off') }}" style="left: {{ $b['left'] }}%; width: {{ $b['width'] }}%"
-                                     title="{{ $b['state'] === 'online' ? $tipOn : ($b['state'] === 'elsewhere' ? $t('story.elsewhere_tip') : $tipOff) }}&#10;{{ $b['from'] }} – {{ $b['to'] ?? $t('story.now') }}&#10;{{ $b['duration'] }}"></div>
+                                <div class="librefdb-story-bar {{ ['online' => 'on', 'elsewhere' => 'else', 'nodata' => 'nodata'][$b['state']] ?? 'off' }}" style="left: {{ $b['left'] }}%; width: {{ $b['width'] }}%"
+                                     title="{{ $b['state'] === 'online' ? $tipOn : ($b['state'] === 'elsewhere' ? $t('story.elsewhere_tip') : ($b['state'] === 'nodata' ? $t('story.nodata_tip', ['time' => $head['since']]) : $tipOff)) }}&#10;{{ $b['from'] }} – {{ $b['to'] ?? $t('story.now') }}&#10;{{ $b['duration'] }}"></div>
                             @endforeach
                         </div>
                         <div class="librefdb-story-state" title="{{ $e->is_online ? $tipOn : $tipOff }}"><i class="fa fa-circle {{ $e->is_online ? 'text-success' : 'text-danger' }}"></i></div>
@@ -123,6 +129,7 @@
                 <button type="submit" class="btn btn-default btn-sm">{{ $t('stats.apply') }}</button>
                 <span class="small text-muted" style="margin-left: 8px">
                     <span class="librefdb-legend on"></span> online <span class="librefdb-legend off"></span> offline <span class="librefdb-legend else"></span> {{ $t('story.elsewhere') }} <span class="librefdb-legend none"></span> {{ $t('story.not_there') }}
+                    @if($head['nodata'])<span class="librefdb-legend nodata"></span> {{ $t('story.nodata') }}@endif
                 </span>
             </form>
 
@@ -132,7 +139,7 @@
                     <details>
                         <summary><span class="librefdb-sec-title text-{{ $color }}"><i class="fa fa-circle"></i> {{ strtoupper($state) }}</span>
                             <strong>{{ $periods[$state.'_total'] ?? '0' }}</strong>
-                            <span class="text-muted">({{ count($periods[$state]) }}×)</span></summary>
+                            <span class="text-muted">({{ $periods[$state.'_pct'] ?? 0 }} % · {{ count($periods[$state]) }}×)</span></summary>
                         <table class="table table-condensed librefdb-grid" data-grid="story-{{ $state }}" style="width: auto; margin: 4px 0 0 22px">
                             <thead><tr><th data-col="day">{{ $t('story.day') }}</th><th data-col="from">{{ $t('stats.from') }}</th><th data-col="to">{{ $t('stats.to') }}</th><th data-col="duration">{{ $t('sync.duration') }}</th></tr></thead>
                             <tbody>
@@ -144,7 +151,7 @@
                     </details>
                 @endforeach
                 @foreach($groups as $key => [$title, $list])
-                    <details>
+                    <details @class(['librefdb-empty' => ! $list])>
                         <summary><span class="librefdb-sec-title">{{ $title }}</span> <strong>{{ count($list) }}</strong></summary>
                         @if($list)
                             <table class="table table-condensed" style="width: auto; margin: 4px 0 0 22px">
@@ -191,6 +198,8 @@
     .librefdb-ev-new { color: #f0ad4e; } .librefdb-ev-vlan { color: #31b0d5; font-weight: bold; } .librefdb-ev-mixed { color: #333; }
     .librefdb-story-sections details { border-top: 1px solid rgba(0,0,0,.08); padding: 6px 0; }
     .librefdb-story-sections summary { cursor: pointer; font-size: 14px; }
-    .librefdb-sec-title { display: inline-block; min-width: 230px; font-weight: bold; }
+    .librefdb-sec-title { display: inline-block; min-width: 320px; font-weight: bold; white-space: nowrap; }
+    .librefdb-empty summary { color: #aaa; cursor: default; }
+    .librefdb-story-bar.nodata, .librefdb-legend.nodata { background: repeating-linear-gradient(90deg, #e3e3e3 0 2px, transparent 2px 6px); }
     @media (max-width: 700px) { .librefdb-story-label { flex-basis: 140px; } .librefdb-sec-title { min-width: 0; } }
 </style>
