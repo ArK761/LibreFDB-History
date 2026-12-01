@@ -385,13 +385,19 @@
         var norm = function (v) { return (v || '').trim().replace(/^\/+|\/+$/g, ''); };
         var chosen = function () { return Array.prototype.map.call(chosenBox.querySelectorAll('input'), function (i) { return i.value; }); };
 
+        var openObjs = {}; // which objects have their field list expanded (kept across redraws)
         function render() {
-            list.querySelectorAll('.librefdb-obj-fields').forEach(function (e) { e.remove(); });
+            list.querySelectorAll('.librefdb-obj-fields').forEach(function (e) {
+                if (e.dataset.obj) openObjs[e.dataset.obj] = e.open;
+                e.remove();
+            });
             list.querySelectorAll('.input-group').forEach(function (row) {
                 var obj = norm(row.querySelector('input').value);
                 if (!obj) return;
                 var box = document.createElement('details');
                 box.className = 'librefdb-obj-fields';
+                box.dataset.obj = obj;
+                box.open = !!openObjs[obj];
                 box.style.cssText = 'margin: -2px 0 6px 14px';
                 var have = chosen(), f = fields && fields[obj];
                 var inner = failed ? '<span class="text-danger">' + failed + '</span>'
@@ -418,7 +424,11 @@
 
         // rows added / removed / renamed -> redraw the field lists
         var t = null;
-        list.addEventListener('input', function () { clearTimeout(t); t = setTimeout(render, 400); });
+        // redraw only when an object NAME is typed (not when a field checkbox is ticked)
+        list.addEventListener('input', function (ev) {
+            if (ev.target.type !== 'text' && ev.target.tagName !== 'INPUT' || ev.target.type === 'checkbox') return;
+            clearTimeout(t); t = setTimeout(render, 400);
+        });
         list.addEventListener('click', function (ev) { if (ev.target.closest('.librefdb-list-add, .librefdb-list-del')) setTimeout(render, 0); });
         list.addEventListener('change', function (ev) {
             var cb = ev.target;
@@ -439,5 +449,22 @@
             var n = cb.closest('details').querySelectorAll('input:checked').length;
             sum.innerHTML = '<i class="fa fa-columns"></i> ' + @js($t('netbox.obj_fields')) + (n ? ' (' + n + ')' : '');
         });
+    })();
+</script>
+
+<script>
+    // any change in the settings form -> "unsaved changes" until it is saved
+    (function () {
+        var form = document.querySelector('form.form-horizontal');
+        if (!form) return;
+        var warn = document.createElement('div');
+        warn.className = 'alert alert-warning';
+        warn.style.cssText = 'display: none; position: sticky; top: 0; z-index: 10; margin-bottom: 10px';
+        warn.innerHTML = '<i class="fa fa-exclamation-triangle"></i> ' + @js($t('settings.unsaved'));
+        form.parentNode.insertBefore(warn, form);
+        var show = function () { warn.style.display = ''; };
+        form.addEventListener('change', show);
+        form.addEventListener('click', function (ev) { if (ev.target.closest('.librefdb-list-add, .librefdb-list-del')) show(); });
+        form.addEventListener('submit', function () { warn.style.display = 'none'; });
     })();
 </script>
