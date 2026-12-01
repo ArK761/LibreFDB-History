@@ -98,6 +98,7 @@
   87 000 FDB rows 24 s -> 3 s in tests.
 
 ### Fixed
+- Fields that were empty on the sample objects were not offered for the NetBox column; now every attribute the object has is offered.
 - Field lists under the NetBox objects were built only from the index (old data until the next refresh). Now sample objects are always read from NetBox too, so all fields are offered immediately.
 - NetBox: only a fixed list of attributes was stored, many fields were missing (comments, device type, airflow, coordinates, config template, counts...). Now ALL attributes of an object and all custom fields (also empty) are stored; created/last_updated changes and newly stored fields do not create history entries.
 - "Load fields" showed nothing while the NetBox index was still empty; fields are now read from sample objects directly from NetBox, and a clear message is shown when nothing can be found.

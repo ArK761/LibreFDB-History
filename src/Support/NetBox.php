@@ -151,6 +151,12 @@ class NetBox
                     foreach (array_keys($d['details']) as $k) {
                         $keys[$k] = true;
                     }
+                    // every attribute the object HAS, also when it is empty on these samples
+                    foreach (array_keys($obj) as $k) {
+                        if (is_string($k) && ! in_array($k, self::SKIP, true)) {
+                            $keys[$k] = true;
+                        }
+                    }
                     // custom fields that are empty on these samples still exist -> offer them too
                     foreach (array_keys((array) ($obj['custom_fields'] ?? [])) as $cf) {
                         $keys["cf: $cf"] = true;
