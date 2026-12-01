@@ -156,9 +156,9 @@
                         @if($list)
                             <table class="table table-condensed" style="width: auto; margin: 4px 0 0 22px">
                                 @foreach($list as $ev)
-                                    <tr id="{{ $ev['id'] }}"><td style="white-space: nowrap">{{ $ev['time'] }}</td>
-                                        <td style="white-space: nowrap"><span class="librefdb-mv-tag librefdb-mv-tag-{{ $ev['type'] }}">{{ $icon[$ev['type']] ?? '◆' }} {{ $t('story.t_'.$ev['type']) }}</span></td>
-                                        <td>@if(! empty($ev['move']))
+                                    <tr id="{{ $ev['id'] }}"><td>
+                                        <div><strong>{{ $ev['time'] }}</strong> <span class="librefdb-mv-tag librefdb-mv-tag-{{ $ev['type'] }}">{{ $icon[$ev['type']] ?? '◆' }} {{ $t('story.t_'.$ev['type']) }}</span></div>
+                                        <div style="margin-top: 4px">@if(! empty($ev['move']))
                                             @php $ch = $ev['move']['changed']; @endphp
                                             <div class="librefdb-mv">
                                                 @foreach(['from', 'to'] as $side)
@@ -173,7 +173,7 @@
                                                     </div>
                                                 @endforeach
                                             </div>
-                                        @else{{ $ev['text'] }}@endif</td></tr>
+                                        @else{{ $ev['text'] }}@endif</div></td></tr>
                                 @endforeach
                             </table>
                         @endif

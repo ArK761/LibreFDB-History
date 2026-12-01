@@ -157,3 +157,4 @@
   everywhere only the place where it was seen last is red; ONLINE/OFFLINE with percentages; empty sections greyed;
   section counts aligned.
 - 0.0.67 MAC story: moves shown as from → to cards (switch, port, VLAN, VLAN name, port description), changed part highlighted.
+- 0.0.68 MAC story: move cards start under the date (date + type on one line, cards below).
