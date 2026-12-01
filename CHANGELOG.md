@@ -85,6 +85,8 @@
 
 - Statistics period is a dropdown; new calendar periods: this week, last week (Monday - Sunday), this month, last month (shown with the exact date range).
 
+- Statistics: period dropdown next to the calendar; the calendar shows the dates of the chosen period (e.g. last month = 01.11. - 30.11.). Changing a date = custom range.
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.

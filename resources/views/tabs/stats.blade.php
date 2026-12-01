@@ -30,24 +30,25 @@
                     <div class="input-group"><input name="vlan_out" value="{{ $f['vlan_out'] }}" class="form-control librefdb-suggest" data-suggest="vlan" autocomplete="off" placeholder="1"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 </div>
                 <div class="col-sm-4 form-group">
-                    <label><i class="fa fa-calendar"></i> {{ $t('stats.from') }} – {{ $t('stats.to') }}</label>
-                    <div style="display: flex; gap: 5px">
-                        <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control">
-                        <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control">
+                    <label><i class="fa fa-calendar"></i> {{ $t('stats.period') }} / {{ $t('stats.from') }} – {{ $t('stats.to') }}</label>
+                    <div style="display: flex; gap: 4px">
+                        <select class="form-control librefdb-period" style="flex: 1.3" onchange="window.location = this.value">
+                            @if($dateFrom || $dateTo)<option selected>📅 {{ $t('stats.calendar') }}</option>@endif
+                            @foreach(\ArK761\LibreFdbHistory\Http\Controllers\HistoryController::STATS_PERIODS as $p)
+                                @if($p === 'this_week')<option disabled>── {{ $t('stats.calendar') }} ──</option>@endif
+                                <option value="{{ url('plugin/librefdb-history') }}?{{ http_build_query(array_diff_key($base, ['date_from' => 1, 'date_to' => 1]) + ['period' => $p]) }}"
+                                        @selected(! $dateFrom && ! $dateTo && $period === $p)>{{ $periodLabel($p) }}</option>
+                            @endforeach
+                        </select>
+                        {{-- show the dates of the chosen period; sent only when the user changes them --}}
+                        <input type="date" name="date_from" value="{{ $showFrom }}" data-orig="{{ $dateFrom ? '' : $showFrom }}" class="form-control librefdb-date" style="flex: 1">
+                        <input type="date" name="date_to" value="{{ $showTo }}" data-orig="{{ $dateTo ? '' : $showTo }}" class="form-control librefdb-date" style="flex: 1">
                     </div>
                 </div>
             </div>
             <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-filter"></i> {{ $t('stats.apply') }}</button>
             <a href="{{ url('plugin/librefdb-history') }}?tab=stats" class="btn btn-default btn-sm">{{ $t('search.reset') }}</a>
-            <span class="text-muted small" style="margin-left: 10px">{{ $t('stats.period') }}:</span>
-            <select class="form-control input-sm" style="display: inline-block; width: auto" onchange="window.location = this.value">
-                @if($dateFrom || $dateTo)<option selected>📅 {{ $t('stats.calendar') }}</option>@endif
-                @foreach(\ArK761\LibreFdbHistory\Http\Controllers\HistoryController::STATS_PERIODS as $p)
-                    @if($p === 'this_week')<option disabled>── {{ $t('stats.calendar') }} ──</option>@endif
-                    <option value="{{ url('plugin/librefdb-history') }}?{{ http_build_query(array_diff_key($base, ['date_from' => 1, 'date_to' => 1]) + ['period' => $p]) }}"
-                            @selected(! $dateFrom && ! $dateTo && $period === $p)>{{ $periodLabel($p) }}</option>
-                @endforeach
-            </select>
+
         </form>
     </div>
 </div>
@@ -152,6 +153,14 @@
 </div>
 
 <script>
+    // calendar shows the period dates; they are sent only when changed by the user (otherwise the period stays)
+    document.addEventListener('submit', function (ev) {
+        if (!ev.target.querySelectorAll) return;
+        var dates = Array.prototype.slice.call(ev.target.querySelectorAll('input.librefdb-date'));
+        var changed = dates.some(function (i) { return i.dataset.orig === '' || i.value !== i.dataset.orig; });
+        if (!changed) dates.forEach(function (i) { i.disabled = true; }); // one date changed = both are sent
+    });
+
     // expand / collapse switch list of a VLAN (delegated: keeps working after the live refresh)
     document.addEventListener('click', function (ev) {
         var a = ev.target.closest('.librefdb-toggle');

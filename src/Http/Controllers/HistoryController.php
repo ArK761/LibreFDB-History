@@ -345,10 +345,26 @@ class HistoryController extends Controller
         $data = ['filter' => $filter->values, 'period' => $period,
             'dateFrom' => $named ? null : $from?->toDateString(), 'dateTo' => $named ? null : $to?->toDateString(),
             'rangeText' => $named ? $from->format('d.m.Y').' – '.$to->format('d.m.Y') : null,
-            'vlans' => collect(), 'vlanSwitches' => [], 'movers' => collect(), 'totals' => null, 'dbError' => null];
+            'vlans' => collect(), 'vlanSwitches' => [], 'movers' => collect(), 'totals' => null, 'dbError' => null,
+            'showFrom' => null, 'showTo' => null];
+
+        // dates shown in the calendar for the chosen period (so the user sees what "last month" means)
+        $today = Carbon::today();
+        [$showFrom, $showTo] = match (true) {
+            $calendar => [$from, $to ?? $today],
+            $period === 'now' => [$today, $today],
+            ctype_digit($period) => [Carbon::now()->subDays((int) $period), $today],
+            default => [null, $today], // whole history: from the oldest record (filled below)
+        };
 
         try {
             $db = DB::connection(P::DB_CONNECTION);
+            if ($showFrom === null) {
+                $oldest = $db->table('fdb_entries')->min('first_seen');
+                $showFrom = $oldest ? Carbon::parse($oldest) : $today;
+            }
+            $data['showFrom'] = $showFrom->toDateString();
+            $data['showTo'] = $showTo->toDateString();
             $name = 'MAX(COALESCE(NULLIF(device_display, \'\'), NULLIF(device_sysname, \'\'), device_hostname))';
 
             $data['totals'] = $scope($db->table('fdb_entries'))->selectRaw(
