@@ -234,7 +234,7 @@ class NetBox
                 $da = json_decode((string) $old->details, true) ?: [];
                 $db2 = json_decode((string) $new->details, true) ?: [];
                 foreach (array_unique(array_merge(array_keys($da), array_keys($db2))) as $k) {
-                    if ((string) ($da[$k] ?? '') !== (string) ($db2[$k] ?? '')) {
+                    if (! in_array($k, self::VOLATILE, true) && (string) ($da[$k] ?? '') !== (string) ($db2[$k] ?? '')) {
                         $changes[] = ['what' => $k, 'from' => $da[$k] ?? null, 'to' => $db2[$k] ?? null];
                     }
                 }
@@ -267,12 +267,7 @@ class NetBox
     /** Attributes that make a "state" - a change of any of them is kept as history. */
     private const STATE = ['name', 'tenant', 'site', 'role', 'type', 'status', 'field', 'url', 'details'];
 
-    /** Object attributes shown in the detail (NetBox device / VM / tenant / ... serializers). */
-    private const DETAILS = [
-        'description', 'serial', 'asset_tag', 'platform', 'location', 'rack', 'position', 'face', 'parent_device',
-        'primary_ip', 'primary_ip4', 'primary_ip6', 'oob_ip', 'cluster', 'virtual_chassis', 'device', 'group',
-        'vcpus', 'memory', 'disk', 'airflow', 'owner', 'tags', 'custom_fields',
-    ];
+
 
     /**
      * Download the configured NetBox objects (all pages, GET only) into memory, find every MAC in ANY field
@@ -334,16 +329,26 @@ class NetBox
                     continue;
                 }
                 $changed = false;
+                $onlyNewKeys = false;
                 foreach (self::STATE as $attr) {
                     if ($attr === 'details') {
-                        $a = json_decode((string) $old->details, true) ?: [];
-                        $b = json_decode((string) $state['details'], true) ?: [];
+                        $a = array_map('strval', array_diff_key(json_decode((string) $old->details, true) ?: [], array_flip(self::VOLATILE)));
+                        $b = array_map('strval', array_diff_key(json_decode((string) $state['details'], true) ?: [], array_flip(self::VOLATILE)));
                         ksort($a);
                         ksort($b);
-                        $changed = $changed || array_map('strval', $a) !== array_map('strval', $b);
+                        if ($a !== $b) {
+                            // only newly stored keys (plugin now stores more fields), old values unchanged -> no history
+                            $sameOld = array_intersect_key($b, $a) == $a && count(array_intersect_key($b, $a)) === count($a);
+                            $onlyNewKeys = $sameOld;
+                            $changed = $changed || ! $sameOld;
+                        }
                     } else {
                         $changed = $changed || (string) $old->{$attr} !== (string) $state[$attr];
                     }
+                }
+                if (! $changed && ($onlyNewKeys || (string) $old->details !== (string) $state['details'])) {
+                    // new keys or only created/last_updated changed: refresh the stored values, no history
+                    $db->table('netbox_macs')->where('id', $old->id)->update(['details' => $state['details']]);
                 }
                 if ($changed) {
                     // keep the old name/tenant/... as history
@@ -471,30 +476,54 @@ class NetBox
         ];
     }
 
-    /** Readable values of the detail attributes (nested objects -> their display name). */
+    /** Object keys that are not stored as details (technical, huge, or already separate attributes). */
+    private const SKIP = ['id', 'url', 'display_url', 'display', 'name', 'config_context', 'local_context_data',
+        'tenant', 'site', 'role', 'device_role', 'status', 'custom_fields'];
+
+    /** Stored, but a change of them is not history (they change with every edit in NetBox). */
+    private const VOLATILE = ['created', 'last_updated'];
+
+    /** ALL attributes of the object as readable text (nested objects -> their name, lists -> joined). */
     private static function details(array $obj): array
     {
         $out = [];
-        foreach (self::DETAILS as $key) {
-            $v = $obj[$key] ?? null;
-            if ($key === 'tags' && is_array($v)) {
-                $v = implode(', ', array_filter(array_map(fn ($tag) => self::name($tag), $v)));
-            } elseif ($key === 'custom_fields' && is_array($v)) {
-                foreach ($v as $cf => $cv) {
-                    $cv = is_array($cv) ? (self::name($cv) ?? json_encode($cv, JSON_UNESCAPED_UNICODE)) : $cv;
-                    if ($cv !== null && $cv !== '') {
-                        $out["cf: $cf"] = mb_substr((string) $cv, 0, 255);
-                    }
-                }
+        foreach ($obj as $key => $v) {
+            if (! is_string($key) || in_array($key, self::SKIP, true)) {
                 continue;
-            } elseif (is_array($v)) {
-                $v = self::name($v) ?? ($v['address'] ?? null);
             }
-            if ($v !== null && $v !== '' && $v !== []) {
-                $out[$key] = mb_substr(is_bool($v) ? ($v ? 'yes' : 'no') : (string) $v, 0, 255);
+            $text = self::text($v);
+            if ($text !== null && $text !== '') {
+                $out[$key] = mb_substr($text, 0, 255);
             }
+        }
+        // every custom field, also the empty ones (so they can be chosen for the NetBox column)
+        foreach ((array) ($obj['custom_fields'] ?? []) as $cf => $cv) {
+            $out["cf: $cf"] = mb_substr((string) (self::text($cv) ?? ''), 0, 255);
         }
 
         return $out;
+    }
+
+    /** Readable text of any NetBox value. */
+    private static function text(mixed $v): ?string
+    {
+        if ($v === null || $v === []) {
+            return null;
+        }
+        if (is_bool($v)) {
+            return $v ? 'yes' : 'no';
+        }
+        if (is_scalar($v)) {
+            return (string) $v;
+        }
+        if (is_array($v)) {
+            if (array_is_list($v)) { // e.g. tags
+                return implode(', ', array_filter(array_map(fn ($x) => self::text($x), $v), fn ($x) => $x !== null && $x !== ''));
+            }
+            // nested object: its display name, a choice ({value, label}) or an IP address
+            return self::name($v) ?? ($v['label'] ?? ($v['address'] ?? ($v['value'] ?? null)));
+        }
+
+        return null;
     }
 }

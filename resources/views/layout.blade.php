@@ -115,7 +115,7 @@
         var COLS = @js(array_values(array_filter(array_map('trim', explode(',', (string) ($settings['netbox_columns'] ?? 'tenant'))))));
         function attr(m, k) { return ['tenant', 'site', 'role', 'type', 'status', 'field'].indexOf(k) >= 0 ? (k === 'field' ? m.via : m[k]) : (m.details || {})[k]; }
         function details(o) {
-            var keys = Object.keys(o || {});
+            var keys = Object.keys(o || {}).filter(function (k) { return o[k] !== '' && o[k] != null; });
             if (!keys.length) return '';
             return '<table class="table table-condensed" style="margin: 4px 0 0; width: auto; background: transparent">' + keys.map(function (k) {
                 var label = k.indexOf('cf: ') === 0 ? k.substr(4) + ' <small class="text-muted">(cf)</small>' : esc(F[k] || k);
