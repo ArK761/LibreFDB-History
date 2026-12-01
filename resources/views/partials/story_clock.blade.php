@@ -104,18 +104,22 @@
                 .map(function (v) { return [v[0], Math.max(v[1], ka), Math.min(v[2], kb)]; }).sort(function (x, y) { return x[1] - y[1]; });
             var rows = [], cur = ka;
             on.forEach(function (v) {
-                if (v[1] > cur + 59) rows.push([cur, v[1], 'offline', '']);
-                rows.push([v[1], v[2], 'online', C.labels[v[0]]]);
+                if (v[1] > cur) rows.push([cur, v[1], 'offline', '']);
+                var last = rows[rows.length - 1];
+                if (last && last[2] === 'online' && v[1] <= last[1]) last[1] = Math.max(last[1], v[2]);
+                else rows.push([v[1], v[2], 'online', '']);
                 cur = Math.max(cur, v[2]);
             });
-            if (kb > cur + 59) rows.push([cur, kb, 'offline', '']);
+            if (kb > cur) rows.push([cur, kb, 'offline', '']);
             return rows;
         }
+        function dur(sec) { var m = Math.floor(sec / 60), x = sec % 60; return m + ' min' + (x ? ' ' + x + ' s' : ''); }
+        function sums(rows) { var on = 0, off = 0; (rows || []).forEach(function (r) { if (r[2] === 'online') on += r[1] - r[0]; else off += r[1] - r[0]; }); return [on, off]; }
         function esc(v) { var x = document.createElement('div'); x.textContent = v; return x.innerHTML; }
         function pieceRows(rows) {
             return rows.map(function (r) {
                 return '<tr><td style="padding-left: 18px">' + hm(r[0]) + ' – ' + hm(r[1]) + '</td><td><i class="fa fa-circle ' + (r[2] === 'online' ? 'text-success' : 'text-danger') + '"></i> ' + r[2]
-                    + '</td><td class="text-right">' + Math.round((r[1] - r[0]) / 60) + ' min</td><td class="text-muted">' + esc(r[3]) + '</td></tr>';
+                    + '</td><td class="text-right">' + dur(r[1] - r[0]) + '</td></tr>';
             }).join('');
         }
         // detail of a clicked hour: exact online / offline pieces inside the hour (one day, or every day of the period)
@@ -126,15 +130,20 @@
             var title = pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00', html = '<table class="table table-condensed small" style="width: auto; margin: 0">';
             var list = idx < 0 ? days.slice().reverse() : [days[idx]];
             title += ' · ' + (idx < 0 ? T.all + (C.range ? ' (' + C.range + ')' : '') : days[idx]);
-            if (idx < 0) {
-                var p = C.all.hours[h];
-                html += '<tr><td colspan="4"><strong>' + (p === null ? T.nodata : p + ' % online') + '</strong></td></tr>';
-            }
+            var tot = [0, 0], body2 = '';
             list.forEach(function (d) {
-                var rows = pieces(d, h), p = C.days[d].hours[h];
-                html += '<tr class="active"><td colspan="4"><strong>' + d + '</strong> ' + (p === null ? '<span class="text-muted">' + T.nodata + '</span>' : bar(p) + ' ' + p + ' % online') + '</td></tr>';
-                if (rows) html += pieceRows(rows);
+                var rows = pieces(d, h), p = C.days[d].hours[h], sm = sums(rows);
+                tot[0] += sm[0]; tot[1] += sm[1];
+                body2 += '<tr class="active"><td colspan="3"><strong>' + d + '</strong> '
+                    + (rows === null ? '<span class="text-muted">' + T.nodata + '</span>'
+                        : bar(p) + ' ' + p + ' % · <span class="text-success">online ' + dur(sm[0]) + '</span> · <span class="text-danger">offline ' + dur(sm[1]) + '</span>') + '</td></tr>';
+                if (rows) body2 += pieceRows(rows);
             });
+            if (idx < 0) {
+                var pa = tot[0] + tot[1] ? Math.round(tot[0] / (tot[0] + tot[1]) * 1000) / 10 : null;
+                html += '<tr><td colspan="3"><strong>' + (pa === null ? T.nodata : pa + ' % · online ' + dur(tot[0]) + ' · offline ' + dur(tot[1])) + '</strong></td></tr>';
+            }
+            html += body2;
             document.getElementById('librefdb-hour-title').textContent = title;
             body.innerHTML = html + '</table>';
             box.style.display = '';
