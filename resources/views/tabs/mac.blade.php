@@ -16,7 +16,7 @@
         @if(strlen($mac) !== 12 || ! $places)
             <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline" style="margin-bottom: 8px">
                 <input type="hidden" name="tab" value="mac">
-                <input name="mac" value="{{ $macText }}" class="form-control" placeholder="00:11:22:33:44:55" style="width: 220px">
+                <div class="input-group" style="display: inline-table; width: 260px; vertical-align: middle"><input name="mac" value="{{ $macText }}" class="form-control librefdb-suggest librefdb-mac-go" data-suggest="mac" autocomplete="off" placeholder="00:11:22:33:44:55"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 <button type="submit" class="btn btn-primary"><i class="fa fa-history"></i> {{ $t('story.show') }}</button>
             </form>
             @if($dbError)<div class="alert alert-danger">{{ $dbError }}</div>
@@ -58,7 +58,7 @@
                 </div>
                 <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline">
                     <input type="hidden" name="tab" value="mac">
-                    <input name="mac" value="{{ $macText }}" class="form-control input-sm" style="width: 170px">
+                    <div class="input-group input-group-sm" style="display: inline-table; width: 210px; vertical-align: middle"><input name="mac" value="{{ $macText }}" class="form-control librefdb-suggest librefdb-mac-go" data-suggest="mac" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                     <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-search"></i></button>
                 </form>
             </div>
@@ -193,7 +193,12 @@
         @endif
     </div>
 </div>
+@include('librefdb-history::partials.suggest')
 <script>
+    // picking a MAC from the suggestions opens its story right away
+    document.querySelectorAll('.librefdb-mac-go').forEach(function (i) {
+        i.addEventListener('change', function () { if (i.value.replace(/[^0-9a-f]/gi, '').length === 12) i.form.submit(); });
+    });
     // click a marker on the axis -> open its section below, scroll to it and highlight it
     document.addEventListener('click', function (ev) {
         var m = ev.target.closest('.librefdb-ev[data-ev]');
