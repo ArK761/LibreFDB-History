@@ -37,7 +37,6 @@
 
             <ul class="nav nav-tabs" style="margin-bottom: 15px">
                 @foreach($tabs as $name => $icon)
-                    @continue($name === 'mac' && $tab !== 'mac')
                     <li role="presentation" class="{{ $tab === $name ? 'active' : '' }}">
                         <a href="{{ url('plugin/librefdb-history') }}?tab={{ $name }}">
                             <i class="fa {{ $icon }} fa-fw"></i> {{ $t('tab.'.$name) }}

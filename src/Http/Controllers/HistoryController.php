@@ -25,7 +25,7 @@ class HistoryController extends Controller
         'overview' => 'fa-dashboard',
         'search' => 'fa-search',
         'stats' => 'fa-bar-chart',
-        'mac' => 'fa-history',        // story of one MAC (timeline) - shown only when open
+        'mac' => 'fa-history',        // time statistics of one MAC (always shown)
         'sync' => 'fa-refresh',
         'updates' => 'fa-cloud-download',
         'settings' => 'fa-cog',

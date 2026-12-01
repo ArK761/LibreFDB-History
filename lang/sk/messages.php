@@ -8,7 +8,7 @@ return [
         'updates' => 'Aktualizácie',
         'settings' => 'Nastavenia',
         'stats' => 'Štatistiky',
-        'mac' => 'Príbeh MAC',
+        'mac' => 'Časová štatistika MAC',
     ],
     'header' => ['next_sync' => 'Najbližšia synchronizácia', 'in_minutes' => 'o :minutes min', 'last_sync' => 'Posledná'],
     'device' => ['deleted' => 'zmazaný v LibreNMS', 'former' => 'predtým'],
@@ -201,7 +201,7 @@ return [
         'nodata' => 'bez dát (pred inštaláciou pluginu)',
         'nodata_tip' => 'Bez dát: história sa zbiera od prvej synchronizácie pluginu (:time)',
         'hint' => 'prejdi myšou cez úsek pre podrobnosti',
-        'title' => 'Príbeh tejto MAC (časová os)',
+        'title' => 'Časová štatistika tejto MAC',
     ],
     'coming_soon' => 'Táto časť bude doplnená v ďalších krokoch.',
     'overview' => [

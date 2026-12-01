@@ -172,3 +172,4 @@
 - 0.0.80 MAC story: predictive MAC search with dropdown arrow in both MAC fields; picking a MAC opens its story.
 - 0.0.81 MAC story: switch "Time axis | Circular" (remembered). Circular = 24-hour dial (share of time online in every hour of the day in the chosen period) + pie of online time per place.
 - 0.0.82 Circular view: colour per 10 % (0 % red … 100 % green) with legend, ◀ ▶ day by day (middle button = whole period), dial and pie the same size.
+- 0.0.83 Tab "MAC story" renamed to "MAC time statistics" and always shown in the menu.

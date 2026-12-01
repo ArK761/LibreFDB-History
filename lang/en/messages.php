@@ -8,7 +8,7 @@ return [
         'updates' => 'Updates',
         'settings' => 'Settings',
         'stats' => 'Statistics',
-        'mac' => 'MAC story',
+        'mac' => 'MAC time statistics',
     ],
     'header' => ['next_sync' => 'Next synchronization', 'in_minutes' => 'in :minutes min', 'last_sync' => 'Last'],
     'device' => ['deleted' => 'deleted in LibreNMS', 'former' => 'formerly'],
@@ -201,7 +201,7 @@ return [
         'nodata' => 'no data (before the plugin was installed)',
         'nodata_tip' => 'No data: history is collected since the first plugin sync (:time)',
         'hint' => 'move the mouse over a bar for details',
-        'title' => 'Story of this MAC (timeline)',
+        'title' => 'Time statistics of this MAC',
     ],
     'coming_soon' => 'This part will be added in the next steps.',
     'overview' => [
