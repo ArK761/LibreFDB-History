@@ -86,7 +86,7 @@
                 @endphp
                 <a class="btn btn-xs {{ $active ? 'btn-primary' : 'btn-default' }}"
                    href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search'] + $params) }}">
-                    @if($active)<i class="fa fa-check"></i>@endif {{ $t('search.q_'.$label) }}
+                    @if($active)<i class="fa fa-check"></i>@endif {{ $t('search.q_'.$label) }}@if($label === 'today' && ($f['new_mode'] ?? '') === 'mac') ({{ $t('search.new_mac') }})@endif
                 </a>
             @endforeach
         </form>
