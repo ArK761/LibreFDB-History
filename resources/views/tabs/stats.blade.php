@@ -5,7 +5,9 @@
         'vlan_in_not' => $f['vlan_in_not'] ?? '', 'switch_not' => $f['switch_not'] ?? '',
         'date_from' => $dateFrom, 'date_to' => $dateTo,
     ]);
-    $periodLabel = fn ($p) => match ($p) { 'all' => $t('stats.all_time'), 'now' => $t('stats.now'), '1' => '24 h', default => $t('stats.days', ['days' => $p]) };
+    $periodLabel = fn ($p) => match ($p) { 'all' => $t('stats.all_time'), 'now' => $t('stats.now'), '1' => '24 h',
+        'this_week' => $t('stats.this_week'), 'last_week' => $t('stats.last_week'), 'this_month' => $t('stats.this_month'), 'last_month' => $t('stats.last_month'),
+        default => $t('stats.days', ['days' => $p]) };
     $searchLink = fn (array $q) => url('plugin/librefdb-history').'?'.http_build_query(['tab' => 'search'] + array_filter($q));
 @endphp
 
@@ -38,12 +40,14 @@
             <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-filter"></i> {{ $t('stats.apply') }}</button>
             <a href="{{ url('plugin/librefdb-history') }}?tab=stats" class="btn btn-default btn-sm">{{ $t('search.reset') }}</a>
             <span class="text-muted small" style="margin-left: 10px">{{ $t('stats.period') }}:</span>
-            <div class="btn-group btn-group-xs">
+            <select class="form-control input-sm" style="display: inline-block; width: auto" onchange="window.location = this.value">
+                @if($dateFrom || $dateTo)<option selected>📅 {{ $t('stats.calendar') }}</option>@endif
                 @foreach(\ArK761\LibreFdbHistory\Http\Controllers\HistoryController::STATS_PERIODS as $p)
-                    <a class="btn {{ ! $dateFrom && ! $dateTo && $period === $p ? 'btn-primary' : 'btn-default' }}"
-                       href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(array_diff_key($base, ['date_from' => 1, 'date_to' => 1]) + ['period' => $p]) }}">{{ $periodLabel($p) }}</a>
+                    @if($p === 'this_week')<option disabled>── {{ $t('stats.calendar') }} ──</option>@endif
+                    <option value="{{ url('plugin/librefdb-history') }}?{{ http_build_query(array_diff_key($base, ['date_from' => 1, 'date_to' => 1]) + ['period' => $p]) }}"
+                            @selected(! $dateFrom && ! $dateTo && $period === $p)>{{ $periodLabel($p) }}</option>
                 @endforeach
-            </div>
+            </select>
         </form>
     </div>
 </div>
@@ -55,6 +59,7 @@
 
 <p>
     <strong>{{ $dateFrom || $dateTo ? ($dateFrom ? \Illuminate\Support\Carbon::parse($dateFrom)->format('d.m.Y') : '…').' – '.($dateTo ? \Illuminate\Support\Carbon::parse($dateTo)->format('d.m.Y') : '…') : $periodLabel($period) }}</strong>
+    @if($rangeText ?? null)<span class="text-muted">({{ $rangeText }})</span>@endif
     @if($totals)
         &nbsp;·&nbsp; MAC: <strong>{{ number_format($totals->macs, 0, ',', ' ') }}</strong>
         &nbsp;<span title="{{ $tipOn }}" style="cursor: help"><i class="fa fa-circle text-success"></i> {{ number_format($totals->online, 0, ',', ' ') }}

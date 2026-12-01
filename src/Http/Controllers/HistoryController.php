@@ -296,7 +296,7 @@ class HistoryController extends Controller
         return ['filter' => $filter->values, 'entries' => $entries, 'dbError' => $error, 'deviceInfo' => $entries ? self::deviceInfo($entries) : []];
     }
 
-    public const STATS_PERIODS = ['all', '365', '90', '30', '7', '1', 'now'];
+    public const STATS_PERIODS = ['all', 'now', '1', '7', '30', '90', '365', 'this_week', 'last_week', 'this_month', 'last_month'];
 
     private function stats(Request $request): array
     {
@@ -312,6 +312,18 @@ class HistoryController extends Controller
         $from = self::date($request->query('date_from'));
         $to = self::date($request->query('date_to'));
         $calendar = $from || $to;
+        // calendar periods (week starts on Monday)
+        if (! $calendar && in_array($period, ['this_week', 'last_week', 'this_month', 'last_month'], true)) {
+            $now = Carbon::now();
+            [$from, $to] = match ($period) {
+                'this_week' => [$now->copy()->startOfWeek(Carbon::MONDAY), $now->copy()],
+                'last_week' => [$now->copy()->startOfWeek(Carbon::MONDAY)->subWeek(), $now->copy()->startOfWeek(Carbon::MONDAY)->subWeek()->endOfWeek(Carbon::SUNDAY)],
+                'this_month' => [$now->copy()->startOfMonth(), $now->copy()],
+                'last_month' => [$now->copy()->subMonthNoOverflow()->startOfMonth(), $now->copy()->subMonthNoOverflow()->endOfMonth()],
+            };
+            $calendar = true;
+            $periodRange = true; // keep the dropdown on this period (dates are not put into the form)
+        }
 
         // entry was present at some time inside the period
         $scope = function ($q, bool $forMovers = false) use ($filter, $period, $from, $to, $calendar) {
@@ -329,7 +341,10 @@ class HistoryController extends Controller
             return $q;
         };
 
-        $data = ['filter' => $filter->values, 'period' => $period, 'dateFrom' => $from?->toDateString(), 'dateTo' => $to?->toDateString(),
+        $named = isset($periodRange);
+        $data = ['filter' => $filter->values, 'period' => $period,
+            'dateFrom' => $named ? null : $from?->toDateString(), 'dateTo' => $named ? null : $to?->toDateString(),
+            'rangeText' => $named ? $from->format('d.m.Y').' – '.$to->format('d.m.Y') : null,
             'vlans' => collect(), 'vlanSwitches' => [], 'movers' => collect(), 'totals' => null, 'dbError' => null];
 
         try {

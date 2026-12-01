@@ -83,6 +83,8 @@
 - Every table (overview, search, statistics, synchronization history): click a header to sort (asc / desc, arrow),
   drag a header left / right to move the column; the column order is remembered in the browser.
 
+- Statistics period is a dropdown; new calendar periods: this week, last week (Monday - Sunday), this month, last month (shown with the exact date range).
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.
