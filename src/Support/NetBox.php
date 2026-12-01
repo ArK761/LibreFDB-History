@@ -374,7 +374,8 @@ class NetBox
                     break;
                 }
                 $seenPages[$next] = true;
-                $page = self::get($next);
+                // keep "exclude=config_context" on every page (NetBox normally carries it in "next")
+                $page = self::get(str_contains($next, 'exclude=') ? $next : $next.(str_contains($next, '?') ? '&' : '?').'exclude=config_context');
             }
         }
         $stats['macs'] = count($fresh);
