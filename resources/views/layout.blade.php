@@ -110,10 +110,38 @@
     /* NetBox (read only): fill the NetBox column for the visible MACs (one request), "circle" = live detail. */
     (function () {
         var url = @js(url('plugin/librefdb-history').'?tab=search');
-        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes')]);
+        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes'), 'all_fields' => $t('netbox.all_fields')]);
         var F = @js(\ArK761\LibreFdbHistory\Support\T::fields());
         var COLS = @js(array_values(array_filter(array_map('trim', explode(',', (string) ($settings['netbox_columns'] ?? 'tenant'))))));
         function attr(m, k) { return ['tenant', 'site', 'role', 'type', 'status', 'field'].indexOf(k) >= 0 ? (k === 'field' ? m.via : m[k]) : (m.details || {})[k]; }
+        // chosen fields for this object ("dcim/devices|site" = only that object, plain "tenant" = every object)
+        function chosenFor(m) {
+            var out = [];
+            COLS.forEach(function (k) {
+                var p = k.split('|');
+                if (p.length === 2) { if (p[0] === m.object) out.push(p[1]); } else out.push(k);
+            });
+            return out.filter(function (k, i) { return out.indexOf(k) === i; });
+        }
+        function label(k) { return k.indexOf('cf: ') === 0 ? esc(k.substr(4)) + ' <small class="text-muted">(cf)</small>' : esc(F[k] || k); }
+        function row(k, v) {
+            return '<tr><td class="text-muted" style="padding: 1px 14px 1px 0; white-space: nowrap">' + label(k) + '</td><td style="padding: 1px 0">'
+                + (v === '' || v == null ? '<span class="text-muted">—</span>' : esc(v)) + '</td></tr>';
+        }
+        // detail: the CHOSEN fields first (always shown, "—" when this device does not have it), then "show all"
+        function infoTable(m) {
+            var chosen = chosenFor(m), all = m.details || {};
+            var html = chosen.length ? '<table class="table table-condensed" style="margin: 4px 0 0; width: auto; background: transparent">'
+                + chosen.map(function (k) { return row(k, attr(m, k)); }).join('') + '</table>' : '';
+            var rest = Object.keys(all).filter(function (k) { return chosen.indexOf(k) < 0 && all[k] !== '' && all[k] != null; });
+            ['tenant', 'site', 'role', 'type', 'status'].forEach(function (k) { if (chosen.indexOf(k) < 0 && m[k]) rest.unshift(k); });
+            if (rest.length) {
+                html += '<details style="margin-top: 2px"><summary class="small text-muted" style="cursor: pointer">' + esc(L.all_fields) + ' (' + rest.length + ')</summary>'
+                    + '<table class="table table-condensed" style="margin: 2px 0 0; width: auto; background: transparent">'
+                    + rest.map(function (k) { return row(k, attr(m, k)); }).join('') + '</table></details>';
+            }
+            return html;
+        }
         function details(o) {
             var keys = Object.keys(o || {}).filter(function (k) { return o[k] !== '' && o[k] != null; });
             if (!keys.length) return '';
@@ -136,35 +164,23 @@
             return list.map(function (m) {
                 var name = m.url && !m.deleted ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
                 return (m.deleted ? '<s class="text-muted">' + name + '</s> <span class="label label-default" title="' + esc(L.deleted) + ' ' + d(m.deleted) + '"><i class="fa fa-trash"></i></span>' : name)
-                    + COLS.map(function (k) {
-                        // "dcim/devices|site" = only for that object; plain "tenant" = for every object
-                        var p = k.split('|'); if (p.length === 2) { if (p[0] !== m.object) return ''; k = p[1]; }
-                        var v = attr(m, k);
-                        return v ? ' <small class="text-muted" title="' + esc(F[k] || (k.indexOf('cf: ') === 0 ? k.substr(4) : k)) + '">· ' + esc(v) + '</small>' : '';
-                    }).join('')
                     + formerNames(m);
             }).join('<br>');
         }
         function detail(list) {
             if (!list || !list.length) return '<span class="text-muted"><i class="fa fa-times"></i> ' + esc(L.not_found) + '</span>';
             return list.map(function (m) {
-                var parts = [];
-                if (m.tenant) parts.push(esc(L.tenant) + ': <strong>' + esc(m.tenant) + '</strong>');
-                if (m.site) parts.push(esc(L.site) + ': ' + esc(m.site));
-                if (m.role) parts.push(esc(L.role) + ': ' + esc(m.role));
-                if (m.type) parts.push(esc(m.type));
-                if (m.status) parts.push(esc(m.status));
                 var hist = (m.history || []).map(function (h) {
                     var ch = (h.changes || []).map(function (c) {
                         return '<strong>' + esc(F[c.what] || c.what) + '</strong>: ' + esc(c.from == null || c.from === '' ? '—' : c.from) + ' → ' + esc(c.to == null || c.to === '' ? '—' : c.to);
                     }).join('; ');
                     return '<li><small class="text-muted">' + d(h.from) + ' – ' + d(h.to) + '</small> ' + (ch || esc(h.name)) + '</li>';
                 }).join('');
-                return '<strong>' + esc(m.name) + '</strong> <small class="text-muted">(' + esc(m.object) + ', ' + esc(L.since) + ' ' + d(m.since) + ')</small> &nbsp; ' + parts.join(' &middot; ')
+                return '<strong>' + esc(m.name) + '</strong> <small class="text-muted">(' + esc(m.object) + ', ' + esc(L.since) + ' ' + d(m.since) + ')</small>'
                     + (m.deleted ? ' &nbsp; <span class="label label-default"><i class="fa fa-trash"></i> ' + esc(L.deleted) + ' ' + d(m.deleted) + '</span>' : '')
                     + ' &nbsp; <small class="text-muted">' + esc(L.via) + ' ' + esc(m.via) + '</small>'
                     + (m.url && !m.deleted ? ' &nbsp; <a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(L.open) + ' <i class="fa fa-external-link"></i></a>' : '')
-                    + details(m.details)
+                    + infoTable(m)
                     + (hist ? '<div class="small" style="margin-top: 3px"><i class="fa fa-history"></i> ' + esc(L.changes) + ':<ul style="margin: 2px 0 0 18px; padding: 0">' + hist + '</ul></div>' : '');
             }).join('<br>');
         }
