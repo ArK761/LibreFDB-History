@@ -348,7 +348,8 @@ class NetBox
         $alive = []; // "object|id" of every object NetBox returned (with or without a MAC)
 
         foreach (self::list('netbox_endpoints') as $endpoint) {
-            $page = self::get($endpoint, [['limit', 500]]);
+            // 1000 per page (NetBox default max) and without config_context (NetBox renders it per device = very slow)
+            $page = self::get($endpoint, [['limit', 1000], ['exclude', 'config_context']]);
             $seenPages = [];
             while (true) {
                 foreach ($page['results'] ?? [] as $obj) {

@@ -12,6 +12,7 @@
                         box.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
                         box.textContent = ok
                             ? T.done.replace(':objects', l.objects).replace(':macs', l.macs).replace(':added', l.added).replace(':changed', l.changed).replace(':deleted', l.deleted)
+                                + (l.started_at && l.finished_at ? ' ' + Math.round((new Date(l.finished_at.replace(' ', 'T')) - new Date(l.started_at.replace(' ', 'T'))) / 1000) + ' s' : '')
                             : T.failed + ' ' + (l.message || '');
                     }).catch(function () {});
             }, 3000);
