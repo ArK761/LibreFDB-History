@@ -134,6 +134,7 @@
             list.forEach(function (d) {
                 var rows = pieces(d, h), p = C.days[d].hours[h], sm = sums(rows);
                 tot[0] += sm[0]; tot[1] += sm[1];
+                if (idx < 0) return; // whole period: only the total of this hour, no list of days
                 body2 += '<tr class="active"><td colspan="3"><strong>' + d + '</strong> '
                     + (rows === null ? '<span class="text-muted">' + T.nodata + '</span>'
                         : bar(p) + ' ' + p + ' % · <span class="text-success">online ' + dur(sm[0]) + '</span> · <span class="text-danger">offline ' + dur(sm[1]) + '</span>') + '</td></tr>';

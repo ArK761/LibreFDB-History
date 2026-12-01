@@ -423,8 +423,8 @@ class HistoryController extends Controller
                 'state' => $state,
                 'left' => round(($a - $from->getTimestamp()) / $span * 100, 3),
                 'width' => max(0.15, round(($b - $a) / $span * 100, 3)),
-                'from' => Carbon::createFromTimestamp($a)->format('d.m.Y H:i'),
-                'to' => $open ? null : Carbon::createFromTimestamp($b)->format('d.m.Y H:i'),
+                'from' => Carbon::createFromTimestamp($a, date_default_timezone_get())->format('d.m.Y H:i'),
+                'to' => $open ? null : Carbon::createFromTimestamp($b, date_default_timezone_get())->format('d.m.Y H:i'),
                 'duration' => self::words($b - $a),
             ];
 
@@ -480,7 +480,7 @@ class HistoryController extends Controller
                 'first' => Carbon::parse($firstE->first_seen)->format('d.m.Y H:i'), 'first_e' => $firstE,
                 'last' => Carbon::parse($lastE->last_seen)->format('d.m.Y H:i'), 'last_e' => $lastE,
                 'online' => (bool) $entries->firstWhere('is_online', true),
-                'since' => $since ? Carbon::createFromTimestamp($since)->format('d.m.Y H:i') : null,
+                'since' => $since ? Carbon::createFromTimestamp($since, date_default_timezone_get())->format('d.m.Y H:i') : null,
                 'nodata' => $since > $from->getTimestamp(),
             ];
             try { // name(s) of the device in NetBox (stored index)
@@ -507,7 +507,7 @@ class HistoryController extends Controller
         // seconds of [a, b) into "Y-m-d|hour" buckets
         $spread = function (int $a, int $b, array &$bucket): void {
             while ($a < $b) {
-                $t = Carbon::createFromTimestamp($a);
+                $t = Carbon::createFromTimestamp($a, date_default_timezone_get());
                 $next = min($b, $t->copy()->startOfHour()->addHour()->getTimestamp());
                 $k = $t->format('Y-m-d').'|'.$t->format('G');
                 $bucket[$k] = ($bucket[$k] ?? 0) + $next - $a;
@@ -716,8 +716,8 @@ class HistoryController extends Controller
         $offSum = array_sum(array_map(fn ($p) => $p[1] - $p[0], $off));
         $pct = fn (int $x) => $onSum + $offSum > 0 ? round($x / ($onSum + $offSum) * 100, 1) : 0;
         $fmt = function (array $p): array {
-            $a = Carbon::createFromTimestamp($p[0]);
-            $b = Carbon::createFromTimestamp($p[1]);
+            $a = Carbon::createFromTimestamp($p[0], date_default_timezone_get());
+            $b = Carbon::createFromTimestamp($p[1], date_default_timezone_get());
 
             return [
                 'day' => $a->format('d.m.Y'),
