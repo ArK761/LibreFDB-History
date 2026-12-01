@@ -56,6 +56,10 @@
                             <option value="{{ $k }}" @selected($f['new_days'] === (string) $k)>{{ $label }}</option>
                         @endforeach
                     </select>
+                    <select name="new_mode" class="form-control input-sm" style="margin-top: 3px" title="{{ $t('search.new_mode_tip') }}">
+                        <option value="">{{ $t('search.new_place') }}</option>
+                        <option value="mac" @selected(($f['new_mode'] ?? '') === 'mac')>{{ $t('search.new_mac') }}</option>
+                    </select>
                 </div>
                 <div class="col-sm-2 form-group">
                     <label>{{ $t('search.older_days') }}</label>

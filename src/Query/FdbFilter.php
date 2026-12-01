@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 class FdbFilter
 {
     public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days', 'has_vlan',
-        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not', 'netbox'];
+        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not', 'netbox', 'new_mode'];
 
     /** Apply a criterion as-is, or negated ("everything except") when the ≠ checkbox is ticked. */
     private function maybeNot(Builder $q, string $field, \Closure $criterion): void
@@ -108,7 +108,14 @@ class FdbFilter
             $q->where('is_online', 0);
         }
         if ($v['new_days'] !== '' && ctype_digit($v['new_days'])) {
-            $q->where('first_seen', '>=', (int) $v['new_days'] === 0 ? Carbon::today() : Carbon::now()->subDays((int) $v['new_days']));
+            $since = (int) $v['new_days'] === 0 ? Carbon::today() : Carbon::now()->subDays((int) $v['new_days']);
+            $q->where('first_seen', '>=', $since); // new at this place (switch + port + VLAN)
+            if ($v['new_mode'] === 'mac') {
+                // completely new MAC: never seen anywhere before
+                $q->whereNotExists(fn ($e) => $e->selectRaw('1')->from('fdb_entries AS older')
+                    ->whereColumn('older.mac_address', 'fdb_entries.mac_address')
+                    ->where('older.first_seen', '<', $since));
+            }
         }
         if ($v['older_days'] !== '' && ctype_digit($v['older_days'])) {
             $q->where('last_seen', '<', Carbon::now()->subDays((int) $v['older_days']));

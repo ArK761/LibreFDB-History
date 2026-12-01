@@ -77,6 +77,8 @@
 
 - Search filter "NetBox": all / in NetBox / not in NetBox (devices unknown to NetBox); combinable with all criteria.
 
+- Search "New (days)" mode: new at this place (switch/port/VLAN, may have been elsewhere before) or completely new MAC (never seen anywhere before).
+
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):
   87 000 FDB rows 24 s -> 3 s in tests.
