@@ -78,6 +78,14 @@ class Updater
             }
 
             $commit = self::firstEntry("$web/commits/main.atom");
+            // the Atom feed is cached by GitHub for a while; the git refs are always current (no API limit)
+            $head = self::headCommit();
+            if ($commit !== null && $head !== null && ! str_starts_with($head, basename($commit['link']))) {
+                $commit = ['link' => "$web/commit/$head", 'updated' => null, 'content' => '', 'title' => ''];
+            }
+            if ($commit === null && $head !== null) {
+                $commit = ['link' => "$web/commit/$head", 'updated' => null, 'content' => '', 'title' => ''];
+            }
             if ($commit !== null) {
                 return [
                     'type' => 'commit',
@@ -95,10 +103,25 @@ class Updater
         }
     }
 
+    /** Current commit of "main" straight from git (smart HTTP refs, read only), null if not reachable. */
+    private static function headCommit(): ?string
+    {
+        try {
+            $r = Http::timeout(8)->get('https://github.com/'.self::REPO.'.git/info/refs', ['service' => 'git-upload-pack']);
+            if ($r->successful() && preg_match('#([0-9a-f]{40}) refs/heads/main#', $r->body(), $m)) {
+                return $m[1];
+            }
+        } catch (Throwable) {
+        }
+
+        return null;
+    }
+
     /** @return array{title: string, link: string, updated: string, content: string}|null */
     private static function firstEntry(string $url): ?array
     {
-        $response = Http::timeout(8)->withHeaders(['Accept' => 'application/atom+xml'])->get($url);
+        $response = Http::timeout(8)->withHeaders(['Accept' => 'application/atom+xml', 'Cache-Control' => 'no-cache'])
+            ->get($url, ['t' => time()]); // bypass caches on the way
         if (! $response->successful()) {
             if ($response->status() === 404) {
                 return null;

@@ -45,8 +45,10 @@
         @elseif($available)
             <div class="alert alert-success">
                 <h4 style="margin-top: 0"><i class="fa fa-bell"></i> {{ $t('updates.available') }}</h4>
-                <p><strong>{{ $t('updates.changes') }}:</strong></p>
-                <pre style="white-space: pre-wrap; max-height: 200px; overflow: auto">{{ $latest['notes'] }}</pre>
+                @if($latest['notes'] !== '')
+                    <p><strong>{{ $t('updates.changes') }}:</strong></p>
+                    <pre style="white-space: pre-wrap; max-height: 200px; overflow: auto">{{ $latest['notes'] }}</pre>
+                @endif
                 <p class="small">{{ $t('updates.steps') }}</p>
                 @if($isAdmin)
                     <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=updates"
