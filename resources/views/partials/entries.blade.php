@@ -33,8 +33,10 @@
             </td>
                 <td data-col="vendor">{{ $e->vendor }}</td>
                 <td data-col="switch">
-                    {{ ($e->device_display ?? null) ?: ($e->device_sysname ?: $e->device_hostname) }}
                     @php($di = ($deviceInfo ?? [])[$e->librenms_device_id] ?? null)
+                    @php($lnms = $e->librenms_device_id && ! ($di && $di['deleted']))
+                    @if($lnms)<a href="{{ url('device/device='.$e->librenms_device_id) }}/" target="_blank" title="LibreNMS">{{ ($e->device_display ?? null) ?: ($e->device_sysname ?: $e->device_hostname) }}</a>
+                    @else{{ ($e->device_display ?? null) ?: ($e->device_sysname ?: $e->device_hostname) }}@endif
                     @if($di && $di['deleted'])
                         <span class="label label-default" title="{{ \Illuminate\Support\Carbon::parse($di['deleted'])->format('d.m.Y H:i') }}"><i class="fa fa-trash"></i> {{ $t('device.deleted') }}</span>
                     @endif
@@ -44,7 +46,8 @@
                     @if($e->device_ip && $e->device_ip !== $e->device_hostname)<br><small class="text-muted">{{ $e->device_ip }}</small>@endif
                 </td>
                 <td data-col="port">
-                    {{ $e->port_ifname }}
+                    @if($lnms && $e->librenms_port_id)<a href="{{ url('device/device='.$e->librenms_device_id.'/tab=port/port='.$e->librenms_port_id) }}/" target="_blank" title="LibreNMS">{{ $e->port_ifname }}</a>
+                    @else{{ $e->port_ifname }}@endif
                     @if($e->port_ifalias)<br><small class="text-muted">{{ $e->port_ifalias }}</small>@endif
                 </td>
                 <td data-col="vlan">{{ $e->vlan ?: '' }} @if($e->vlan_name)<small class="text-muted">{{ $e->vlan_name }}</small>@endif</td>

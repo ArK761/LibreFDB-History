@@ -159,3 +159,4 @@
 - 0.0.67 MAC story: moves shown as from → to cards (switch, port, VLAN, VLAN name, port description), changed part highlighted.
 - 0.0.68 MAC story: move cards start under the date (date + type on one line, cards below).
 - 0.0.69 MAC story: online/offline % for the shown period under the header (with bar); move labels "presun MAC switch ⇄ switch / port ⇄ port / VLAN ⇄ VLAN"; range "všetko" renamed to "celá história".
+- 0.0.70 Switch and port in result tables link to the device / port page in LibreNMS (new tab; not for deleted switches).
