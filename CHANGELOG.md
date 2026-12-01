@@ -111,6 +111,10 @@
 - MAC story: time scale with grid lines (hours / days / weeks / months by period), one-line summary (online / offline time,
   places, moves, disconnections, first seen), default period 30 days, durations in the plugin language; NetBox events
   reduced to device renamed and deleted in NetBox.
+- MAC story redesigned: big MAC with copy button, vendor and NetBox name under it; timeline across the page with events
+  on the axis; period (24 h / 7 / 30 / 90 days / 1 year / all + calendar from - to) under the timeline; expandable
+  sections ONLINE and OFFLINE (total time + every period with day, from, to, duration), moves port -> port,
+  moves switch -> switch, other changes (new VLAN on port, renamed port / switch, NetBox rename / delete).
 
 ### Changed
 - Synchronization ~8x faster for regular runs (only changed rows are written, keyset pagination):

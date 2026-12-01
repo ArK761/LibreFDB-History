@@ -329,7 +329,10 @@ class HistoryController extends Controller
         $mac = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $request->query('mac', '')));
         $range = (string) $request->query('range', '30');
         $range = array_key_exists($range, self::STORY_RANGES) ? $range : '30';
-        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null, 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
+        $cFrom = self::date($request->query('date_from'));
+        $cTo = self::date($request->query('date_to'));
+        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
+            'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => []];
         if (strlen($mac) !== 12) {
             return $data;
         }
@@ -340,6 +343,12 @@ class HistoryController extends Controller
             $from = $range === 'all'
                 ? Carbon::parse($entries->min('first_seen') ?? $now)
                 : $now->copy()->subDays((int) $range);
+            if ($cFrom || $cTo) { // calendar from - to has priority
+                $from = ($cFrom ?? Carbon::parse($entries->min('first_seen') ?? $now))->copy()->startOfDay();
+                $now = $cTo && $cTo->copy()->endOfDay()->lt(Carbon::now()) ? $cTo->copy()->endOfDay() : $now;
+                $data['to'] = $now;
+                $range = 'custom';
+            }
             $span = max(1, $now->getTimestamp() - $from->getTimestamp());
             $segments = $db->table('fdb_segments')->whereIn('fdb_entry_id', $entries->pluck('id')->all() ?: [0])
                 ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>=', $from))
@@ -368,6 +377,13 @@ class HistoryController extends Controller
             $data['events'] = self::storyEvents($db, $mac, $entries, $from, $now, $span);
             $data['ticks'] = self::storyTicks($from, $now);
             $data['summary'] = self::storySummary($entries, $segments, $data['events'], $from, $now);
+            $data['range'] = $range;
+            $data['periods'] = self::storyPeriods($entries, $segments, $from, $now);
+            try { // name(s) of the device in NetBox (stored index)
+                $data['netboxNames'] = $db->table('netbox_macs')->where('mac_address', $mac)->whereNull('valid_to')
+                    ->orderByRaw('deleted_at IS NOT NULL')->get(['name', 'url', 'deleted_at', 'tenant'])->all();
+            } catch (Throwable) {
+            }
             $data['deviceInfo'] = self::deviceInfo(new \Illuminate\Pagination\Paginator($entries->all(), max(1, $entries->count())));
         } catch (Throwable $e) {
             $data['dbError'] = $e->getMessage();
@@ -409,6 +425,79 @@ class HistoryController extends Controller
         }
 
         return $ticks;
+    }
+
+    /** Duration in words with up to 3 parts in the plugin language (e.g. "1 rok 6 mesiacov 5 dní"). */
+    private static function words(int $sec): string
+    {
+        if ($sec < 60) {
+            return $sec <= 0 ? '0' : '< 1 min';
+        }
+
+        $sec = (int) (round($sec / 60) * 60); // minutes are enough
+        return \Carbon\CarbonInterval::seconds($sec)->cascade()->locale(PluginSettings::locale())->forHumans(['parts' => 3]);
+    }
+
+    /**
+     * Online periods (union of all places, several VLANs at once count once) and the offline gaps between them,
+     * newest first: [['from' => .., 'to' => .., 'duration' => ..], ...].
+     */
+    private static function storyPeriods($entries, $segments, Carbon $from, Carbon $now): array
+    {
+        $iv = [];
+        foreach ($segments as $list) {
+            foreach ($list as $seg) {
+                if ($seg->state !== 'online') {
+                    continue;
+                }
+                $a = max(Carbon::parse($seg->started_at)->getTimestamp(), $from->getTimestamp());
+                $b = min($seg->ended_at ? Carbon::parse($seg->ended_at)->getTimestamp() : Carbon::now()->getTimestamp(), $now->getTimestamp());
+                if ($b > $a) {
+                    $iv[] = [$a, $b, $seg->ended_at === null];
+                }
+            }
+        }
+        usort($iv, fn ($x, $y) => $x[0] <=> $y[0]);
+        $on = [];
+        foreach ($iv as $i) {
+            if ($on && $i[0] <= $on[count($on) - 1][1] + 60) {
+                $on[count($on) - 1][1] = max($on[count($on) - 1][1], $i[1]);
+                $on[count($on) - 1][2] = $on[count($on) - 1][2] || $i[2];
+            } else {
+                $on[] = $i;
+            }
+        }
+        $start = max(Carbon::parse($entries->min('first_seen'))->getTimestamp(), $from->getTimestamp());
+        $off = [];
+        $cursor = $start;
+        foreach ($on as $o) {
+            if ($o[0] - $cursor > 60) {
+                $off[] = [$cursor, $o[0], false];
+            }
+            $cursor = max($cursor, $o[1]);
+        }
+        if ($now->getTimestamp() - $cursor > 60 && ! ($on && end($on)[2])) {
+            $off[] = [$cursor, $now->getTimestamp(), true];
+        }
+        $fmt = function (array $p): array {
+            $a = Carbon::createFromTimestamp($p[0]);
+            $b = Carbon::createFromTimestamp($p[1]);
+
+            return [
+                'day' => $a->format('d.m.Y'),
+                'from' => $a->format('H:i'),
+                'to' => $p[2] ? null : ($a->isSameDay($b) ? $b->format('H:i') : $b->format('d.m.Y H:i')),
+                'duration' => self::words($p[1] - $p[0]),
+                'sec' => $p[1] - $p[0],
+            ];
+        };
+
+        return [
+            'online' => array_reverse(array_map($fmt, $on)),
+            'offline' => array_reverse(array_map($fmt, $off)),
+            'online_total' => self::words(array_sum(array_map(fn ($p) => $p[1] - $p[0], $on))),
+            'offline_total' => self::words(array_sum(array_map(fn ($p) => $p[1] - $p[0], $off))),
+        ];
     }
 
     /** One-sentence summary: time online / offline in the period, places, moves, disconnections, first seen. */
@@ -458,7 +547,7 @@ class HistoryController extends Controller
             'offline' => $human(max(0, $known - $total)),
             'always' => $total >= $known - 60 && $drops === 0,
             'places' => $entries->count(),
-            'moves' => count(array_filter($events, fn ($e) => $e['type'] === 'move')),
+            'moves' => count(array_filter($events, fn ($e) => in_array($e['type'], ['move_port', 'move_sw'], true))),
             'drops' => $drops,
             'first' => $firstSeen->format('d.m.Y H:i'),
         ];
@@ -496,7 +585,9 @@ class HistoryController extends Controller
                 continue;
             }
             $prev = $sorted->slice(0, $i)->sortByDesc('last_seen')->first(); // where it was seen last before
-            $add('move', $e->first_seen, T::get('story.ev_move').': '.($prev ? $place($prev).' → ' : '').$place($e));
+            // same switch, other port = port move; other switch = switch move
+            $type = $prev && $prev->librenms_device_id === $e->librenms_device_id ? 'move_port' : 'move_sw';
+            $add($type, $e->first_seen, ($prev ? $place($prev).' → ' : '').$place($e));
         }
 
         // 2) NetBox: only what changes the meaning of the MAC - device RENAMED and DELETED in NetBox
