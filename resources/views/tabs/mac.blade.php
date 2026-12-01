@@ -49,7 +49,8 @@
                         <div>
                             <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%2300a3a3'/></svg>" style="height: 10px">
                             NetBox:
-                            @if($nb->url && ! $nb->deleted_at)<a href="{{ $nb->url }}" target="_blank" rel="noopener"><strong>{{ $nb->name }}</strong> <i class="fa fa-external-link"></i></a>
+                            @if($nb->deleted_at && ($nb->mac_removed ?? false))<a href="{{ $nb->url }}" target="_blank" rel="noopener" class="text-muted">{{ $nb->name }}</a> <span class="label label-warning"><i class="fa fa-exchange"></i> {{ $t('netbox.removed') }} {{ \Illuminate\Support\Carbon::parse($nb->deleted_at)->format('d.m.Y') }}</span>
+                            @elseif($nb->url && ! $nb->deleted_at)<a href="{{ $nb->url }}" target="_blank" rel="noopener"><strong>{{ $nb->name }}</strong> <i class="fa fa-external-link"></i></a>
                             @else<s>{{ $nb->name }}</s> <span class="label label-default"><i class="fa fa-trash"></i> {{ $t('netbox.deleted') }}</span>@endif
                             @if($nb->tenant)<span class="text-muted">· {{ $nb->tenant }}</span>@endif
                         </div>

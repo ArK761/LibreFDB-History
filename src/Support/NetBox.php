@@ -195,8 +195,10 @@ class NetBox
             ->select('object', 'object_id')->distinct()->get();
         foreach ($objects as $o) {
             $fresh = [];
+            $alive = [];
             try {
                 $obj = self::get($o->object.'/'.$o->object_id);
+                $alive["$o->object|$o->object_id"] = true;
                 $found = [];
                 self::scan($obj, '', $found, $only);
                 $d = self::describe($obj, $o->object, '');
@@ -217,7 +219,7 @@ class NetBox
             foreach ($db->table('netbox_macs')->where('object', $o->object)->where('object_id', $o->object_id)->whereNull('valid_to')->get() as $row) {
                 $current["$row->mac_address|$row->object|$row->object_id"] = $row;
             }
-            self::applyStates($fresh, $current, $now, $stats);
+            self::applyStates($fresh, $current, $now, $stats, $alive);
         }
     }
 
@@ -289,11 +291,21 @@ class NetBox
                     'to' => $old->valid_to, 'changes' => $changes];
             }
         }
-        foreach ($db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
-            ->orderByRaw('deleted_at IS NOT NULL')->orderBy('name')->get() as $row) {
+        $rows = $db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
+            ->orderByRaw('deleted_at IS NOT NULL')->orderBy('name')->get();
+        $nowMacs = []; // object|id => MACs the object has now (for "MAC removed, now has ...")
+        $removedObjs = $rows->filter(fn ($r) => $r->deleted_at && ($r->mac_removed ?? false));
+        if ($removedObjs->isNotEmpty()) {
+            foreach ($db->table('netbox_macs')->whereNull('valid_to')->whereNull('deleted_at')
+                ->whereIn('object_id', $removedObjs->pluck('object_id')->unique()->all())->get(['object', 'object_id', 'mac_address']) as $r) {
+                $nowMacs["$r->object|$r->object_id"][] = implode(':', str_split(strtoupper($r->mac_address), 2));
+            }
+        }
+        foreach ($rows as $row) {
             $match = ['object' => $row->object, 'id' => (int) $row->object_id, 'name' => $row->name, 'tenant' => $row->tenant,
                 'site' => $row->site, 'role' => $row->role, 'type' => $row->type, 'status' => $row->status,
                 'via' => $row->field, 'url' => $row->url, 'deleted' => $row->deleted_at, 'since' => $row->first_seen,
+                'removed' => $row->deleted_at && ($row->mac_removed ?? false), 'now_macs' => $nowMacs["$row->object|$row->object_id"] ?? [],
                 'checked' => $row->last_seen, // when this state was last confirmed by NetBox
                 'details' => json_decode((string) $row->details, true) ?: [],
                 'history' => $history["$row->mac_address|$row->object|$row->object_id"] ?? []];
@@ -331,6 +343,7 @@ class NetBox
         $only = self::list('netbox_mac_fields');
         $stats = ['objects' => 0, 'macs' => 0, 'added' => 0, 'changed' => 0, 'deleted' => 0];
         $fresh = []; // "mac|object|id" => state
+        $alive = []; // "object|id" of every object NetBox returned (with or without a MAC)
 
         foreach (self::list('netbox_endpoints') as $endpoint) {
             $page = self::get($endpoint, [['limit', 500]]);
@@ -342,6 +355,7 @@ class NetBox
                     // $only = name parts, e.g. ["mac"]: only fields whose name contains one of them (any case)
                     self::scan($obj, '', $found, $only);
                     $d = self::describe($obj, $endpoint, '');
+                    $alive["$d[object]|$d[id]"] = true;
                     foreach ($found as $mac => $field) {
                         $fresh["$mac|$d[object]|$d[id]"] = ['mac_address' => $mac, 'object' => $d['object'], 'object_id' => (int) $d['id'],
                             'name' => mb_substr((string) $d['name'], 0, 255), 'tenant' => $d['tenant'], 'site' => $d['site'],
@@ -366,7 +380,7 @@ class NetBox
         foreach ($db->table('netbox_macs')->whereNull('valid_to')->get() as $row) {
             $current["$row->mac_address|$row->object|$row->object_id"] = $row;
         }
-        self::applyStates($fresh, $current, $now, $stats);
+        self::applyStates($fresh, $current, $now, $stats, $alive);
         $db->table('netbox_cache')->delete(); // live answers are rebuilt with the new index
 
         return $stats;
@@ -374,10 +388,10 @@ class NetBox
 
 
     /** Write only the changes between the fresh states (from NetBox) and the current ones (plugin DB). */
-    private static function applyStates(array $fresh, array $current, Carbon $now, array &$stats): void
+    private static function applyStates(array $fresh, array $current, Carbon $now, array &$stats, array $alive = []): void
     {
         $db = DB::connection(P::DB_CONNECTION);
-        $db->transaction(function () use ($db, $now, $fresh, $current, &$stats): void {
+        $db->transaction(function () use ($db, $now, $fresh, $current, &$stats, $alive): void {
             $touch = [];
             foreach ($fresh as $key => $state) {
                 $old = $current[$key] ?? null;
@@ -415,17 +429,28 @@ class NetBox
                 }
             }
             foreach (array_chunk($touch, 1000) as $ids) {
-                $db->table('netbox_macs')->whereIn('id', $ids)->update(['last_seen' => $now, 'deleted_at' => null]);
+                $db->table('netbox_macs')->whereIn('id', $ids)->update(['last_seen' => $now, 'deleted_at' => null, 'mac_removed' => false]);
             }
             // gone from NetBox -> keep, mark deleted
+            // object still in NetBox but without this MAC -> "MAC removed from the object", not "deleted"
             $gone = [];
+            $removed = [];
             foreach ($current as $key => $row) {
+                $objAlive = isset($alive["$row->object|$row->object_id"]);
                 if (! isset($fresh[$key]) && $row->deleted_at === null) {
                     $gone[] = $row->id;
+                    if ($objAlive) {
+                        $removed[] = $row->id;
+                    }
+                } elseif (! isset($fresh[$key]) && $objAlive && ! ($row->mac_removed ?? false)) {
+                    $removed[] = $row->id; // fix older rows marked as deleted
                 }
             }
             foreach (array_chunk($gone, 1000) as $ids) {
                 $db->table('netbox_macs')->whereIn('id', $ids)->update(['deleted_at' => $now]);
+            }
+            foreach (array_chunk($removed, 1000) as $ids) {
+                $db->table('netbox_macs')->whereIn('id', $ids)->update(['mac_removed' => true]);
             }
             $stats['deleted'] += count($gone);
         });

@@ -37,6 +37,8 @@ return [
         'objects' => 'objects',
         'refresh_now' => 'Refresh NetBox index now',
         'deleted' => 'deleted in NetBox',
+        'removed' => 'MAC no longer on this object',
+        'now_has' => 'now has',
         'since' => 'since',
         'load' => 'Load from NetBox',
         'pick' => 'Tick the objects to search, then Save.',

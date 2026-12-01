@@ -111,7 +111,7 @@
     /* NetBox (read only): fill the NetBox column for the visible MACs (one request), "circle" = live detail. */
     (function () {
         var url = @js(url('plugin/librefdb-history').'?tab=search');
-        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes'), 'all_fields' => $t('netbox.all_fields'), 'src_db' => $t('netbox.src_db'), 'src_live' => $t('netbox.src_live')]);
+        var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'removed' => $t('netbox.removed'), 'now_has' => $t('netbox.now_has'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes'), 'all_fields' => $t('netbox.all_fields'), 'src_db' => $t('netbox.src_db'), 'src_live' => $t('netbox.src_live')]);
         var F = @js(\ArK761\LibreFdbHistory\Support\T::fields());
         var COLS = @js(array_values(array_filter(array_map('trim', explode(',', (string) ($settings['netbox_columns'] ?? 'tenant'))))));
         function attr(m, k) { return ['tenant', 'site', 'role', 'type', 'status', 'field'].indexOf(k) >= 0 ? (k === 'field' ? m.via : m[k]) : (m.details || {})[k]; }
@@ -156,10 +156,16 @@
             });
             return names.length ? '<br><small class="text-muted"><i class="fa fa-pencil"></i> ' + esc(L.former) + ': ' + names.slice(0, 2).map(esc).join(', ') + '</small>' : '';
         }
+        // object still exists in NetBox, only this MAC is no longer on it
+        function removedLabel(m) {
+            return '<span class="label label-warning" title="' + esc(L.removed + ' ' + d(m.deleted) + (m.now_macs && m.now_macs.length ? '\n' + L.now_has + ': ' + m.now_macs.join(', ') : '')) + '"><i class="fa fa-exchange"></i> ' + esc(L.removed) + '</span>'
+                + (m.now_macs && m.now_macs.length ? '<br><small class="text-muted">' + esc(L.now_has) + ': ' + m.now_macs.map(esc).join(', ') + '</small>' : '');
+        }
         function short(list) {
             if (!list || !list.length) return '<span class="text-muted">—</span>';
             return list.map(function (m) {
-                var name = m.url && !m.deleted ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
+                var name = m.url && (!m.deleted || m.removed) ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
+                if (m.removed) return '<span class="text-muted">' + name + '</span> ' + removedLabel(m) + formerNames(m);
                 return (m.deleted ? '<s class="text-muted">' + name + '</s> <span class="label label-default" title="' + esc(L.deleted) + ' ' + d(m.deleted) + '"><i class="fa fa-trash"></i></span>' : name)
                     + formerNames(m);
             }).join('<br>');
@@ -174,8 +180,8 @@
                     return '<li><small class="text-muted">' + d(h.from) + ' – ' + d(h.to) + '</small> ' + (ch || esc(h.name)) + '</li>';
                 }).join('');
                 return '<strong>' + esc(m.name) + '</strong>'
-                    + (m.deleted ? ' &nbsp; <span class="label label-default"><i class="fa fa-trash"></i> ' + esc(L.deleted) + ' ' + d(m.deleted) + '</span>' : '')
-                    + (m.url && !m.deleted ? ' &nbsp; <a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(L.open) + ' <i class="fa fa-external-link"></i></a>' : '')
+                    + (m.removed ? ' &nbsp; ' + removedLabel(m) : (m.deleted ? ' &nbsp; <span class="label label-default"><i class="fa fa-trash"></i> ' + esc(L.deleted) + ' ' + d(m.deleted) + '</span>' : ''))
+                    + (m.url && (!m.deleted || m.removed) ? ' &nbsp; <a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(L.open) + ' <i class="fa fa-external-link"></i></a>' : '')
                     + infoTable(m);
             }).join('<br>');
         }

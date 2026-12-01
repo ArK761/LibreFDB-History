@@ -468,7 +468,7 @@ class HistoryController extends Controller
             ];
             try { // name(s) of the device in NetBox (stored index)
                 $data['netboxNames'] = $db->table('netbox_macs')->where('mac_address', $mac)->whereNull('valid_to')
-                    ->orderByRaw('deleted_at IS NOT NULL')->get(['name', 'url', 'deleted_at', 'tenant'])->all();
+                    ->orderByRaw('deleted_at IS NOT NULL')->get()->all();
             } catch (Throwable) {
             }
             $data['deviceInfo'] = self::deviceInfo(new \Illuminate\Pagination\Paginator($entries->all(), max(1, $entries->count())));
@@ -712,7 +712,7 @@ class HistoryController extends Controller
                         $add('netbox', $st->first_seen, 'NetBox: '.T::get('story.ev_nb_rename').': '.$list[$i - 1]->name.' → '.$st->name);
                     }
                     if ($st->deleted_at && $st->valid_to === null) {
-                        $add('netbox', $st->deleted_at, 'NetBox: '.$st->name.' – '.T::get('netbox.deleted'));
+                        $add('netbox', $st->deleted_at, 'NetBox: '.$st->name.' – '.T::get(($st->mac_removed ?? false) ? 'netbox.removed' : 'netbox.deleted'));
                     }
                 }
             }

@@ -37,6 +37,8 @@ return [
         'objects' => 'objektov',
         'refresh_now' => 'Obnoviť index NetBoxu teraz',
         'deleted' => 'zmazané v NetBoxe',
+        'removed' => 'MAC už nie je na tomto objekte',
+        'now_has' => 'teraz má',
         'since' => 'od',
         'load' => 'Načítať z NetBoxu',
         'pick' => 'Zaškrtni objekty, ktoré sa majú prehľadávať, potom Ulož.',
