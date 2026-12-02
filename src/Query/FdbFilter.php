@@ -12,7 +12,8 @@ use Illuminate\Support\Carbon;
 class FdbFilter
 {
     public const FIELDS = ['mac', 'vendor', 'switch', 'port', 'vlan_in', 'vlan_out', 'state', 'new_days', 'older_days', 'has_vlan',
-        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not', 'netbox', 'new_mode', 'new_from', 'new_to'];
+        'mac_not', 'vendor_not', 'switch_not', 'port_not', 'vlan_in_not', 'netbox', 'new_mode', 'new_from', 'new_to',
+        'nbname', 'nbname_not'];
 
     /** Apply a criterion as-is, or negated ("everything except") when the ≠ checkbox is ticked. */
     private function maybeNot(Builder $q, string $field, \Closure $criterion): void
@@ -98,6 +99,13 @@ class FdbFilter
                 ->whereColumn('netbox_macs.mac_address', 'fdb_entries.mac_address')
                 ->whereNull('netbox_macs.valid_to')->whereNull('netbox_macs.deleted_at');
             $v['netbox'] === 'yes' ? $q->whereExists($exists) : $q->whereNotExists($exists);
+        }
+        if ($v['nbname'] !== '') {
+            // name of the NetBox object of the MAC (current and older names, also deleted ones), * = any characters
+            $like = '%'.str_replace(['\\', '%', '_', '*'], ['\\\\', '\\%', '\\_', '%'], mb_strtolower($v['nbname'])).'%';
+            $this->maybeNot($q, 'nbname', fn ($w) => $w->whereExists(fn ($e) => $e->selectRaw('1')->from('netbox_macs')
+                ->whereColumn('netbox_macs.mac_address', 'fdb_entries.mac_address')
+                ->whereRaw('LOWER(netbox_macs.name) LIKE ?', [$like])));
         }
         if ($v['has_vlan'] === '1') {
             $q->where('vlan', '>', 0); // hide MACs without VLAN

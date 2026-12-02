@@ -19,6 +19,22 @@
                 <div class="input-group" style="display: inline-table; width: 260px; vertical-align: middle"><input name="mac" value="{{ $macText }}" class="form-control librefdb-suggest librefdb-mac-go" data-suggest="mac" autocomplete="off" placeholder="00:11:22:33:44:55"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                 <button type="submit" class="btn btn-primary"><i class="fa fa-history"></i> {{ $t('story.show') }}</button>
             </form>
+            @if($netboxOn ?? false)
+                <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline" style="margin-bottom: 8px">
+                    <input type="hidden" name="tab" value="mac">
+                    <div class="input-group" style="display: inline-table; width: 260px; vertical-align: middle"><input name="nbname" value="{{ $nbname ?? '' }}" class="form-control librefdb-suggest librefdb-nb-go" data-suggest="nbname" autocomplete="off" placeholder="{{ $t('netbox.name_field') }}"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                    <button type="submit" class="btn btn-default"><i class="fa fa-cube"></i> {{ $t('story.show') }}</button>
+                </form>
+                @if(! empty($nbChoices))
+                    <div class="alert alert-info">{{ $t('story.nb_choose', ['name' => $nbname]) }}
+                        @foreach($nbChoices as $m)
+                            <br><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $m }}"><code>{{ strtoupper(implode(':', str_split($m, 2))) }}</code></a>
+                        @endforeach
+                    </div>
+                @elseif(($nbname ?? '') !== '' && strlen($mac) !== 12)
+                    <div class="alert alert-warning">{{ $t('story.nb_none', ['name' => $nbname]) }}</div>
+                @endif
+            @endif
             @if($dbError)<div class="alert alert-danger">{{ $dbError }}</div>
             @elseif(strlen($mac) !== 12)<p class="text-muted">{{ $t('story.intro') }}</p>
             @else<div class="alert alert-warning">{{ $t('search.nothing') }}</div>@endif
@@ -61,6 +77,13 @@
                     <div class="input-group input-group-sm" style="display: inline-table; width: 210px; vertical-align: middle"><input name="mac" value="{{ $macText }}" class="form-control librefdb-suggest librefdb-mac-go" data-suggest="mac" autocomplete="off"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                     <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-search"></i></button>
                 </form>
+                @if($netboxOn ?? false)
+                    <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline" style="margin-top: 4px">
+                        <input type="hidden" name="tab" value="mac">
+                        <div class="input-group input-group-sm" style="display: inline-table; width: 210px; vertical-align: middle"><input name="nbname" class="form-control librefdb-suggest librefdb-nb-go" data-suggest="nbname" autocomplete="off" placeholder="{{ $t('netbox.name_field') }}"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                        <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-cube"></i></button>
+                    </form>
+                @endif
             </div>
 
             {{-- timeline across the whole width, events on the axis --}}
@@ -217,6 +240,10 @@
     // picking a MAC from the suggestions opens its story right away
     document.querySelectorAll('.librefdb-mac-go').forEach(function (i) {
         i.addEventListener('change', function () { if (i.value.replace(/[^0-9a-f]/gi, '').length === 12) i.form.submit(); });
+    });
+    // picking a NetBox name from the suggestions opens it right away
+    document.querySelectorAll('.librefdb-nb-go').forEach(function (i) {
+        i.addEventListener('change', function () { if (i.value.trim() !== '') i.form.submit(); });
     });
     // click a marker on the axis -> open its section below, scroll to it and highlight it
     document.addEventListener('click', function (ev) {

@@ -43,7 +43,7 @@ class HistoryController extends Controller
         }
 
         // predictive search suggestions (switch / port / vendor) from the plugin DB
-        if (in_array($request->query('suggest'), ['switch', 'port', 'vendor', 'mac', 'vlan'], true)) {
+        if (in_array($request->query('suggest'), ['switch', 'port', 'vendor', 'mac', 'vlan', 'nbname'], true)) {
             return response()->json($this->suggest($request->query('suggest'), (string) $request->query('q', ''), (string) $request->query('switch', '')));
         }
 
@@ -348,11 +348,24 @@ class HistoryController extends Controller
     private function macStory(Request $request): array
     {
         $mac = strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $request->query('mac', '')));
+        $nbname = trim((string) $request->query('nbname', ''));
+        $nbChoices = [];
+        if ($nbname !== '' && strlen($mac) !== 12) { // NetBox name -> its MAC (several MACs = choose one)
+            try {
+                $nbChoices = DB::connection(P::DB_CONNECTION)->table('netbox_macs')->where('name', $nbname)
+                    ->groupBy('mac_address')->orderByRaw('MIN(CASE WHEN valid_to IS NULL AND deleted_at IS NULL THEN 0 ELSE 1 END)')
+                    ->limit(50)->pluck('mac_address')->all();
+            } catch (Throwable) {
+            }
+            if (count($nbChoices) === 1) {
+                $mac = $nbChoices[0];
+            }
+        }
         $range = (string) $request->query('range', '30');
         $range = array_key_exists($range, self::STORY_RANGES) ? $range : '30';
         $cFrom = self::date($request->query('date_from'));
         $cTo = self::date($request->query('date_to'));
-        $data = ['mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
+        $data = ['nbname' => $nbname, 'nbChoices' => count($nbChoices) > 1 ? $nbChoices : [], 'mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
             'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => [], 'head' => null, 'clock' => null];
         if (strlen($mac) !== 12) {
             return $data;
@@ -1066,6 +1079,16 @@ class HistoryController extends Controller
         };
 
         try {
+            if ($field === 'nbname') { // names of NetBox objects from the stored index (current first, then older / deleted)
+                foreach ($db->table('netbox_macs')->when($q !== '', fn ($w) => $w->whereRaw('LOWER(name) LIKE ?', [$like]))
+                    ->groupBy('name')->orderByRaw('MIN(CASE WHEN valid_to IS NULL AND deleted_at IS NULL THEN 0 ELSE 1 END)')->orderBy('name')
+                    ->limit($limit)->select('name', $db->raw('COUNT(DISTINCT mac_address) AS macs'),
+                        $db->raw('MIN(CASE WHEN valid_to IS NULL AND deleted_at IS NULL THEN 0 ELSE 1 END) AS old'))->get() as $n) {
+                    $add($n->name, '  ('.$n->macs.' MAC'.($n->old ? ', '.T::get('device.former') : '').')');
+                }
+
+                return array_values($out);
+            }
             if ($field === 'mac') {
                 $hex = strtolower(preg_replace('/[^0-9a-fA-F]/', '', $q));
                 foreach ($db->table('fdb_entries')->when($hex !== '', fn ($w) => $w->where('mac_address', 'like', "%$hex%"))
