@@ -580,16 +580,22 @@ class HistoryController extends Controller
         $labels = [];
         $placeDay = []; // index => [day => sec]
         $placeFirst = []; // index => [day => first online timestamp that day]
+        $placeLast = []; // index => [day => last online timestamp that day]
+        $placeMeta = []; // index => switch / port / description / VLAN
         $placePort = []; // index => LibreNMS port id (renames of the port)
         foreach ($entries as $e) {
             $buck = [];
             $first = [];
+            $last = [];
             foreach ($onlineOf[$e->id] ?? [] as [$a, $b]) {
                 if ($b > max($a, $start)) {
                     $spread(max($a, $start), $b, $buck);
-                    for ($t = max($a, $start); $t < $b; $t = Carbon::createFromTimestamp($t, date_default_timezone_get())->startOfDay()->addDay()->getTimestamp()) {
-                        $day = Carbon::createFromTimestamp($t, date_default_timezone_get())->format('Y-m-d');
+                    for ($t = max($a, $start); $t < $b; $t = $dayEnd) {
+                        $c = Carbon::createFromTimestamp($t, date_default_timezone_get());
+                        $day = $c->format('Y-m-d');
+                        $dayEnd = $c->copy()->startOfDay()->addDay()->getTimestamp();
                         $first[$day] = min($first[$day] ?? PHP_INT_MAX, $t);
+                        $last[$day] = max($last[$day] ?? 0, min($b, $dayEnd));
                     }
                 }
             }
@@ -601,7 +607,11 @@ class HistoryController extends Controller
                     $placeDay[$i][$day] = ($placeDay[$i][$day] ?? 0) + $sec;
                 }
                 $placeFirst[$i] = $first;
+                $placeLast[$i] = $last;
                 $placePort[$i] = $e->librenms_port_id;
+                $placeMeta[$i] = ['sw' => $e->device_display ?: ($e->device_sysname ?: $e->device_hostname), 'dev' => (int) $e->librenms_device_id,
+                    'port' => $e->port_ifname, 'pk' => (string) $e->port_key, 'alias' => (string) $e->port_ifalias, 'vlan' => $e->vlan ?: '—',
+                    'vname' => (string) ($e->vlan_name ?? ''), 'vgroup' => (string) ($e->vlan_group ?? '')];
             }
         }
         $pct = fn ($on, $tot) => $tot > 0 ? round(min(1, $on / $tot) * 100, 1) : null;
@@ -613,7 +623,7 @@ class HistoryController extends Controller
             $days[$day]['o'][(int) $h] = ($days[$day]['o'][(int) $h] ?? 0) + ($online[$k] ?? 0);
         }
         ksort($days);
-        $view = function (array $t, array $o, array $placeSec, array $placeStart = []) use ($pct, $labels): array {
+        $view = function (array $t, array $o, array $placeSec, array $placeStart = [], array $placeEnd = []) use ($pct, $labels): array {
             $hours = [];
             for ($h = 0; $h < 24; $h++) {
                 $hours[] = $pct($o[$h] ?? 0, $t[$h] ?? 0);
@@ -623,7 +633,7 @@ class HistoryController extends Controller
             foreach ($placeSec as $i => $sec) {
                 if ($sec > 0) {
                     $places[] = ['i' => $i, 'label' => $labels[$i], 'pct' => round($sec / $sum * 100, 1), 'duration' => self::words((int) $sec),
-                        'start' => $placeStart[$i] ?? null];
+                        'start' => $placeStart[$i] ?? null, 'end' => $placeEnd[$i] ?? null];
                 }
             }
             usort($places, fn ($x, $y) => ($x['start'] ?? PHP_INT_MAX) <=> ($y['start'] ?? PHP_INT_MAX)); // in the order they happened
@@ -640,15 +650,18 @@ class HistoryController extends Controller
             }
             $ps = [];
             $st = [];
+            $en = [];
             foreach ($placeDay as $i => $byDay) {
                 $ps[$i] = $byDay[$day] ?? 0;
                 $st[$i] = $placeFirst[$i][$day] ?? null;
+                $en[$i] = $placeLast[$i][$day] ?? null;
             }
-            $out['days'][Carbon::parse($day)->format('d.m.Y')] = $view($d['t'], $d['o'], $ps, $st)
+            $out['days'][Carbon::parse($day)->format('d.m.Y')] = $view($d['t'], $d['o'], $ps, $st, $en)
                 + ['ts' => Carbon::parse($day)->startOfDay()->getTimestamp()];
         }
         $out['all'] = $view($allT, $allO, array_map(fn ($byDay) => array_sum($byDay), $placeDay),
-            array_map(fn ($f) => $f ? min($f) : null, $placeFirst));
+            array_map(fn ($f) => $f ? min($f) : null, $placeFirst), array_map(fn ($f) => $f ? max($f) : null, $placeLast));
+        $out['meta'] = $placeMeta;
         // renames of the places' ports in LibreNMS (shown under the place in the pie list)
         $out['portRen'] = [];
         try {
@@ -658,7 +671,8 @@ class HistoryController extends Controller
                 $list = ($byPort[$pid] ?? collect())->values();
                 for ($k = 1; $k < count($list); $k++) {
                     $out['portRen'][$i][] = [Carbon::parse($list[$k]->valid_from)->getTimestamp(),
-                        trim($list[$k - 1]->ifname.' '.$list[$k - 1]->ifalias).' → '.trim($list[$k]->ifname.' '.$list[$k]->ifalias)];
+                        trim($list[$k - 1]->ifname.' '.$list[$k - 1]->ifalias).' → '.trim($list[$k]->ifname.' '.$list[$k]->ifalias),
+                        (string) $list[$k - 1]->ifalias, (string) $list[$k]->ifalias, (string) $list[$k - 1]->ifname, (string) $list[$k]->ifname];
                 }
             }
         } catch (Throwable) {
