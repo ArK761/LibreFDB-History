@@ -196,6 +196,7 @@ return [
         'now' => 'now',
         'not_there' => 'not there yet',
         'mv_from' => 'from',
+        'port_renamed' => 'port renamed',
         'nb_choose' => 'MACs of NetBox object ":name":',
         'has_data' => 'has data',
         'no_data' => 'no data',

@@ -34,7 +34,7 @@
 </div>
 <script>
     (function () {
-        var C = @js($clock), T = @js(['all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'online' => 'online', 'offline' => 'offline']);
+        var C = @js($clock), T = @js(['all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'port_renamed' => $t('story.port_renamed'), 'online' => 'online', 'offline' => 'offline']);
         if (!C) return;
         // 0 % red ... 100 % green, one colour per 10 %
         var STEPS = ['#c0392b', '#d9534f', '#e8743b', '#f0973c', '#f5b843', '#f2d74e', '#c9d84f', '#9bcb55', '#6cbb5a', '#45a64f', '#2e8b3e'];
@@ -77,7 +77,7 @@
                 var d0 = C.days[days[idx]].ts;
                 (C.nb || []).filter(function (n) { return n[0] >= d0 && n[0] < d0 + 86400; }).forEach(function (n) {
                     var hh = Math.floor((n[0] - d0) / 3600), q = pt(115, hh * 15 + 7.5);
-                    dial.appendChild(el('circle', {cx: q[0], cy: q[1], r: 4, fill: '#8e44ad'}, n[1] + '  ' + n[2]));
+                    dial.appendChild(el('circle', {cx: q[0], cy: q[1], r: 4, fill: n[2].indexOf('NetBox') === 0 ? '#8e44ad' : '#777'}, n[1] + '  ' + n[2]));
                     var line = document.createElement('div'); line.textContent = '◆ ' + hm(n[0]) + '  ' + n[2]; nbBox.appendChild(line);
                 });
             }
@@ -100,11 +100,20 @@
                     if (a2 - a1 > 0.2) pie.appendChild(el('path', {d: sector(0.01, 108, a1, a2), fill: color, stroke: '#fff', 'stroke-width': 1.5}, title));
                 }
                 var tr = document.createElement('tr');
-                tr.innerHTML = '<td><span class="librefdb-legend" style="background:' + color + '"></span></td><td></td><td class="text-right"><strong>' + pl.pct + ' %</strong></td><td class="text-muted">' + pl.duration + '</td>';
-                tr.children[1].textContent = pl.label; tab.appendChild(tr);
+                tr.innerHTML = '<td><span class="librefdb-legend" style="background:' + color + '"></span></td><td class="text-muted"></td><td></td><td class="text-right"><strong>' + pl.pct + ' %</strong></td><td class="text-muted">' + pl.duration + '</td>';
+                tr.children[1].textContent = pl.start ? (idx < 0 ? dmy(pl.start) + ' ' : '') + hm(pl.start) : '';
+                tr.children[2].textContent = pl.label;
+                // port of this place renamed in the shown day / period
+                var lo = idx < 0 ? C.known[0] : C.days[days[idx]].ts, hi = idx < 0 ? C.known[1] : lo + 86400;
+                ((C.portRen || {})[pl.i] || []).filter(function (r) { return r[0] >= lo && r[0] < hi; }).forEach(function (r) {
+                    var sm = document.createElement('div'); sm.className = 'small text-muted';
+                    sm.textContent = '✎ ' + hm(r[0]) + ' ' + T.port_renamed + ': ' + r[1]; tr.children[2].appendChild(sm);
+                });
+                tab.appendChild(tr);
             });
         }
         // time (server time zone) of a unix timestamp as HH:MM
+        function dmy(ts) { var d = new Date((ts + C.tz) * 1000); return pad(d.getUTCDate()) + '.' + pad(d.getUTCMonth() + 1) + '.'; }
         function hm(ts) { var d = new Date((ts + C.tz) * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
         function bar(p) { return '<span class="librefdb-legend" style="width: 60px; background: linear-gradient(90deg,' + STEPS[Math.round(p / 10)] + ' ' + p + '%, rgba(0,0,0,.07) ' + p + '%)"></span>'; }
         // detail of a clicked hour: one day = online / offline pieces with places, whole period = the hour on every day

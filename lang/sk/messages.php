@@ -196,6 +196,7 @@ return [
         'now' => 'teraz',
         'not_there' => 'ešte tam nebola',
         'mv_from' => 'odkiaľ',
+        'port_renamed' => 'zmena názvu portu',
         'nb_choose' => 'MAC NetBox objektu „:name“:',
         'has_data' => 'má dáta',
         'no_data' => 'nemá dáta',
