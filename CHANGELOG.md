@@ -195,3 +195,4 @@
 - 0.0.103 Circular view: places listed in the order they happened (with the time the MAC appeared there), port renames shown under the place and in the day list on the dial.
 - 0.0.104 Circular view: places as a time-ordered tree (switch → port + description → VLAN) with ▲ switch / port moves, + VLAN changes and ✎ port description changes; double pie (inner ring switches, outer ring VLANs in shades of their switch), click a slice = highlight in the tree.
 - 0.0.105 Under the dial only NetBox changes (port description changes stay in the place tree).
+- 0.0.106 NetBox quick check can also search BY MAC (MACs not in NetBox yet, incl. completely new MACs) with excluded VLANs (e.g. hotspot); only objects really containing the MAC are taken; found ones continue by ID. MAC page shows the NetBox state (refresh running / watched / up to date, last check, index time, next refresh). NetBox changes under the dial on one line.

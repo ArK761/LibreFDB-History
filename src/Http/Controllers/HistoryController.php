@@ -145,6 +145,7 @@ class HistoryController extends Controller
             try {
                 $data['netboxSync'] = DB::connection(P::DB_CONNECTION)->table('netbox_syncs')->orderByDesc('id')->first();
                 $data['netboxWatching'] = DB::connection(P::DB_CONNECTION)->table('netbox_watch')->count();
+                $data['netboxWatchingMac'] = DB::connection(P::DB_CONNECTION)->table('netbox_watch_mac')->count();
                 $data['netboxWatchLast'] = \Illuminate\Support\Facades\Cache::get(\ArK761\LibreFdbHistory\Console\NetboxWatchCommand::LAST);
             } catch (Throwable) {
                 $data['netboxSync'] = null;
@@ -374,7 +375,7 @@ class HistoryController extends Controller
         $cFrom = self::date($request->query('date_from'));
         $cTo = self::date($request->query('date_to'));
         $data = ['nbname' => $nbname, 'nbChoices' => $nbChoices, 'mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
-            'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => [], 'head' => null, 'clock' => null];
+            'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => [], 'head' => null, 'clock' => null, 'nbState' => null];
         if (strlen($mac) !== 12) {
             return $data;
         }
@@ -525,6 +526,7 @@ class HistoryController extends Controller
             } catch (Throwable) {
             }
             $data['deviceInfo'] = self::deviceInfo(new \Illuminate\Pagination\Paginator($entries->all(), max(1, $entries->count())));
+            $data['nbState'] = self::nbState($db, $mac);
         } catch (Throwable $e) {
             $data['dbError'] = $e->getMessage();
         }
@@ -695,6 +697,32 @@ class HistoryController extends Controller
         $out['range'] = $days ? Carbon::parse(array_key_first($days))->format('d.m.Y').' – '.Carbon::parse(array_key_last($days))->format('d.m.Y') : '';
 
         return $out;
+    }
+
+    /** NetBox state of one MAC for the MAC page: quick check running for it? full refresh running / last / next. */
+    private static function nbState($db, string $mac): ?array
+    {
+        if (! NetBox::enabled()) {
+            return null;
+        }
+        try {
+            $last = $db->table('netbox_syncs')->where('status', 'ok')->orderByDesc('id')->value('started_at');
+            $every = max(5, (int) PluginSettings::get('netbox_refresh'));
+            $w = \Illuminate\Support\Facades\Cache::get(\ArK761\LibreFdbHistory\Console\NetboxWatchCommand::LAST);
+
+            return [
+                'running' => Background::status(self::netboxLog())['running'] || $db->table('netbox_syncs')->where('status', 'running')
+                    ->where('started_at', '>=', Carbon::now()->subHour())->exists(),
+                'by_id' => $db->table('netbox_watch')->where('mac_address', $mac)->exists(),
+                'by_mac' => $db->table('netbox_watch_mac')->where('mac_address', $mac)->exists(),
+                'every' => (int) PluginSettings::get('netbox_watch'),
+                'checked' => $w['at'] ?? null ? Carbon::parse($w['at'])->format('H:i') : null,
+                'index' => $last ? Carbon::parse($last)->format('d.m.Y H:i') : null,
+                'next' => $last ? Carbon::parse($last)->addMinutes($every)->format('H:i') : null,
+            ];
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** Scale of the time axis: hours / days / weeks / months depending on the shown period. */

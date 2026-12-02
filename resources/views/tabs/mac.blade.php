@@ -62,6 +62,17 @@
                         <strong class="text-danger">{{ $pOff }} % offline</strong> ({{ $periods['offline_total'] ?? '0' }})
                         <div class="librefdb-pct"><span class="on" style="width: {{ $pOn }}%"></span><span class="off" style="width: {{ $pOff }}%"></span></div>
                     </div>
+                    @if($nbState)
+                        <div class="small" style="margin-top: 3px">
+                            @if($nbState['running'])<span class="text-info"><i class="fa fa-refresh fa-spin"></i> {{ $t('netbox.st_running') }}</span>
+                            @elseif($nbState['by_id'] || $nbState['by_mac'])<span class="text-warning"><i class="fa fa-eye"></i> {{ $t($nbState['by_mac'] ? 'netbox.st_watch_mac' : 'netbox.st_watch', ['min' => $nbState['every']]) }}</span>
+                                @if($nbState['checked'])<span class="text-muted">· {{ $t('netbox.watch_last') }} {{ $nbState['checked'] }}</span>@endif
+                                @if($nbState['next'])<span class="text-muted">· {{ $t('netbox.st_until', ['time' => $nbState['next']]) }}</span>@endif
+                            @else<span class="text-success"><i class="fa fa-check"></i> {{ $t('netbox.st_ok') }}</span>@endif
+                            @if($nbState['index'])<span class="text-muted">· NetBox index {{ $nbState['index'] }}@if($nbState['next']), {{ $t('netbox.st_next') }} ~{{ $nbState['next'] }}@endif</span>@endif
+                            @if(! $netboxNames)<span class="text-muted">· {{ $t('netbox.not_in') }}</span>@endif
+                        </div>
+                    @endif
                     @foreach($netboxNames as $nb)
                         <div>
                             <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%2300a3a3'/></svg>" style="height: 10px">

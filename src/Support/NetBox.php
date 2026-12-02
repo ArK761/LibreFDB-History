@@ -188,12 +188,71 @@ class NetBox
     public static function refreshObjects(array $macs): array
     {
         $db = DB::connection(P::DB_CONNECTION);
+        $objects = $db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
+            ->select('object', 'object_id')->distinct()->get();
+
+        return self::refreshObjectList($objects->all());
+    }
+
+    /**
+     * Search NetBox BY MAC (GET only) for MACs not in the index yet: in the endpoints + fields where the index already
+     * found MACs (custom fields "cf_<name>__ie", top-level fields) and on interfaces. Found objects go into the index.
+     *
+     * @return array{found: int, added: int, changed: int, deleted: int}
+     */
+    public static function searchByMac(array $macs): array
+    {
+        $db = DB::connection(P::DB_CONNECTION);
+        $hits = []; // "object|id" => object
+        $only = self::list('netbox_mac_fields');
+        $pairs = $db->table('netbox_macs')->whereNull('valid_to')->select('object', 'field')->distinct()->get();
+        foreach (array_chunk($macs, 25) as $chunk) {
+            foreach ($pairs as $p) {
+                if (str_starts_with($p->field, 'cf: ') && preg_match('/^[A-Za-z0-9_]+$/', $name = substr($p->field, 4))) {
+                    $param = 'cf_'.$name.'__ie';
+                } elseif (preg_match('/^[A-Za-z0-9_]+$/', $p->field)) {
+                    $param = $p->field; // top-level field, e.g. mac_address
+                } else {
+                    continue; // nested field - no filter for it
+                }
+                $query = [['limit', 100], ['exclude', 'config_context']];
+                foreach ($chunk as $m) {
+                    $query[] = [$param, self::colon($m)];
+                }
+                try {
+                    foreach (self::get($p->object, $query)['results'] ?? [] as $o) {
+                        // safety: a NetBox that ignores an unknown filter returns everything -> keep only objects that
+                        // really contain one of the searched MACs (in the searched fields)
+                        $found = [];
+                        self::scan($o, '', $found, $only);
+                        if (array_intersect(array_keys($found), $chunk)) {
+                            $hits[$p->object.'|'.$o['id']] = (object) ['object' => $p->object, 'object_id' => (int) $o['id']];
+                        }
+                    }
+                } catch (RuntimeException) {
+                    // this endpoint does not know the filter - skip
+                }
+            }
+            if (PluginSettings::get('netbox_interfaces')) {
+                foreach (self::query($chunk) as $list) {
+                    foreach ($list as $m) {
+                        $hits[$m['object'].'|'.$m['id']] = (object) ['object' => $m['object'], 'object_id' => (int) $m['id']];
+                    }
+                }
+            }
+        }
+
+        return ['found' => count($hits)] + self::refreshObjectList(array_values($hits));
+    }
+
+    /** Re-read the given NetBox objects by ID (GET only) and write only the changes into the index. */
+    private static function refreshObjectList(array $objects): array
+    {
+        $db = DB::connection(P::DB_CONNECTION);
         $only = self::list('netbox_mac_fields');
         self::purgeForeignFields($only);
         $now = Carbon::now();
         $stats = ['added' => 0, 'changed' => 0, 'deleted' => 0];
-        $objects = $db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')
-            ->select('object', 'object_id')->distinct()->get();
         foreach ($objects as $o) {
             $fresh = [];
             $alive = [];

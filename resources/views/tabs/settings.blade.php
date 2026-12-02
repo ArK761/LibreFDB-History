@@ -23,7 +23,7 @@
 @elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
 @elseif($status === 'error')
-    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'skip_port_alias' => $t('settings.skip_port_alias'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl'), 'netbox_vlans' => $t('netbox.vlans'), 'netbox_watch' => $t('netbox.watch'), 'netbox_watch_on' => $t('netbox.watch_on')]; @endphp
+    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'skip_port_alias' => $t('settings.skip_port_alias'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl'), 'netbox_vlans' => $t('netbox.vlans'), 'netbox_watch' => $t('netbox.watch'), 'netbox_watch_on' => $t('netbox.watch_on'), 'netbox_watch_mac' => $t('netbox.watch_mac_on'), 'netbox_watch_mac_skip' => $t('netbox.watch_mac_skip')]; @endphp
     <div class="alert alert-danger">
         {{ $t('settings.error') }}
         @if($rejected)
@@ -310,14 +310,26 @@
                             <span class="text-muted small">{{ $t('netbox.watch_on') }}:</span>
                             <input type="hidden" name="netbox_watch_on[]" value="">
                             @php $wOn = explode(',', (string) $settings['netbox_watch_on']); @endphp
-                            @foreach(['move_sw', 'move_port', 'vlan', 'port_name', 'switch_name'] as $w)
+                            @foreach(['move_sw', 'move_port', 'vlan', 'port_name', 'switch_name', 'new_mac'] as $w)
                                 <div class="checkbox" style="margin: 2px 0"><label><input type="checkbox" name="netbox_watch_on[]" value="{{ $w }}" @checked(in_array($w, $wOn, true))> {{ $t('netbox.w_'.$w) }}</label></div>
                             @endforeach
+                        </div>
+                        <div style="margin-top: 6px">
+                            <select name="netbox_watch_mac" class="form-control" style="max-width: 320px">
+                                <option value="0" @selected((int) $settings['netbox_watch_mac'] === 0)>{{ $t('netbox.watch_mac_off') }}</option>
+                                <option value="1" @selected((int) $settings['netbox_watch_mac'] === 1)>{{ $t('netbox.watch_mac_on') }}</option>
+                            </select>
+                            <div class="input-group" style="max-width: 320px; margin-top: 4px">
+                                <span class="input-group-addon">{{ $t('netbox.watch_mac_skip') }}</span>
+                                <input name="netbox_watch_mac_skip" value="{{ $settings['netbox_watch_mac_skip'] }}" class="form-control librefdb-suggest" data-suggest="vlan" autocomplete="off" placeholder="422, 900-910">
+                                <span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span>
+                            </div>
                         </div>
                         <span class="help-block">
                             {{ $t('netbox.watch_help') }}
                             @if((int) $settings['netbox_watch'] > 0)
                                 <br><i class="fa fa-eye"></i> {{ $t('netbox.watching', ['count' => $netboxWatching ?? 0]) }}
+                                @if((int) $settings['netbox_watch_mac'])· {{ $t('netbox.watching_mac', ['count' => $netboxWatchingMac ?? 0]) }}@endif
                                 @if(! empty($netboxWatchLast))
                                     · {{ $t('netbox.watch_last') }}: {{ \Illuminate\Support\Carbon::parse($netboxWatchLast['at'])->format('d.m.Y H:i') }}
                                     @if(! empty($netboxWatchLast['error']))<span class="text-danger">{{ $netboxWatchLast['error'] }}</span>
@@ -575,3 +587,4 @@
         form.addEventListener('submit', function () { warn.style.display = 'none'; });
     })();
 </script>
+@include('librefdb-history::partials.suggest')

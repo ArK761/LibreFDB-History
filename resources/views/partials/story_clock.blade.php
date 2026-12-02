@@ -14,7 +14,7 @@
             <div class="small text-muted" style="margin-bottom: 4px">{{ $t('story.clock_title') }}</div>
             <svg id="librefdb-dial" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="{{ $t('story.clock_title') }}"></svg>
             <div class="small text-muted">{{ $t('story.click_hour') }}</div>
-            <div class="small" id="librefdb-dial-nb" style="color: #8e44ad; max-width: 260px; text-align: left; margin-top: 4px"></div>
+            <div class="small" id="librefdb-dial-nb" style="color: #8e44ad; text-align: left; margin-top: 4px; white-space: nowrap"></div>
         </div>
         <div style="text-align: center">
             <div class="small text-muted" style="margin-bottom: 4px">{{ $t('story.pie_title') }}</div>
@@ -78,7 +78,7 @@
                 (C.nb || []).filter(function (n) { return n[0] >= d0 && n[0] < d0 + 86400; }).forEach(function (n) {
                     var hh = Math.floor((n[0] - d0) / 3600), q = pt(115, hh * 15 + 7.5);
                     dial.appendChild(el('circle', {cx: q[0], cy: q[1], r: 4, fill: n[2].indexOf('NetBox') === 0 ? '#8e44ad' : '#777'}, n[1] + '  ' + n[2]));
-                    var line = document.createElement('div'); line.textContent = '◆ ' + hm(n[0]) + '  ' + n[2]; nbBox.appendChild(line);
+                    var line = document.createElement('div'); line.textContent = '◆ ' + hm(n[0]) + '  ' + n[2].replace(/^NetBox: [^:]*: /, 'NetBox: '); line.title = n[2]; nbBox.appendChild(line);
                 });
             }
             var c = el('text', {x: 130, y: 128, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 'bold', fill: STEPS[Math.round(v.online / 10)], id: 'librefdb-dial-pct'}); c.textContent = v.online + ' %'; dial.appendChild(c);

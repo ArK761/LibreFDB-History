@@ -184,7 +184,10 @@ class FdbSync
                 $prev = $this->db->table('fdb_entries')->where('mac_address', $n->mac_address)->where('id', '<>', $n->id)
                     ->whereNotIn('id', $chunk)->orderByDesc('last_seen')->first(['librenms_device_id', 'port_key', 'vlan']);
                 if (! $prev) {
-                    continue; // completely new MAC - not in the NetBox index anyway
+                    if (in_array('new_mac', $on, true)) {
+                        $reasons[$n->mac_address] ??= 'new_mac'; // completely new MAC: only the search BY MAC can find it
+                    }
+                    continue;
                 }
                 $why = $prev->librenms_device_id !== $n->librenms_device_id ? 'move_sw' : ($prev->port_key !== $n->port_key ? 'move_port' : 'vlan');
                 if (in_array($why, $on, true)) {
@@ -197,15 +200,48 @@ class FdbSync
         }
         $now = Carbon::now();
         $count = 0;
+        $byMac = (int) $s::get('netbox_watch_mac');
+        $skip = self::vlanSet((string) $s::get('netbox_watch_mac_skip'));
         foreach (array_chunk(array_keys($reasons), 1000, false) as $macs) {
+            $known = [];
             foreach ($this->db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')->whereNull('deleted_at')
                 ->get(['object', 'object_id', 'mac_address']) as $o) {
+                $known[$o->mac_address] = true;
                 $count += $this->db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
                     'mac_address' => $o->mac_address, 'reason' => $reasons[$o->mac_address], 'since' => $now]);
+            }
+            if (! $byMac) {
+                continue;
+            }
+            // not in NetBox yet: search BY MAC - but never in the excluded VLANs (hotspot ...)
+            $vlans = $this->db->table('fdb_entries')->whereIn('mac_address', array_diff($macs, array_keys($known)) ?: ['-'])
+                ->orderByDesc('last_seen')->get(['mac_address', 'vlan'])->unique('mac_address');
+            foreach ($vlans as $v) {
+                if (! isset($skip[(int) $v->vlan])) {
+                    $count += $this->db->table('netbox_watch_mac')->insertOrIgnore(['mac_address' => $v->mac_address,
+                        'reason' => $reasons[$v->mac_address], 'since' => $now]);
+                }
             }
         }
 
         return $count;
+    }
+
+    /** "422, 900-910" -> [422 => true, 900 => true, ...] */
+    public static function vlanSet(string $text): array
+    {
+        $out = [];
+        foreach (preg_split('/[\s,]+/', $text) ?: [] as $part) {
+            if (preg_match('/^(\d{1,4})-(\d{1,4})$/', $part, $m)) {
+                for ($i = (int) $m[1]; $i <= min((int) $m[2], 4095) && $i - (int) $m[1] < 4096; $i++) {
+                    $out[$i] = true;
+                }
+            } elseif (ctype_digit($part)) {
+                $out[(int) $part] = true;
+            }
+        }
+
+        return $out;
     }
 
     /** Delete entries (+ their timeline) on ports whose description contains a keyword. Returns deleted entries. */
