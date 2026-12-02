@@ -105,7 +105,13 @@
                 <div class="form-group">
                     <label class="col-sm-5 control-label">{{ $t('settings.skip_port_alias') }}</label>
                     <div class="col-sm-7">
-                        <textarea name="skip_port_alias" rows="5" class="form-control" style="font-family: monospace" placeholder="LINK IN&#10;LINK OUT">{{ $settings['skip_port_alias'] }}</textarea>
+                        <textarea name="skip_port_alias" rows="5" class="form-control" style="font-family: monospace" placeholder="LINK IN&#10;LINK OUT">{{ session('librefdb_kw_text') ?? $settings['skip_port_alias'] }}</textarea>
+                        @if(session('librefdb_kw_bad'))
+                            <div class="alert alert-danger" style="margin: 6px 0; padding: 6px 10px">
+                                <i class="fa fa-ban"></i> {{ $t('settings.kw_not_saved') }}
+                                @foreach(session('librefdb_kw_bad') as $k)<code style="white-space: pre">{{ $k }}</code> @endforeach
+                            </div>
+                        @endif
                         <span class="help-block">{{ $t('settings.skip_port_alias_help') }}</span>
                         @php $kw = \ArK761\LibreFdbHistory\Support\PluginSettings::splitKeywords((string) $settings['skip_port_alias']); @endphp
                         @if($kw['ok'])

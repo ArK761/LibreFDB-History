@@ -346,6 +346,7 @@ return [
         'skip_port_alias_help' => 'Jedno slovo / text na riadok. MAC na porte, ktorého popis (ifAlias) obsahuje niektorý z nich (bez ohľadu na veľké a malé písmená), sa nezbiera a pri každej synchronizácii sa z DB pluginu zmaže aj s históriou. Napr. uplinky: LINK IN, LINK_OUT.',
         'kw_used' => 'Použité',
         'kw_ignored' => 'Nepoužité (kratšie ako 3 znaky alebo bez písmena / číslice)',
+        'kw_not_saved' => 'NEULOŽENÉ – oprav alebo zmaž tieto riadky (kratšie ako 3 znaky alebo bez písmena / číslice):',
         'skip_own_macs_help' => 'MAC adresy vlastných portov sieťových zariadení (LibreNMS ich pozná ako ifPhysAddress, napr. MikroTik hlási vo FDB lokálnu MAC portu) sa nebudú preberať.',
         'delete_own_macs' => 'Zmazať vlastné MAC portov',
         'delete_own_macs_confirm' => 'Zmazať :count záznamov s vlastnými MAC portov z databázy PLUGINU? LibreNMS sa nemení.',

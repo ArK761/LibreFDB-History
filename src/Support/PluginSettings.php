@@ -139,6 +139,10 @@ class PluginSettings
                 continue;
             }
             $value = is_string($input[$key]) ? trim($input[$key]) : $input[$key];
+            if ($key === 'skip_port_alias' && is_string($value) && self::splitKeywords($value)['ignored']) {
+                $rejected[] = $key; // fool-proof: a bad line (only spaces, < 3 characters, no letter / digit) = not saved
+                continue;
+            }
             if ($key === 'netbox_token' && $value === '') {
                 continue; // empty = keep the stored token (it is never sent back to the browser)
             }

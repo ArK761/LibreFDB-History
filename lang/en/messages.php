@@ -346,6 +346,7 @@ return [
         'skip_port_alias_help' => 'One keyword per line. A MAC on a port whose description (ifAlias) contains one of them (any case) is not collected and is deleted from the plugin DB with its history on every synchronization. E.g. uplinks: LINK IN, LINK_OUT.',
         'kw_used' => 'Used',
         'kw_ignored' => 'Not used (shorter than 3 characters or without a letter / digit)',
+        'kw_not_saved' => 'NOT SAVED – fix or remove these lines (shorter than 3 characters or without a letter / digit):',
         'skip_own_macs_help' => 'MACs of the network devices own ports (LibreNMS knows them as ifPhysAddress, e.g. MikroTik reports its local port MAC in the FDB) are not imported.',
         'delete_own_macs' => 'Delete own port MACs',
         'delete_own_macs_confirm' => 'Delete :count entries with own port MACs from the PLUGIN database? LibreNMS is not touched.',

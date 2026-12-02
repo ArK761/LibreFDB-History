@@ -245,7 +245,13 @@ class HistoryController extends Controller
         if ($tab === 'settings') {
             $rejected = PluginSettings::save($request->only(array_keys(PluginSettings::DEFAULTS)));
 
-            return $back->with('librefdb_status', $rejected ? 'error' : 'saved')->with('librefdb_rejected', $rejected);
+            $back = $back->with('librefdb_status', $rejected ? 'error' : 'saved')->with('librefdb_rejected', $rejected);
+            if (in_array('skip_port_alias', $rejected, true)) { // keep what was typed + say which lines are wrong
+                $text = (string) $request->input('skip_port_alias', '');
+                $back = $back->with('librefdb_kw_text', $text)->with('librefdb_kw_bad', PluginSettings::splitKeywords($text)['ignored']);
+            }
+
+            return $back;
         }
 
         if ($tab === 'sync' && $request->input('action') === 'run') {
