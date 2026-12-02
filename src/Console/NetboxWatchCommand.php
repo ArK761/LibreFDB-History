@@ -27,8 +27,9 @@ class NetboxWatchCommand extends Command
     public function handle(): int
     {
         Schema::ensureUpToDate();
-        $every = (int) PluginSettings::get('netbox_watch');
-        if ($every <= 0 || ! NetBox::enabled()) {
+        $every = PluginSettings::watchEvery('id');
+        $everyMac = PluginSettings::watchEvery('mac');
+        if (($every <= 0 && $everyMac <= 0) || ! NetBox::enabled()) {
             return self::SUCCESS;
         }
         // runs every minute; a row is due when its own interval (or the global one) has passed since its last check
@@ -43,10 +44,11 @@ class NetboxWatchCommand extends Command
             // watching with an end time: finished ones are dropped
             $db->table('netbox_watch')->whereNotNull('until')->where('until', '<', $run)->delete();
             $db->table('netbox_watch_mac')->whereNotNull('until')->where('until', '<', $run)->delete();
-            $due = fn ($q) => $q->where(fn ($w) => $w->whereNull('checked_at')
-                ->orWhereRaw('TIMESTAMPDIFF(SECOND, checked_at, ?) >= COALESCE(every, ?) * 60 - 20', [$run, $every]));
-            $macs = $due($db->table('netbox_watch'))->distinct()->pluck('mac_address')->all();
-            if (! $macs && ! ((int) PluginSettings::get('netbox_watch_mac') && $due($db->table('netbox_watch_mac'))->exists())) {
+            $due = fn ($q, int $def) => $q->where(fn ($w) => $w->whereNull('checked_at')
+                ->orWhereRaw('TIMESTAMPDIFF(SECOND, checked_at, ?) >= COALESCE(every, ?) * 60 - 20', [$run, max(1, $def)]));
+            $macs = $every > 0 || $db->table('netbox_watch')->whereNotNull('every')->exists()
+                ? $due($db->table('netbox_watch'), $every)->distinct()->pluck('mac_address')->all() : [];
+            if (! $macs && ! ($everyMac > 0 && $due($db->table('netbox_watch_mac'), $everyMac)->exists())) {
                 return self::SUCCESS; // nothing due this minute
             }
             $stats = ['added' => 0, 'changed' => 0, 'deleted' => 0, 'found' => 0];
@@ -73,7 +75,7 @@ class NetboxWatchCommand extends Command
                 }
             }
             // MACs not in NetBox yet: search BY MAC; found ones move to the watch-by-ID list
-            $new = (int) PluginSettings::get('netbox_watch_mac') ? $due($db->table('netbox_watch_mac'))->pluck('mac_address')->all() : [];
+            $new = $everyMac > 0 ? $due($db->table('netbox_watch_mac'), $everyMac)->pluck('mac_address')->all() : [];
             if ($new) {
                 $r = NetBox::searchByMac($new);
                 $stats['found'] = $r['found'];
@@ -82,9 +84,7 @@ class NetboxWatchCommand extends Command
                     ->get(['object', 'object_id', 'mac_address']) as $o) {
                     $db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
                         'mac_address' => $o->mac_address, 'reason' => 'new_mac', 'since' => $run, 'checked_at' => $run, 'result' => 'found',
-                        'until' => $db->table('netbox_watch_mac')->where('mac_address', $o->mac_address)->value('until'),
-                        'every' => $db->table('netbox_watch_mac')->where('mac_address', $o->mac_address)->value('every'),
-                        'custom' => (bool) $db->table('netbox_watch_mac')->where('mac_address', $o->mac_address)->value('custom')]);
+                        'until' => PluginSettings::watchUntil('id'), 'every' => $every > 0 ? null : 5]); // continues as a KNOWN MAC
                     $db->table('netbox_watch_mac')->where('mac_address', $o->mac_address)->delete();
                     $db->table('netbox_cache')->where('mac_address', $o->mac_address)->delete();
                     $events[] = ['at' => $run, 'mac_address' => $o->mac_address, 'kind' => 'mac', 'object' => $o->object,

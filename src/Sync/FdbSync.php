@@ -174,7 +174,7 @@ class FdbSync
     private function watchNetbox(): int
     {
         $s = \ArK761\LibreFdbHistory\Support\PluginSettings::class;
-        if (! (int) $s::get('netbox_watch') || ! \ArK761\LibreFdbHistory\Support\NetBox::enabled()) {
+        if ((! $s::watchEvery('id') && ! $s::watchEvery('mac')) || ! \ArK761\LibreFdbHistory\Support\NetBox::enabled()) {
             return 0;
         }
         $on = array_filter(explode(',', (string) $s::get('netbox_watch_on')));
@@ -201,14 +201,19 @@ class FdbSync
         }
         $now = Carbon::now();
         $count = 0;
-        $byMac = (int) $s::get('netbox_watch_mac');
-        $until = $s::watchUntil();
+        $byId = $s::watchEvery('id') > 0;
+        $byMac = $s::watchEvery('mac') > 0;
+        $until = $s::watchUntil('id');
+        $untilMac = $s::watchUntil('mac');
         $skip = self::vlanSet((string) $s::get('netbox_watch_mac_skip'));
         foreach (array_chunk(array_keys($reasons), 1000, false) as $macs) {
             $known = [];
             foreach ($this->db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')->whereNull('deleted_at')
                 ->get(['object', 'object_id', 'mac_address']) as $o) {
                 $known[$o->mac_address] = true;
+                if (! $byId) {
+                    continue;
+                }
                 // a new change of an already watched object extends the watching (new reason / since / until)
                 $count += $this->db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
                     'mac_address' => $o->mac_address, 'reason' => $reasons[$o->mac_address], 'since' => $now, 'until' => $until]);
@@ -225,9 +230,9 @@ class FdbSync
             foreach ($vlans as $v) {
                 if (! isset($skip[(int) $v->vlan])) {
                     $count += $this->db->table('netbox_watch_mac')->insertOrIgnore(['mac_address' => $v->mac_address,
-                        'reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $until]);
+                        'reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $untilMac]);
                     $this->db->table('netbox_watch_mac')->where('mac_address', $v->mac_address)->where('custom', false)
-                        ->update(['reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $until]);
+                        ->update(['reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $untilMac]);
                 }
             }
         }

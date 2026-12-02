@@ -324,7 +324,7 @@ class HistoryController extends Controller
             $n = max(1, min(1000, (int) $request->input('until_n', 1)));
             $now = Carbon::now();
             $max = $now->copy()->addDay(); // individual watching: never longer than 24 h
-            $eff = $every ?? max(1, (int) PluginSettings::get('netbox_watch'));
+            $eff = $every ?? max(1, PluginSettings::watchEvery($request->input('kind') === 'mac' ? 'mac' : 'id'));
             $until = match ($mode) {
                 'cycles' => $now->copy()->addMinutes($n * $eff),
                 'hours' => $now->copy()->addHours($n),
@@ -936,7 +936,7 @@ class HistoryController extends Controller
                     ->where('started_at', '>=', Carbon::now()->subHour())->exists(),
                 'by_id' => $db->table('netbox_watch')->where('mac_address', $mac)->exists(),
                 'by_mac' => $db->table('netbox_watch_mac')->where('mac_address', $mac)->exists(),
-                'every' => (int) PluginSettings::get('netbox_watch'),
+                'every' => PluginSettings::watchEvery($db->table('netbox_watch_mac')->where('mac_address', $mac)->exists() ? 'mac' : 'id'),
                 'checked' => $w['at'] ?? null ? Carbon::parse($w['at'])->format('H:i') : null,
                 'index' => $last ? Carbon::parse($last)->format('d.m.Y H:i') : null,
                 'next' => $last ? Carbon::parse($last)->addMinutes($every)->format('H:i') : null,

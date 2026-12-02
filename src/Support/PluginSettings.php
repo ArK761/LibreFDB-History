@@ -34,11 +34,16 @@ class PluginSettings
         'netbox_verify_ssl' => 1,
         'netbox_vlans' => 0,                 // 1 = VLAN names + VLAN groups from NetBox (by the switch's site / group scope)
         'netbox_refresh' => 60,
-        'netbox_watch' => 0,                 // minutes between quick checks of changed MACs' NetBox objects (0 = off)
+        // NetBox quick check after an FDB change - KNOWN MACs (already in NetBox, checked by object ID, light settings)
+        'netbox_watch' => 0,                 // minutes between checks (0 = off)
         'netbox_watch_on' => 'move_sw,move_port,vlan,port_name,switch_name,new_mac', // FDB changes that start the quick check
-        'netbox_watch_until' => 'refresh',   // watch until: refresh (next full NetBox refresh) | 1 | 4 | 8 (hours) | eod (end of day) | cycles
-        'netbox_watch_cycles' => 30,         // with "cycles": number of quick checks (always at most until the end of the day)
-        'netbox_watch_mac' => 0,             // 1 = quick check also searches NetBox BY MAC for MACs not in NetBox yet
+        'netbox_watch_until' => 'refresh',   // refresh = until the next full NetBox refresh | cycles = N full NetBox refresh cycles
+        'netbox_watch_cycles' => 1,          // number of full NetBox refresh cycles (always at most until the end of the day)
+        // UNKNOWN MACs (not in NetBox yet, searched BY MAC)
+        'netbox_watch_mac' => 0,             // 1 = search NetBox by MAC for MACs not in NetBox yet
+        'netbox_watch_mac_every' => 5,       // minutes between searches
+        'netbox_watch_mac_until' => 'refresh', // refresh | cycles (full NetBox refresh cycles) | 1 | 4 | 8 (hours) | eod
+        'netbox_watch_mac_cycles' => 1,
         'netbox_watch_mac_skip' => '',       // VLANs never searched by MAC (e.g. hotspot): "422, 900-910"
         'netbox_columns' => 'tenant',        // NetBox attributes shown in the NetBox column (comma separated)              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
@@ -53,9 +58,11 @@ class PluginSettings
         'netbox_interfaces' => [0, 1],
         'netbox_verify_ssl' => [0, 1],
         'netbox_vlans' => [0, 1],
-        'netbox_watch' => [0, 1, 2, 5, 10, 15],
+        'netbox_watch' => [0, 1, 2, 5, 10, 15, 30, 60],
         'netbox_watch_mac' => [0, 1],
-        'netbox_watch_until' => ['refresh', '1', '4', '8', 'eod', 'cycles'],
+        'netbox_watch_until' => ['refresh', 'cycles'],
+        'netbox_watch_mac_every' => [1, 2, 5, 10, 15, 30, 60],
+        'netbox_watch_mac_until' => ['refresh', 'cycles', '1', '4', '8', 'eod'],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];
@@ -72,20 +79,30 @@ class PluginSettings
         'skip_port_alias' => '#^[^\x00-\x09\x0B\x0C\x0E-\x1F]{0,2000}$#u', // any text, < > allowed (LINK <<)
     ];
 
-    /** End of watching for a change now: null = until the next full NetBox refresh. */
-    public static function watchUntil(): ?\Illuminate\Support\Carbon
+    /**
+     * End of watching for a change now ($kind id = known MAC, mac = unknown MAC): null = until the next full NetBox
+     * refresh. "cycles" = N full NetBox refresh cycles (netbox_refresh minutes each) - computed NOW, so a later change
+     * of the NetBox refresh interval does not touch MACs already watched. Never past midnight.
+     */
+    public static function watchUntil(string $kind = 'id'): ?\Illuminate\Support\Carbon
     {
-        $u = (string) self::get('netbox_watch_until');
-
+        $pre = $kind === 'mac' ? 'netbox_watch_mac_' : 'netbox_watch_';
+        $u = (string) self::get($pre.'until');
         $now = \Illuminate\Support\Carbon::now();
         $end = match (true) {
             $u === 'eod' => $now->copy()->endOfDay(),
-            $u === 'cycles' => $now->copy()->addMinutes(max(1, (int) self::get('netbox_watch_cycles')) * max(1, (int) self::get('netbox_watch'))),
+            $u === 'cycles' => $now->copy()->addMinutes(max(1, (int) self::get($pre.'cycles')) * max(5, (int) self::get('netbox_refresh'))),
             ctype_digit($u) => $now->copy()->addHours((int) $u),
-            default => null, // until the next full NetBox refresh
+            default => null,
         };
 
-        return $end?->min($now->copy()->endOfDay()); // never past midnight - no endless watching
+        return $end?->min($now->copy()->endOfDay());
+    }
+
+    /** Interval (minutes) of the quick check for known (id) / unknown (mac) MACs, 0 = off. */
+    public static function watchEvery(string $kind = 'id'): int
+    {
+        return $kind === 'mac' ? ((int) self::get('netbox_watch_mac') ? max(1, (int) self::get('netbox_watch_mac_every')) : 0) : (int) self::get('netbox_watch');
     }
 
     /** Keywords of "skip_port_alias" (one per line, empty lines ignored). */
@@ -123,9 +140,9 @@ class PluginSettings
     }
 
     /** Limits of free numeric settings. */
-    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5, 'netbox_watch_cycles' => 1, 'install_deadline' => 1];
+    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5, 'netbox_watch_cycles' => 1, 'netbox_watch_mac_cycles' => 1, 'install_deadline' => 1];
 
-    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080, 'netbox_watch_cycles' => 1000, 'install_deadline' => 365]; // 1 week in minutes
+    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080, 'netbox_watch_cycles' => 24, 'netbox_watch_mac_cycles' => 24, 'install_deadline' => 365]; // 1 week in minutes
 
     private static ?array $cache = null;
 
