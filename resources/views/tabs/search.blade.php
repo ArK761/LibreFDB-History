@@ -65,6 +65,7 @@
                         <select name="new_mode" class="form-control input-sm" title="{{ $t('search.new_mode_tip') }}">
                             <option value="">{{ $t('search.new_place') }}</option>
                             <option value="mac" @selected(($f['new_mode'] ?? '') === 'mac')>{{ $t('search.new_mac') }}</option>
+                            <option value="all" @selected(($f['new_mode'] ?? '') === 'all')>{{ $t('search.new_all') }}</option>
                         </select>
                         <select class="form-control input-sm librefdb-newpreset" title="{{ $t('search.preset_tip') }}">
                             <option value="">{{ $t('search.p_choose') }}</option>

@@ -119,7 +119,13 @@ class FdbFilter
         if (! $since && ! $until && $v['new_days'] !== '' && ctype_digit($v['new_days'])) {
             $since = (int) $v['new_days'] === 0 ? Carbon::today() : Carbon::now()->subDays((int) $v['new_days']);
         }
-        if ($since || $until) {
+        if (($since || $until) && $v['new_mode'] === 'all') {
+            // ALL = everything that was online at some moment of the period (old, new and moved)
+            $q->whereExists(fn ($e) => $e->selectRaw('1')->from('fdb_segments AS seg')
+                ->whereColumn('seg.fdb_entry_id', 'fdb_entries.id')->where('seg.state', 'online')
+                ->when($until, fn ($w) => $w->where('seg.started_at', '<=', $until))
+                ->when($since, fn ($w) => $w->where(fn ($x) => $x->whereNull('seg.ended_at')->orWhere('seg.ended_at', '>=', $since))));
+        } elseif ($since || $until) {
             $q->when($since, fn ($w) => $w->where('first_seen', '>=', $since))
                 ->when($until, fn ($w) => $w->where('first_seen', '<=', $until)); // new at this place
             if ($v['new_mode'] === 'mac') {
