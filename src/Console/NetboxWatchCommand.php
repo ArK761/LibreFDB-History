@@ -65,10 +65,11 @@ class NetboxWatchCommand extends Command
                     $name = $db->table('netbox_macs')->where('object', $w->object)->where('object_id', $w->object_id)
                         ->where('mac_address', $w->mac_address)->orderByDesc('id')->value('name');
                     $detail = null;
-                    if ($result === 'changed') { // what changed: the name (if it did)
-                        $old = $db->table('netbox_macs')->where('object', $w->object)->where('object_id', $w->object_id)
-                            ->where('mac_address', $w->mac_address)->whereNotNull('valid_to')->orderByDesc('valid_to')->value('name');
-                        $detail = $old !== null && $old !== $name ? $old.' → '.$name : null;
+                    if ($result === 'changed') { // what changed: every attribute (name, tenant, site, status ... all details)
+                        $q = fn () => $db->table('netbox_macs')->where('object', $w->object)->where('object_id', $w->object_id)->where('mac_address', $w->mac_address);
+                        $old = $q()->whereNotNull('valid_to')->orderByDesc('valid_to')->first();
+                        $new = $q()->whereNull('valid_to')->first();
+                        $detail = $old && $new ? self::changes($old, $new) : null;
                     }
                     $events[] = ['at' => $run, 'mac_address' => $w->mac_address, 'kind' => 'id', 'object' => $w->object,
                         'object_id' => $w->object_id, 'name' => $name, 'result' => $result, 'detail' => $detail];
@@ -121,5 +122,22 @@ class NetboxWatchCommand extends Command
         } finally {
             $lock->release();
         }
+    }
+
+    /** "Name: A → B; Site: X → Y; …" between two stored states of a NetBox object. */
+    public static function changes(object $old, object $new): ?string
+    {
+        $out = [];
+        foreach (['name' => 'Name', 'tenant' => 'Tenant', 'site' => 'Site', 'role' => 'Role', 'type' => 'Type', 'status' => 'Status', 'field' => 'Field'] as $k => $label) {
+            if ((string) ($old->{$k} ?? '') !== (string) ($new->{$k} ?? '')) {
+                $out[] = $label.': '.(($old->{$k} ?? '') === '' ? '—' : $old->{$k}).' → '.(($new->{$k} ?? '') === '' ? '—' : $new->{$k});
+            }
+        }
+        $labels = \ArK761\LibreFdbHistory\Support\T::fields();
+        foreach (NetBox::detailChanges(json_decode((string) $old->details, true) ?: [], json_decode((string) $new->details, true) ?: []) as $k => [$f, $t]) {
+            $out[] = ($labels[$k] ?? $k).': '.($f === null || $f === '' ? '—' : $f).' → '.($t === null || $t === '' ? '—' : $t);
+        }
+
+        return $out ? mb_substr(implode('; ', $out), 0, 500) : null;
     }
 }
