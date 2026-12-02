@@ -144,6 +144,8 @@ class HistoryController extends Controller
             $data['netboxRunning'] = Background::status(self::netboxLog())['running'];
             try {
                 $data['netboxSync'] = DB::connection(P::DB_CONNECTION)->table('netbox_syncs')->orderByDesc('id')->first();
+                $data['netboxWatching'] = DB::connection(P::DB_CONNECTION)->table('netbox_watch')->count();
+                $data['netboxWatchLast'] = \Illuminate\Support\Facades\Cache::get(\ArK761\LibreFdbHistory\Console\NetboxWatchCommand::LAST);
             } catch (Throwable) {
                 $data['netboxSync'] = null;
             }
@@ -499,6 +501,9 @@ class HistoryController extends Controller
             $data['range'] = $range;
             $data['periods'] = self::storyPeriods($entries, $segments, $from, $now, $since);
             $data['clock'] = self::storyClock($entries, $onlineOf, $from, $now, $since);
+            // NetBox changes (rename, deleted) for the circular view
+            $data['clock']['nb'] = array_values(array_map(fn ($e) => [$e['ts'], $e['time'], $e['text']],
+                array_filter($data['events'], fn ($e) => $e['type'] === 'netbox')));
             $lastE = $entries->sortByDesc('last_seen')->first();
             $firstE = $entries->first();
             $data['head'] = [
@@ -511,6 +516,12 @@ class HistoryController extends Controller
             try { // name(s) of the device in NetBox (stored index)
                 $data['netboxNames'] = $db->table('netbox_macs')->where('mac_address', $mac)->whereNull('valid_to')
                     ->orderByRaw('deleted_at IS NOT NULL')->get()->all();
+                foreach ($data['netboxNames'] as $nb) { // previous different name of the same NetBox object
+                    $prev = $db->table('netbox_macs')->where('object', $nb->object)->where('object_id', $nb->object_id)
+                        ->whereNotNull('valid_to')->where('name', '<>', $nb->name)->orderByDesc('valid_to')->first(['name', 'valid_to']);
+                    $nb->prev_name = $prev->name ?? null;
+                    $nb->renamed_at = $prev ? Carbon::parse($prev->valid_to)->format('d.m.Y H:i') : null;
+                }
             } catch (Throwable) {
             }
             $data['deviceInfo'] = self::deviceInfo(new \Illuminate\Pagination\Paginator($entries->all(), max(1, $entries->count())));

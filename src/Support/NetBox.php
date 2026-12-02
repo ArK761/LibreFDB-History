@@ -185,7 +185,7 @@ class NetBox
      * Live: download the current state of the NetBox objects that hold these MACs and update the index
      * (changes -> history, object gone -> deleted). GET only.
      */
-    public static function refreshObjects(array $macs): void
+    public static function refreshObjects(array $macs): array
     {
         $db = DB::connection(P::DB_CONNECTION);
         $only = self::list('netbox_mac_fields');
@@ -222,6 +222,8 @@ class NetBox
             }
             self::applyStates($fresh, $current, $now, $stats, $alive);
         }
+
+        return $stats;
     }
 
     /** Test connection: returns NetBox version. */

@@ -21,6 +21,11 @@ class FdbSync
 
     private array $stats = ['seen' => 0, 'added' => 0, 'went_offline' => 0, 'came_online' => 0];
 
+    /** For the NetBox quick check: new places of this run, MACs with a renamed port / switch => reason. */
+    private array $newIds = [];
+
+    private array $changed = [];
+
     public function __construct()
     {
         $this->db = DB::connection(P::DB_CONNECTION);
@@ -76,6 +81,7 @@ class FdbSync
 
                 if ($entry === null) {
                     $id = $this->insertEntry($row, $vendors);
+                    $this->newIds[] = $id;
                     $existing[$key] = ['id' => $id, 'is_online' => $row['online'], 'vlan' => $row['vlan'], 'mac' => $row['mac'], 'last_seen' => $row['last_seen'], 'sig' => ''];
                     $seenIds[$id] = true;
                     $this->stats['added']++;
@@ -126,6 +132,11 @@ class FdbSync
                 $out('Deleted on ignored ports (description): '.$deleted);
             }
 
+            $watched = $this->watchNetbox();
+            if ($watched) {
+                $out('NetBox quick check: watching '.$watched.' object(s)');
+            }
+
             $this->db->table('sync_runs')->where('id', $runId)->update(['status' => 'ok', 'finished_at' => Carbon::now()] + $this->stats);
             $out(sprintf('Seen %d, added %d, came online %d, went offline %d',
                 $this->stats['seen'], $this->stats['added'], $this->stats['came_online'], $this->stats['went_offline']));
@@ -155,6 +166,48 @@ class FdbSync
      *
      * @return array<string, true>
      */
+    /**
+     * NetBox quick check: NetBox objects of MACs that moved (switch / port / VLAN) or whose port / switch was renamed
+     * in this run are put on the watch list (only objects already in the NetBox index, by ID - never a search by MAC).
+     */
+    private function watchNetbox(): int
+    {
+        $s = \ArK761\LibreFdbHistory\Support\PluginSettings::class;
+        if (! (int) $s::get('netbox_watch') || ! \ArK761\LibreFdbHistory\Support\NetBox::enabled()) {
+            return 0;
+        }
+        $on = array_filter(explode(',', (string) $s::get('netbox_watch_on')));
+        $reasons = array_filter($this->changed, fn ($r) => in_array($r, $on, true));
+        // new places of MACs that were known before: what kind of move?
+        foreach (array_chunk($this->newIds, 1000) as $chunk) {
+            foreach ($this->db->table('fdb_entries')->whereIn('id', $chunk)->get(['id', 'mac_address', 'librenms_device_id', 'port_key', 'vlan']) as $n) {
+                $prev = $this->db->table('fdb_entries')->where('mac_address', $n->mac_address)->where('id', '<>', $n->id)
+                    ->whereNotIn('id', $chunk)->orderByDesc('last_seen')->first(['librenms_device_id', 'port_key', 'vlan']);
+                if (! $prev) {
+                    continue; // completely new MAC - not in the NetBox index anyway
+                }
+                $why = $prev->librenms_device_id !== $n->librenms_device_id ? 'move_sw' : ($prev->port_key !== $n->port_key ? 'move_port' : 'vlan');
+                if (in_array($why, $on, true)) {
+                    $reasons[$n->mac_address] ??= $why;
+                }
+            }
+        }
+        if (! $reasons) {
+            return 0;
+        }
+        $now = Carbon::now();
+        $count = 0;
+        foreach (array_chunk(array_keys($reasons), 1000, false) as $macs) {
+            foreach ($this->db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')->whereNull('deleted_at')
+                ->get(['object', 'object_id', 'mac_address']) as $o) {
+                $count += $this->db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
+                    'mac_address' => $o->mac_address, 'reason' => $reasons[$o->mac_address], 'since' => $now]);
+            }
+        }
+
+        return $count;
+    }
+
     /** Delete entries (+ their timeline) on ports whose description contains a keyword. Returns deleted entries. */
     public static function deleteByPortAlias($db, array $keywords): int
     {
@@ -351,6 +404,16 @@ class FdbSync
     /** Keep descriptive text fresh while the device still exists in LibreNMS. */
     private function refreshEntry(int $id, array $row): void
     {
+        $old = $this->db->table('fdb_entries')->where('id', $id)
+            ->first(['mac_address', 'port_ifname', 'port_ifalias', 'port_ifdescr', 'device_display', 'device_sysname', 'device_hostname']);
+        if ($old) {
+            if ((string) $old->port_ifname !== (string) $row['ifname'] || (string) $old->port_ifalias !== (string) $row['ifalias'] || (string) $old->port_ifdescr !== (string) $row['ifdescr']) {
+                $this->changed[$old->mac_address] = 'port_name';
+            }
+            if ((string) $old->device_display !== (string) $row['display'] || (string) $old->device_sysname !== (string) $row['sysname'] || (string) $old->device_hostname !== (string) $row['hostname']) {
+                $this->changed[$old->mac_address] = 'switch_name';
+            }
+        }
         $this->db->table('fdb_entries')->where('id', $id)->update([
             'device_hostname' => $row['hostname'],
             'port_ifname' => $row['ifname'],

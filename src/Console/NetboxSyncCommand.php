@@ -45,6 +45,7 @@ class NetboxSyncCommand extends Command
         $id = $db->table('netbox_syncs')->insertGetId(['started_at' => Carbon::now(), 'status' => 'running']);
         try {
             $st = NetBox::syncIndex();
+            $db->table('netbox_watch')->delete(); // full refresh done -> quick checks of changed objects end
             $timing = "NetBox API {$st['download_s']} s, DB {$st['db_s']} s";
             if ((int) PluginSettings::get('netbox_vlans')) {
                 $t = microtime(true);

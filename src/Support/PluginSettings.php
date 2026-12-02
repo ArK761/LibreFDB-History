@@ -33,6 +33,8 @@ class PluginSettings
         'netbox_verify_ssl' => 1,
         'netbox_vlans' => 0,                 // 1 = VLAN names + VLAN groups from NetBox (by the switch's site / group scope)
         'netbox_refresh' => 60,
+        'netbox_watch' => 0,                 // minutes between quick checks of changed MACs' NetBox objects (0 = off)
+        'netbox_watch_on' => 'move_sw,move_port,vlan,port_name,switch_name', // FDB changes that start the quick check
         'netbox_columns' => 'tenant',        // NetBox attributes shown in the NetBox column (comma separated)              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
 
@@ -46,6 +48,7 @@ class PluginSettings
         'netbox_interfaces' => [0, 1],
         'netbox_verify_ssl' => [0, 1],
         'netbox_vlans' => [0, 1],
+        'netbox_watch' => [0, 1, 2, 5, 10, 15],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];
@@ -57,6 +60,7 @@ class PluginSettings
         'netbox_mac_fields' => '#^[A-Za-z0-9_, ]{0,300}$#',
         'netbox_endpoints' => '#^[A-Za-z0-9_/,\- ]{0,500}$#',
         'netbox_columns' => '#^[A-Za-z0-9_:,.|/\- ]{0,2000}$#',
+        'netbox_watch_on' => '#^((move_sw|move_port|vlan|port_name|switch_name)(,|$))*$#',
         'skip_port_alias' => '#^[^\x00-\x09\x0B\x0C\x0E-\x1F]{0,2000}$#u', // any text, < > allowed (LINK <<)
     ];
 
@@ -138,7 +142,8 @@ class PluginSettings
             if (! array_key_exists($key, $input)) {
                 continue;
             }
-            $value = is_string($input[$key]) ? trim($input[$key]) : $input[$key];
+            $value = is_array($input[$key]) ? implode(',', array_filter($input[$key], 'strlen')) : $input[$key]; // checkbox list
+            $value = is_string($value) ? trim($value) : $value;
             if ($key === 'skip_port_alias' && is_string($value) && self::splitKeywords($value)['ignored']) {
                 $rejected[] = $key; // fool-proof: a bad line (only spaces, < 3 characters, no letter / digit) = not saved
                 continue;

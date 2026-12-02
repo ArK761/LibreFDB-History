@@ -70,6 +70,7 @@
                             @elseif($nb->url && ! $nb->deleted_at)<a href="{{ $nb->url }}" target="_blank" rel="noopener"><strong>{{ $nb->name }}</strong> <i class="fa fa-external-link"></i></a>
                             @else<s>{{ $nb->name }}</s> <span class="label label-default"><i class="fa fa-trash"></i> {{ $t('netbox.deleted') }}</span>@endif
                             @if($nb->tenant)<span class="text-muted">· {{ $nb->tenant }}</span>@endif
+                            @if(! empty($nb->prev_name))<br><small class="text-muted" style="margin-left: 14px"><i class="fa fa-pencil"></i> {{ $t('device.former') }}: <s>{{ $nb->prev_name }}</s> → {{ $nb->name }} · {{ $nb->renamed_at }}</small>@endif
                         </div>
                     @endforeach
                 </div>

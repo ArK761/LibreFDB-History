@@ -14,6 +14,7 @@
             <div class="small text-muted" style="margin-bottom: 4px">{{ $t('story.clock_title') }}</div>
             <svg id="librefdb-dial" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="{{ $t('story.clock_title') }}"></svg>
             <div class="small text-muted">{{ $t('story.click_hour') }}</div>
+            <div class="small" id="librefdb-dial-nb" style="color: #8e44ad; max-width: 260px; text-align: left; margin-top: 4px"></div>
         </div>
         <div style="text-align: center">
             <div class="small text-muted" style="margin-bottom: 4px">{{ $t('story.pie_title') }}</div>
@@ -70,6 +71,16 @@
                 var q = pt(121, h * 15), t = el('text', {x: q[0], y: q[1], 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, fill: '#888'});
                 t.textContent = pad(h); dial.appendChild(t);
             });
+            // NetBox changes of this day: ◆ at the hour + list under the dial
+            var nbBox = document.getElementById('librefdb-dial-nb'); nbBox.innerHTML = '';
+            if (idx >= 0) {
+                var d0 = C.days[days[idx]].ts;
+                (C.nb || []).filter(function (n) { return n[0] >= d0 && n[0] < d0 + 86400; }).forEach(function (n) {
+                    var hh = Math.floor((n[0] - d0) / 3600), q = pt(115, hh * 15 + 7.5);
+                    dial.appendChild(el('circle', {cx: q[0], cy: q[1], r: 4, fill: '#8e44ad'}, n[1] + '  ' + n[2]));
+                    var line = document.createElement('div'); line.textContent = '◆ ' + hm(n[0]) + '  ' + n[2]; nbBox.appendChild(line);
+                });
+            }
             var c = el('text', {x: 130, y: 128, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 'bold', fill: STEPS[Math.round(v.online / 10)], id: 'librefdb-dial-pct'}); c.textContent = v.online + ' %'; dial.appendChild(c);
             var c2 = el('text', {x: 130, y: 148, 'text-anchor': 'middle', 'font-size': 11, fill: '#888', id: 'librefdb-dial-sub'}); c2.textContent = 'online'; dial.appendChild(c2);
 
@@ -142,6 +153,10 @@
                     + (rows === null ? '<span class="text-muted">' + T.nodata + '</span>'
                         : bar(p) + ' ' + p + ' % · <span class="text-success">online ' + dur(sm[0]) + '</span> · <span class="text-danger">offline ' + dur(sm[1]) + '</span>') + '</td></tr>';
                 if (rows) body2 += pieceRows(rows);
+                var hs = C.days[d].ts + h * 3600;
+                (C.nb || []).filter(function (n) { return n[0] >= hs && n[0] < hs + 3600; }).forEach(function (n) {
+                    body2 += '<tr><td style="padding-left: 18px; color: #8e44ad">' + hm(n[0]) + '</td><td colspan="2" style="color: #8e44ad">◆ ' + esc(n[2]) + '</td></tr>';
+                });
             });
             if (idx < 0) {
                 var pa = tot[0] + tot[1] ? Math.round(tot[0] / (tot[0] + tot[1]) * 1000) / 10 : null;
