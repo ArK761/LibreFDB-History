@@ -190,3 +190,4 @@
 - 0.0.98 "NetBox name" field (predictive, ≠, * wildcard, also older names) in Search and in MAC time statistics (one MAC = opens directly, several = choose). Hidden when NetBox is not configured.
 - 0.0.99 Search: "NetBox name" smaller, right next to "NetBox"; the rest of the form as before.
 - 0.0.100 MAC time statistics by NetBox name: always the full list of the object's MACs, each marked "has data" (link) or "no data" (grey, not clickable).
+- 0.0.101 Statistics: rankings for the chosen period (Top 10/20/50/100, filters apply): biggest movers (all or switch ⇄ switch only), never off, most switched off/on, most / least online %, most VLANs per MAC, busiest ports, busiest switches, gone; "ignore outages shorter than X min". Fixed: English translation file had a syntax error since 0.0.79.

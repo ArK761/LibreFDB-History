@@ -969,7 +969,8 @@ class HistoryController extends Controller
             'dateFrom' => $named ? null : $from?->toDateString(), 'dateTo' => $named ? null : $to?->toDateString(),
             'rangeText' => $named ? $from->format('d.m.Y').' – '.$to->format('d.m.Y') : null,
             'vlans' => collect(), 'vlanSwitches' => [], 'movers' => collect(), 'totals' => null, 'dbError' => null,
-            'showFrom' => null, 'showTo' => null];
+            'showFrom' => null, 'showTo' => null, 'rank' => 'movers', 'top' => 10, 'gap' => 0, 'moves' => 'all', 'rankRows' => [],
+            'rankFrom' => null, 'rankTo' => null];
 
         // dates shown in the calendar for the chosen period (so the user sees what "last month" means)
         $today = Carbon::today();
@@ -1028,11 +1029,173 @@ class HistoryController extends Controller
                     $db->raw('MAX(last_seen) AS last_seen'))
                 ->groupBy('mac_address')->having('locations', '>', 1)
                 ->orderByDesc('locations')->orderByDesc('last_seen')->limit(25)->get();
+            // ---- rankings (top N) for the chosen period
+            $A = match (true) {
+                $calendar && $from !== null => $from->copy()->startOfDay(),
+                $period === 'now' => Carbon::now()->subDay(),
+                ctype_digit($period) => Carbon::now()->subDays((int) $period),
+                default => $showFrom->copy()->startOfDay(),
+            };
+            $B = $calendar && $to !== null && $to->copy()->endOfDay()->lt(Carbon::now()) ? $to->copy()->endOfDay() : Carbon::now();
+            $rank = (string) $request->query('rank', 'movers');
+            $rank = in_array($rank, self::RANKS, true) ? $rank : 'movers';
+            $top = (int) $request->query('top', 10);
+            $top = in_array($top, [10, 20, 50, 100], true) ? $top : 10;
+            $gap = max(0, min(1440, (int) $request->query('gap', 0)));
+            $moves = $request->query('moves') === 'sw' ? 'sw' : 'all';
+            $data = array_merge($data, ['rank' => $rank, 'top' => $top, 'gap' => $gap, 'moves' => $moves,
+                'rankFrom' => $A->format('d.m.Y H:i'), 'rankTo' => $B->format('d.m.Y H:i')]);
+            $data['rankRows'] = self::ranking($db, $filter, $rank, $top, $gap, $moves, $A, $B);
         } catch (Throwable $e) {
             $data['dbError'] = $e->getMessage();
         }
 
         return $data;
+    }
+
+    /** Rankings on the statistics page. */
+    public const RANKS = ['movers', 'always_on', 'flappers', 'most_online', 'least_online', 'most_vlans', 'busy_ports', 'busy_switches', 'gone'];
+
+    /**
+     * Top N of one ranking for the period [A, B] (switch / VLAN filters applied to the place of the MAC).
+     * Online / offline time comes from the timeline segments, only after the first plugin sync
+     * (before that the plugin does not know). $gap = offline pieces shorter than this (minutes) are ignored.
+     */
+    private static function ranking($db, FdbFilter $filter, string $rank, int $top, int $gap, string $moves, Carbon $A, Carbon $B): array
+    {
+        $since = ($s = $db->table('sync_runs')->min('started_at')) ? Carbon::parse($s) : $A;
+        $a = $A->copy()->max($since)->format('Y-m-d H:i:s');
+        $b = $B->format('Y-m-d H:i:s');
+        $now = Carbon::now()->format('Y-m-d H:i:s');
+        $entries = fn () => $filter->apply($db->table('fdb_entries'));
+        $name = 'MAX(COALESCE(NULLIF(device_display, \'\'), NULLIF(device_sysname, \'\'), device_hostname))';
+        $rows = [];
+
+        // online seconds + drops per MAC in the period (segments of the places in the filter)
+        $onlineStats = function () use ($db, $filter, $a, $b, $now, $gap) {
+            $q = $filter->apply($db->table('fdb_entries')->join('fdb_segments', 'fdb_segments.fdb_entry_id', '=', 'fdb_entries.id'))
+                ->where('fdb_segments.started_at', '<', $b)
+                ->where(fn ($w) => $w->whereNull('fdb_segments.ended_at')->orWhere('fdb_segments.ended_at', '>', $a));
+            $on = (clone $q)->where('fdb_segments.state', 'online')->groupBy('fdb_entries.mac_address')
+                ->selectRaw('fdb_entries.mac_address AS mac, MAX(fdb_entries.vendor) AS vendor,
+                    SUM(GREATEST(0, TIMESTAMPDIFF(SECOND, GREATEST(fdb_segments.started_at, ?), LEAST(COALESCE(fdb_segments.ended_at, ?), ?)))) AS on_sec,
+                    MIN(fdb_entries.first_seen) AS first_seen, MAX(fdb_entries.is_online) AS online', [$a, $now, $b])
+                ->get()->keyBy('mac');
+            // a drop = offline piece of a place while the MAC is online NOWHERE else (a move is not a drop)
+            $off = (clone $q)->where('fdb_segments.state', 'offline')->where('fdb_segments.started_at', '>=', $a)
+                ->whereRaw('TIMESTAMPDIFF(SECOND, fdb_segments.started_at, COALESCE(fdb_segments.ended_at, ?)) >= ?', [$now, $gap * 60])
+                ->whereNotExists(fn ($e) => $e->selectRaw('1')->from('fdb_segments AS o')->join('fdb_entries AS oe', 'oe.id', '=', 'o.fdb_entry_id')
+                    ->whereColumn('oe.mac_address', 'fdb_entries.mac_address')->whereColumn('oe.id', '<>', 'fdb_entries.id')
+                    ->where('o.state', 'online')->whereColumn('o.started_at', '<=', 'fdb_segments.started_at')
+                    ->where(fn ($x) => $x->whereNull('o.ended_at')->orWhereColumn('o.ended_at', '>', 'fdb_segments.started_at')))
+                ->groupBy('fdb_entries.mac_address')
+                ->selectRaw('fdb_entries.mac_address AS mac, COUNT(*) AS drops,
+                    SUM(TIMESTAMPDIFF(SECOND, fdb_segments.started_at, LEAST(COALESCE(fdb_segments.ended_at, ?), ?))) AS off_sec', [$now, $b])
+                ->get()->keyBy('mac');
+            $out = [];
+            foreach ($on as $mac => $r) {
+                $known = max(1, Carbon::parse($b)->getTimestamp() - max(Carbon::parse($a)->getTimestamp(), Carbon::parse($r->first_seen)->getTimestamp()));
+                $onSec = min((int) $r->on_sec, $known);
+                $out[$mac] = ['mac' => $mac, 'vendor' => $r->vendor, 'online' => (int) $r->online, 'on_sec' => $onSec,
+                    'pct' => round($onSec / $known * 100, 1), 'drops' => (int) ($off[$mac]->drops ?? 0),
+                    'off_avg' => isset($off[$mac]) ? (int) ($off[$mac]->off_sec / max(1, $off[$mac]->drops)) : 0];
+            }
+
+            return $out;
+        };
+
+        switch ($rank) {
+            case 'movers': // new places of already known MACs inside the period
+                $rows = $entries()->where('first_seen', '>=', $A)->where('first_seen', '<=', $B)
+                    ->whereExists(fn ($e) => $e->selectRaw('1')->from('fdb_entries AS older')
+                        ->whereColumn('older.mac_address', 'fdb_entries.mac_address')->whereColumn('older.first_seen', '<', 'fdb_entries.first_seen')
+                        ->when($moves === 'sw', fn ($w) => $w->whereColumn('older.librenms_device_id', '<>', 'fdb_entries.librenms_device_id')))
+                    ->groupBy('mac_address')
+                    ->selectRaw("mac_address AS mac, MAX(vendor) AS vendor, COUNT(*) AS moves, COUNT(DISTINCT librenms_device_id) AS switches,
+                        MAX(is_online) AS online, MAX(first_seen) AS last_move")
+                    ->orderByDesc('moves')->orderByDesc('last_move')->limit($top)->get()->map(fn ($r) => (array) $r)->all();
+                break;
+            case 'always_on':
+            case 'flappers':
+            case 'most_online':
+            case 'least_online':
+                $all = $onlineStats();
+                $list = array_values($all);
+                if ($rank === 'always_on') {
+                    $list = array_filter($list, fn ($r) => $r['drops'] === 0 && $r['pct'] >= 99.9);
+                    usort($list, fn ($x, $y) => $y['on_sec'] <=> $x['on_sec']);
+                } elseif ($rank === 'flappers') {
+                    $list = array_filter($list, fn ($r) => $r['drops'] > 0);
+                    usort($list, fn ($x, $y) => [$y['drops'], $x['pct']] <=> [$x['drops'], $y['pct']]);
+                } elseif ($rank === 'most_online') {
+                    usort($list, fn ($x, $y) => [$y['pct'], $y['on_sec']] <=> [$x['pct'], $x['on_sec']]);
+                } else {
+                    usort($list, fn ($x, $y) => [$x['pct'], $y['drops']] <=> [$y['pct'], $x['drops']]);
+                }
+                $rows = array_slice(array_values($list), 0, $top);
+                foreach ($rows as &$r) {
+                    $r['on_text'] = self::words($r['on_sec']);
+                    $r['off_avg_text'] = $r['off_avg'] ? self::words($r['off_avg']) : '';
+                }
+                unset($r);
+                break;
+            case 'most_vlans':
+                $rows = $entries()->where('last_seen', '>=', $A)->where('first_seen', '<=', $B)->where('vlan', '>', 0)
+                    ->groupBy('mac_address')->havingRaw('COUNT(DISTINCT vlan) > 1')
+                    ->selectRaw("mac_address AS mac, MAX(vendor) AS vendor, COUNT(DISTINCT vlan) AS vlans,
+                        GROUP_CONCAT(DISTINCT vlan ORDER BY vlan SEPARATOR ', ') AS vlan_list, MAX(is_online) AS online")
+                    ->orderByDesc('vlans')->limit($top)->get()->map(fn ($r) => (array) $r)->all();
+                break;
+            case 'busy_ports':
+                $rows = $entries()->where('last_seen', '>=', $A)->where('first_seen', '<=', $B)
+                    ->groupBy('librenms_device_id', 'port_key')
+                    ->selectRaw("$name AS switch, MAX(port_ifname) AS port, MAX(port_ifalias) AS alias, MAX(librenms_device_id) AS device_id,
+                        MAX(librenms_port_id) AS port_id, COUNT(DISTINCT mac_address) AS macs, COUNT(DISTINCT vlan) AS vlans,
+                        COUNT(DISTINCT CASE WHEN is_online = 1 THEN mac_address END) AS online")
+                    ->orderByDesc('macs')->limit($top)->get()->map(fn ($r) => (array) $r)->all();
+                break;
+            case 'busy_switches':
+                $rows = $entries()->where('last_seen', '>=', $A)->where('first_seen', '<=', $B)
+                    ->groupBy('librenms_device_id')
+                    ->selectRaw("$name AS switch, MAX(librenms_device_id) AS device_id, COUNT(DISTINCT mac_address) AS macs,
+                        COUNT(DISTINCT CASE WHEN first_seen >= ? THEN mac_address END) AS new_macs,
+                        COUNT(DISTINCT CASE WHEN is_online = 1 THEN mac_address END) AS online", [$A])
+                    ->orderByDesc('new_macs')->orderByDesc('macs')->limit($top)->get()->map(fn ($r) => (array) $r)->all();
+                $drops = $filter->apply($db->table('fdb_entries')->join('fdb_segments', 'fdb_segments.fdb_entry_id', '=', 'fdb_entries.id'))
+                    ->whereIn('librenms_device_id', array_column($rows, 'device_id') ?: [-1])
+                    ->where('fdb_segments.state', 'offline')->where('fdb_segments.started_at', '>=', $a)->where('fdb_segments.started_at', '<=', $b)
+                    ->whereRaw('TIMESTAMPDIFF(SECOND, fdb_segments.started_at, COALESCE(fdb_segments.ended_at, ?)) >= ?', [$now, $gap * 60])
+                    ->groupBy('librenms_device_id')->selectRaw('librenms_device_id AS d, COUNT(*) AS n')->pluck('n', 'd');
+                foreach ($rows as &$r) {
+                    $r['drops'] = (int) ($drops[$r['device_id']] ?? 0);
+                }
+                unset($r);
+                break;
+            case 'gone': // seen in the same length of time BEFORE the period, not at all inside it
+                $len = max(86400, $B->getTimestamp() - $A->getTimestamp());
+                $before = $A->copy()->subSeconds($len);
+                $rows = $entries()->groupBy('mac_address')
+                    ->havingRaw('MAX(last_seen) < ? AND MAX(last_seen) >= ?', [$A, $before])
+                    ->selectRaw("mac_address AS mac, MAX(vendor) AS vendor, MAX(last_seen) AS last_seen, COUNT(*) AS places")
+                    ->orderByDesc('last_seen')->limit($top)->get()->map(fn ($r) => (array) $r)->all();
+                break;
+        }
+
+        // NetBox names of the MACs (stored index) for the MAC rankings
+        $macs = array_filter(array_column($rows, 'mac'));
+        if ($macs) {
+            try {
+                $names = $db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')->whereNull('deleted_at')
+                    ->groupBy('mac_address')->selectRaw('mac_address, MIN(name) AS name')->pluck('name', 'mac_address');
+                foreach ($rows as &$r) {
+                    $r['nb'] = $names[$r['mac']] ?? null;
+                }
+                unset($r);
+            } catch (Throwable) {
+            }
+        }
+
+        return $rows;
     }
 
     /**
