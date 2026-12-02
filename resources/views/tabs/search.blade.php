@@ -52,8 +52,13 @@
                     <label><i class="fa fa-calendar"></i> {{ $t('search.new_period') }}</label>
                     <div style="display: flex; gap: 4px; align-items: center">
                         <button type="button" class="btn btn-default btn-sm librefdb-newshift" data-dir="-1" title="{{ $t('search.shift_prev') }}"><i class="fa fa-chevron-left"></i></button>
-                        <input type="date" name="new_from" value="{{ $f['new_from'] ?? '' }}" class="form-control" title="{{ $t('stats.from') }}">
-                        <input type="date" name="new_to" value="{{ $f['new_to'] ?? '' }}" class="form-control" title="{{ $t('stats.to') }}">
+                        @php
+                            // first opening of the search (nothing submitted yet): the period is today
+                            $fresh = count(array_diff(array_keys(request()->query()), ['tab'])) === 0;
+                            $today = \Illuminate\Support\Carbon::now()->toDateString();
+                        @endphp
+                        <input type="date" name="new_from" value="{{ ($f['new_from'] ?? '') !== '' ? $f['new_from'] : ($fresh ? $today : '') }}" class="form-control" title="{{ $t('stats.from') }}">
+                        <input type="date" name="new_to" value="{{ ($f['new_to'] ?? '') !== '' ? $f['new_to'] : ($fresh ? $today : '') }}" class="form-control" title="{{ $t('stats.to') }}">
                         <button type="button" class="btn btn-default btn-sm librefdb-newshift" data-dir="1" title="{{ $t('search.shift_next') }}"><i class="fa fa-chevron-right"></i></button>
                     </div>
                     <div style="display: flex; gap: 4px; margin-top: 3px; align-items: center">
