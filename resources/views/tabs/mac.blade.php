@@ -27,8 +27,9 @@
                 </form>
                 @if(! empty($nbChoices))
                     <div class="alert alert-info">{{ $t('story.nb_choose', ['name' => $nbname]) }}
-                        @foreach($nbChoices as $m)
-                            <br><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $m }}"><code>{{ strtoupper(implode(':', str_split($m, 2))) }}</code></a>
+                        @foreach($nbChoices as $c)
+                            <br>@if($c['data'])<a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c['mac'] }}"><code>{{ strtoupper(implode(':', str_split($c['mac'], 2))) }}</code></a> <span class="text-success">{{ $t('story.has_data') }}</span>
+                            @else<code style="color: #999; background: #eee">{{ strtoupper(implode(':', str_split($c['mac'], 2))) }}</code> <span class="text-muted">{{ $t('story.no_data') }}</span>@endif
                         @endforeach
                     </div>
                 @elseif(($nbname ?? '') !== '' && strlen($mac) !== 12)

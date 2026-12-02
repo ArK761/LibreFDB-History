@@ -357,15 +357,21 @@ class HistoryController extends Controller
                     ->limit(50)->pluck('mac_address')->all();
             } catch (Throwable) {
             }
-            if (count($nbChoices) === 1) {
-                $mac = $nbChoices[0];
+            // always the full list of the object's MACs, each with "has data / no data" in the plugin DB
+            try {
+                $withData = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->whereIn('mac_address', $nbChoices ?: ['-'])
+                    ->distinct()->pluck('mac_address')->flip()->all();
+            } catch (Throwable) {
+                $withData = [];
             }
+            $nbChoices = array_map(fn ($m) => ['mac' => $m, 'data' => isset($withData[$m])], $nbChoices);
+            usort($nbChoices, fn ($a, $b) => $b['data'] <=> $a['data']); // the ones with data first
         }
         $range = (string) $request->query('range', '30');
         $range = array_key_exists($range, self::STORY_RANGES) ? $range : '30';
         $cFrom = self::date($request->query('date_from'));
         $cTo = self::date($request->query('date_to'));
-        $data = ['nbname' => $nbname, 'nbChoices' => count($nbChoices) > 1 ? $nbChoices : [], 'mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
+        $data = ['nbname' => $nbname, 'nbChoices' => $nbChoices, 'mac' => $mac, 'range' => $range, 'places' => [], 'events' => [], 'ticks' => [], 'summary' => null,
             'periods' => ['online' => [], 'offline' => []], 'netboxNames' => [], 'dateFrom' => $cFrom?->toDateString(), 'dateTo' => $cTo?->toDateString(), 'from' => null, 'to' => Carbon::now(), 'dbError' => null, 'deviceInfo' => [], 'head' => null, 'clock' => null];
         if (strlen($mac) !== 12) {
             return $data;
