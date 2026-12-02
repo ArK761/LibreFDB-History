@@ -26,6 +26,7 @@ class HistoryController extends Controller
         'search' => 'fa-search',
         'stats' => 'fa-bar-chart',
         'mac' => 'fa-history',        // time statistics of one MAC (always shown)
+        'watch' => 'fa-eye',          // NetBox quick check: what is checked in the background (only with NetBox)
         'sync' => 'fa-refresh',
         'updates' => 'fa-cloud-download',
         'settings' => 'fa-cog',
@@ -130,6 +131,12 @@ class HistoryController extends Controller
             'dataState' => $this->dataState(),
             'netboxOn' => NetBox::enabled(),
         ];
+        if (! $data['netboxOn']) {
+            unset($data['tabs']['watch']);
+        }
+        if ($tab === 'watch') {
+            $data += $this->watchData();
+        }
 
         if ($tab === 'overview') {
             $data += $this->overview($request);
@@ -695,6 +702,34 @@ class HistoryController extends Controller
         $out['known'] = [$start, $end];
         $out['tz'] = Carbon::now()->getOffset();
         $out['range'] = $days ? Carbon::parse(array_key_first($days))->format('d.m.Y').' – '.Carbon::parse(array_key_last($days))->format('d.m.Y') : '';
+
+        return $out;
+    }
+
+    /** Tab "NetBox watch": objects / MACs checked in the background, last checks. */
+    private function watchData(): array
+    {
+        $out = ['wById' => [], 'wByMac' => [], 'wLog' => [], 'nbState' => null, 'dbError' => null];
+        try {
+            $db = DB::connection(P::DB_CONNECTION);
+            $out['wById'] = $db->table('netbox_watch')
+                ->leftJoin('netbox_macs', fn ($j) => $j->on('netbox_macs.object', '=', 'netbox_watch.object')->on('netbox_macs.object_id', '=', 'netbox_watch.object_id')
+                    ->on('netbox_macs.mac_address', '=', 'netbox_watch.mac_address')->whereNull('netbox_macs.valid_to'))
+                ->orderByDesc('netbox_watch.since')->limit(1000)
+                ->get(['netbox_watch.*', 'netbox_macs.name', 'netbox_macs.url'])->all();
+            $macs = $db->table('netbox_watch_mac')->orderByDesc('since')->limit(1000)->get();
+            $last = $db->table('fdb_entries')->whereIn('mac_address', $macs->pluck('mac_address')->all() ?: ['-'])
+                ->orderByDesc('last_seen')->get(['mac_address', 'vendor', 'vlan'])->unique('mac_address')->keyBy('mac_address');
+            foreach ($macs as $m) {
+                $m->vendor = $last[$m->mac_address]->vendor ?? null;
+                $m->vlan = $last[$m->mac_address]->vlan ?? null;
+            }
+            $out['wByMac'] = $macs->all();
+            $out['wLog'] = $db->table('netbox_watch_log')->orderByDesc('id')->limit(50)->get()->all();
+            $out['nbState'] = self::nbState($db, '-');
+        } catch (Throwable $e) {
+            $out['dbError'] = $e->getMessage();
+        }
 
         return $out;
     }
@@ -1477,7 +1512,13 @@ class HistoryController extends Controller
             $count = 0;
         }
 
-        return ($run ? $run->id.':'.$run->status : '').'|'.$count;
+        try { // a new NetBox quick check also refreshes the page
+            $watch = DB::connection(P::DB_CONNECTION)->table('netbox_watch_log')->max('id');
+        } catch (Throwable) {
+            $watch = 0;
+        }
+
+        return ($run ? $run->id.':'.$run->status : '').'|'.$count.'|'.$watch;
     }
 
     private function lastRun(): ?object

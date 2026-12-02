@@ -41,11 +41,20 @@ class NetboxWatchCommand extends Command
         }
         try {
             $db = DB::connection(P::DB_CONNECTION);
+            $run = Carbon::now();
             $macs = $db->table('netbox_watch')->distinct()->pluck('mac_address')->all();
             $stats = ['added' => 0, 'changed' => 0, 'deleted' => 0, 'found' => 0];
             if ($macs) {
                 $stats = NetBox::refreshObjects($macs) + ['found' => 0];
                 $db->table('netbox_cache')->whereIn('mac_address', $macs)->delete();
+                // result per watched object: a new state since this run = changed, no current state = gone
+                foreach ($db->table('netbox_watch')->get() as $w) {
+                    $cur = $db->table('netbox_macs')->where('object', $w->object)->where('object_id', $w->object_id)
+                        ->where('mac_address', $w->mac_address)->whereNull('valid_to')->first(['first_seen', 'deleted_at']);
+                    $result = ! $cur || $cur->deleted_at ? 'gone' : (Carbon::parse($cur->first_seen)->gte($run) ? 'changed' : 'same');
+                    $db->table('netbox_watch')->where('object', $w->object)->where('object_id', $w->object_id)
+                        ->update(['checked_at' => $run, 'result' => $result]);
+                }
             }
             // MACs not in NetBox yet: search BY MAC; found ones move to the watch-by-ID list
             $new = (int) PluginSettings::get('netbox_watch_mac') ? $db->table('netbox_watch_mac')->pluck('mac_address')->all() : [];
@@ -53,22 +62,29 @@ class NetboxWatchCommand extends Command
                 $r = NetBox::searchByMac($new);
                 $stats['found'] = $r['found'];
                 $stats['added'] += $r['added'];
-                $now = Carbon::now();
                 foreach ($db->table('netbox_macs')->whereIn('mac_address', $new)->whereNull('valid_to')->whereNull('deleted_at')
                     ->get(['object', 'object_id', 'mac_address']) as $o) {
                     $db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
-                        'mac_address' => $o->mac_address, 'reason' => 'new_mac', 'since' => $now]);
+                        'mac_address' => $o->mac_address, 'reason' => 'new_mac', 'since' => $run, 'checked_at' => $run, 'result' => 'found']);
                     $db->table('netbox_watch_mac')->where('mac_address', $o->mac_address)->delete();
                     $db->table('netbox_cache')->where('mac_address', $o->mac_address)->delete();
                 }
+                $db->table('netbox_watch_mac')->update(['checked_at' => $run, 'result' => 'not_found']);
             }
-            Cache::put(self::LAST, ['at' => Carbon::now()->toDateTimeString(), 'objects' => $db->table('netbox_watch')->count(),
+            $db->table('netbox_watch_log')->insert(['at' => $run, 'by_id' => count($macs), 'by_mac' => count($new),
+                'found' => $stats['found'], 'changed' => $stats['changed']]);
+            $db->table('netbox_watch_log')->where('at', '<', Carbon::now()->subDays(7))->delete();
+            Cache::put(self::LAST, ['at' => $run->toDateTimeString(), 'objects' => $db->table('netbox_watch')->count(),
                 'macs' => $db->table('netbox_watch_mac')->count()] + $stats, 86400);
             $this->info('NetBox quick check: '.count($macs).' MAC(s) by ID, '.count($new).' by MAC (found '.$stats['found'].'), changed '.$stats['changed']);
 
             return self::SUCCESS;
         } catch (Throwable $e) {
             Cache::put(self::LAST, ['at' => Carbon::now()->toDateTimeString(), 'error' => mb_substr($e->getMessage(), 0, 300)], 86400);
+            try {
+                DB::connection(P::DB_CONNECTION)->table('netbox_watch_log')->insert(['at' => Carbon::now(), 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            } catch (Throwable) {
+            }
             $this->error($e->getMessage());
 
             return self::FAILURE;
