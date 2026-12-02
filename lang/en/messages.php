@@ -489,6 +489,13 @@ return [
         'r_wait' => 'waiting for a check',
     ],
     'install' => [
+        'pick_switch' => 'Switch – show its ports and tick the ones to watch',
+        'show_ports' => 'Show ports',
+        'filter' => 'filter (port / description)',
+        'mark_sel' => 'Watch selected',
+        'alias' => 'Description',
+        'watched_now' => 'watched',
+        'e_none' => 'No port selected (or already watched).',
         'mark' => 'Watch port',
         'unmark' => 'Stop watching (statistics stay)',
         'unmark_confirm' => 'Stop watching the port? Statistics and audits are kept.',

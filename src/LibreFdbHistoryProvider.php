@@ -19,7 +19,7 @@ class LibreFdbHistoryProvider extends ServiceProvider
 {
     public const PLUGIN_NAME = 'librefdb-history';
 
-    public const VERSION = '0.0.113';
+    public const VERSION = '0.0.114';
 
     /** Name of the Laravel DB connection pointing to the plugin's own database. */
     public const DB_CONNECTION = 'librefdb';

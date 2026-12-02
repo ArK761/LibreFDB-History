@@ -46,15 +46,10 @@
 @if($isAdmin)
     <div class="panel panel-default">
         <div class="panel-body" style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end">
-            <form method="post" action="{{ $base }}" class="form-inline" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end">
-                @csrf
-                <input type="hidden" name="action" value="install_mark">
-                <div><label class="small">{{ $t('col.switch') }}</label><br>
-                    <div class="input-group" style="width: 240px"><input name="switch" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" required><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div></div>
-                <div><label class="small">{{ $t('col.port') }}</label><br>
-                    <div class="input-group" style="width: 200px"><input name="port" class="form-control librefdb-suggest" data-suggest="port" autocomplete="off" required><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div></div>
-                <button type="submit" class="btn btn-primary"><i class="fa fa-plus"></i> {{ $t('install.mark') }}</button>
-            </form>
+            <div style="flex: 1; min-width: 320px">
+                <label class="small">{{ $t('install.pick_switch') }}</label><br>
+                <div class="input-group" style="width: 300px"><input id="ip-switch" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="RA_PAV02-SW01"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button><button type="button" class="btn btn-primary" id="ip-show"><i class="fa fa-list"></i> {{ $t('install.show_ports') }}</button></span></div>
+            </div>
             <form method="post" action="{{ $base }}" class="form-inline" style="margin-left: auto">
                 @csrf
                 <input type="hidden" name="action" value="install_deadline">
@@ -65,7 +60,53 @@
                 </div>
             </form>
         </div>
+        <div id="ip-picker" style="display: none; padding: 0 15px 12px">
+            <form method="post" action="{{ $base }}">
+                @csrf
+                <input type="hidden" name="action" value="install_mark"><input type="hidden" name="dev" id="ip-dev">
+                <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px">
+                    <strong id="ip-title"></strong>
+                    <input id="ip-filter" class="form-control input-sm" style="width: 220px" placeholder="{{ $t('install.filter') }}">
+                    <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-plus"></i> {{ $t('install.mark_sel') }}</button>
+                </div>
+                <div style="max-height: 360px; overflow: auto; border: 1px solid rgba(0,0,0,.1); border-radius: 4px">
+                    <table class="table table-condensed table-hover" style="margin: 0"><thead><tr><th style="width: 30px"><input type="checkbox" id="ip-all"></th><th>{{ $t('col.port') }}</th><th>{{ $t('install.alias') }}</th><th class="text-right">MAC</th><th></th></tr></thead><tbody id="ip-rows"></tbody></table>
+                </div>
+            </form>
+        </div>
         <div class="panel-footer small text-muted">{{ $t('install.help') }}</div>
+        <script>
+            (function () {
+                var sw = document.getElementById('ip-switch'), rows = document.getElementById('ip-rows'), box = document.getElementById('ip-picker'),
+                    url = @js(url('plugin/librefdb-history').'?tab=install&ports='), T = @js(['none' => $t('install.e_not_found'), 'watched' => $t('install.watched_now')]);
+                function esc(v) { var d = document.createElement('div'); d.textContent = v == null ? '' : v; return d.innerHTML; }
+                function load() {
+                    if (!sw.value.trim()) return;
+                    fetch(url + encodeURIComponent(sw.value.trim()), {credentials: 'same-origin', headers: {'Accept': 'application/json'}}).then(function (r) { return r.json(); }).then(function (d) {
+                        box.style.display = '';
+                        if (!d.switch) { document.getElementById('ip-title').textContent = T.none; rows.innerHTML = ''; return; }
+                        document.getElementById('ip-title').textContent = d.switch + ' (' + d.ports.length + ')';
+                        document.getElementById('ip-dev').value = d.dev;
+                        rows.innerHTML = d.ports.map(function (p) {
+                            return '<tr data-f="' + esc((p.port + ' ' + p.alias).toLowerCase()) + '"><td>' + (p.watched ? '<i class="fa fa-check text-success"></i>' : '<input type="checkbox" name="pk[]" value="' + esc(p.pk) + '">')
+                                + '</td><td><strong>' + esc(p.port) + '</strong></td><td class="text-muted">' + esc(p.alias) + '</td><td class="text-right">' + p.macs + '</td><td>'
+                                + (p.watched ? '<span class="label label-success">' + esc(T.watched) + '</span>' : '') + '</td></tr>';
+                        }).join('');
+                    });
+                }
+                document.getElementById('ip-show').addEventListener('click', load);
+                sw.addEventListener('change', load);
+                sw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); load(); } });
+                document.getElementById('ip-filter').addEventListener('input', function () {
+                    var q = this.value.toLowerCase();
+                    rows.querySelectorAll('tr').forEach(function (tr) { tr.style.display = tr.dataset.f.indexOf(q) >= 0 ? '' : 'none'; });
+                });
+                document.getElementById('ip-all').addEventListener('change', function () {
+                    var on = this.checked;
+                    rows.querySelectorAll('tr').forEach(function (tr) { if (tr.style.display !== 'none') { var c = tr.querySelector('input[type=checkbox]'); if (c) c.checked = on; } });
+                });
+            })();
+        </script>
     </div>
 @endif
 

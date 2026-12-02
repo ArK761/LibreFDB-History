@@ -41,6 +41,54 @@ class InstallPorts
         return null;
     }
 
+    /** All ports of a switch (by its name as shown in the plugin) for the port picker. */
+    public static function portsOf(string $switch): array
+    {
+        $db = self::db();
+        $sw = mb_strtolower(trim($switch));
+        $dev = $db->table('devices')->whereNull('deleted_at')
+            ->where(fn ($w) => $w->whereRaw('LOWER(display) = ?', [$sw])->orWhereRaw('LOWER(sysname) = ?', [$sw])->orWhereRaw('LOWER(hostname) = ?', [$sw]))
+            ->first(['librenms_device_id', 'hostname', 'sysname', 'display']);
+        if (! $dev) {
+            return ['switch' => null, 'ports' => []];
+        }
+        $id = (int) $dev->librenms_device_id;
+        $macs = $db->table('fdb_entries')->where('librenms_device_id', $id)->groupBy('port_key')
+            ->selectRaw('port_key, COUNT(DISTINCT mac_address) AS n')->pluck('n', 'port_key');
+        $watched = $db->table('install_ports')->where('librenms_device_id', $id)->whereNull('marked_to')->pluck('port_key')->flip();
+        $ports = [];
+        foreach ($db->table('ports')->where('librenms_device_id', $id)->whereNull('deleted_at')->orderBy('ifindex')->get() as $p) {
+            $pk = 'p'.$p->librenms_port_id;
+            $ports[] = ['pk' => $pk, 'port' => $p->ifname ?: $p->ifdescr, 'alias' => (string) $p->ifalias, 'macs' => (int) ($macs[$pk] ?? 0),
+                'watched' => isset($watched[$pk])];
+        }
+
+        return ['switch' => $dev->display ?: ($dev->sysname ?: $dev->hostname), 'dev' => $id, 'ports' => $ports];
+    }
+
+    /** Mark ports picked from the list (device id + port keys). Returns how many were added. */
+    public static function markMany(int $devId, array $portKeys): int
+    {
+        $db = self::db();
+        $dev = $db->table('devices')->where('librenms_device_id', $devId)->first(['hostname', 'sysname', 'display']);
+        $n = 0;
+        foreach (array_unique($portKeys) as $pk) {
+            if (! preg_match('/^p(\d+)$/', (string) $pk, $m)) {
+                continue;
+            }
+            $port = $db->table('ports')->where('librenms_port_id', (int) $m[1])->where('librenms_device_id', $devId)->first();
+            if (! $port || $db->table('install_ports')->where('librenms_device_id', $devId)->where('port_key', $pk)->whereNull('marked_to')->exists()) {
+                continue;
+            }
+            $db->table('install_ports')->insert(['librenms_device_id' => $devId, 'port_key' => $pk, 'librenms_port_id' => (int) $m[1],
+                'switch_name' => $dev ? ($dev->display ?: ($dev->sysname ?: $dev->hostname)) : (string) $devId,
+                'port_name' => $port->ifname ?: $port->ifdescr, 'port_alias' => $port->ifalias, 'marked_from' => Carbon::now()]);
+            $n++;
+        }
+
+        return $n;
+    }
+
     /** Unmark = close the current period. Nothing is deleted. */
     public static function unmark(int $devId, string $portKey): void
     {

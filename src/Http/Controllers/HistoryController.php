@@ -143,6 +143,13 @@ class HistoryController extends Controller
         } catch (Throwable) {
             $data['installRed'] = 0;
         }
+        if ($tab === 'install' && $request->query('ports') !== null) { // port picker: all ports of a switch
+            try {
+                return response()->json(\ArK761\LibreFdbHistory\Support\InstallPorts::portsOf((string) $request->query('ports')));
+            } catch (Throwable $e) {
+                return response()->json(['switch' => null, 'ports' => [], 'error' => $e->getMessage()]);
+            }
+        }
         if ($tab === 'install') {
             if ($request->query('pdf')) {
                 return $this->installPdf($request);
@@ -286,9 +293,9 @@ class HistoryController extends Controller
 
         if ($tab === 'install' && in_array($request->input('action'), ['install_mark', 'install_unmark'], true)) {
             if ($request->input('action') === 'install_mark') {
-                $err = \ArK761\LibreFdbHistory\Support\InstallPorts::mark(trim((string) $request->input('switch')), trim((string) $request->input('port')));
+                $n = \ArK761\LibreFdbHistory\Support\InstallPorts::markMany((int) $request->input('dev'), (array) $request->input('pk', []));
 
-                return $back->with('librefdb_status', $err ? 'install_error' : 'install_marked')->with('librefdb_install_error', $err);
+                return $back->with('librefdb_status', $n ? 'install_marked' : 'install_error')->with('librefdb_install_error', $n ? null : 'install.e_none');
             }
             \ArK761\LibreFdbHistory\Support\InstallPorts::unmark((int) $request->input('dev'), (string) $request->input('pk'));
 

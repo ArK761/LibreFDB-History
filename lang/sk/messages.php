@@ -489,6 +489,13 @@ return [
         'r_wait' => 'čaká na kontrolu',
     ],
     'install' => [
+        'pick_switch' => 'Switch – zobraz jeho porty a zaškrtni, ktoré sledovať',
+        'show_ports' => 'Zobraziť porty',
+        'filter' => 'filter (port / popis)',
+        'mark_sel' => 'Sledovať vybrané',
+        'alias' => 'Popis',
+        'watched_now' => 'sleduje sa',
+        'e_none' => 'Nevybral si žiadny port (alebo sa už sledujú).',
         'mark' => 'Sledovať port',
         'unmark' => 'Ukončiť sledovanie (štatistika ostane)',
         'unmark_confirm' => 'Ukončiť sledovanie portu? Štatistika a audity ostanú zachované.',
