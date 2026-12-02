@@ -198,3 +198,4 @@
 - 0.0.106 NetBox quick check can also search BY MAC (MACs not in NetBox yet, incl. completely new MACs) with excluded VLANs (e.g. hotspot); only objects really containing the MAC are taken; found ones continue by ID. MAC page shows the NetBox state (refresh running / watched / up to date, last check, index time, next refresh). NetBox changes under the dial on one line.
 - 0.0.107 Settings: "Also search by MAC" is a checkbox; "also completely new MACs" and "except VLANs" are under it and active only when it is ticked.
 - 0.0.108 VLAN list fields (everywhere): the dropdown arrow on a filled field ("422") offers the next VLAN ("422, …"); VLANs already in the list are not offered again.
+- 0.0.109 New tab "NetBox watch" (only with NetBox): objects checked by ID and MACs searched by MAC in the background, with reason, since, last check and result (no change / changed / gone / found / not found), log of the last checks; page refreshes by itself.
