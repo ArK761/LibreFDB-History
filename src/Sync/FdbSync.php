@@ -186,7 +186,10 @@ class FdbSync
         $reasons = array_filter($this->changed, fn ($r, $mac) => in_array($r, $on, true) && isset($onlineMacs[$mac]), ARRAY_FILTER_USE_BOTH);
         // new places of MACs that were known before: what kind of move?
         foreach (array_chunk($this->newIds, 1000) as $chunk) {
+            // a real move: the new place is online and its online time started now (not just an old LibreNMS row)
             foreach ($this->db->table('fdb_entries')->whereIn('id', $chunk)->where('is_online', 1)->where('first_seen', '>=', $fresh)
+                ->whereExists(fn ($q) => $q->selectRaw('1')->from('fdb_segments')->whereColumn('fdb_segments.fdb_entry_id', 'fdb_entries.id')
+                    ->where('fdb_segments.state', 'online')->whereNull('fdb_segments.ended_at')->where('fdb_segments.started_at', '>=', $fresh))
                 ->get(['id', 'mac_address', 'librenms_device_id', 'port_key', 'vlan']) as $n) {
                 $prev = $this->db->table('fdb_entries')->where('mac_address', $n->mac_address)->where('id', '<>', $n->id)
                     ->whereNotIn('id', $chunk)->orderByDesc('last_seen')->first(['librenms_device_id', 'port_key', 'vlan']);

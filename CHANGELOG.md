@@ -208,3 +208,4 @@
 - 0.0.116 Fixed: NetBox quick check was started by old, stale LibreNMS FDB rows (MAC offline, "moved" long ago). Now only real changes start it: the MAC is online and the new place is fresh (since the previous synchronization).
 - 0.0.117 After the update the watch list cleans itself: watches started by stale FDB rows are removed automatically (individually set ones are kept).
 - 0.0.118 Quick check log: "changed" shows what changed (name, tenant, site, status and all other attributes, e.g. "Site: A → B"); after the update the log drops "no change" / "not found" rows of watches started by stale FDB rows and fills in the changes of older "changed" rows.
+- 0.0.119 A move starts the quick check only if the MAC really came ONLINE at the new place (timeline), not because of an old LibreNMS row with a recent date; after the update the watch list and the log are cleaned again by this rule (hand-set watches and real changes stay).
