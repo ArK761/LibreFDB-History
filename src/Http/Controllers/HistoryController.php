@@ -135,7 +135,7 @@ class HistoryController extends Controller
             unset($data['tabs']['watch']);
         }
         if ($tab === 'watch') {
-            $data += $this->watchData();
+            $data += $this->watchData($request);
         }
 
         if ($tab === 'overview') {
@@ -270,6 +270,40 @@ class HistoryController extends Controller
             }
 
             return $back->with('librefdb_status', 'sync_started');
+        }
+
+        if ($tab === 'watch' && $request->input('action') === 'watch_set') {
+            // individual settings of one watched object / MAC (own interval, own end - at most 24 h from now)
+            $db = DB::connection(P::DB_CONNECTION);
+            $q = $request->input('kind') === 'mac'
+                ? $db->table('netbox_watch_mac')->where('mac_address', strtolower(preg_replace('/[^0-9a-fA-F]/', '', (string) $request->input('mac'))))
+                : $db->table('netbox_watch')->where('object', (string) $request->input('object'))->where('object_id', (int) $request->input('object_id'));
+            $mode = (string) $request->input('until_mode', 'keep');
+            if ($mode === 'stop') {
+                $q->delete();
+
+                return $back;
+            }
+            $every = (int) $request->input('every', 0);
+            $every = in_array($every, [1, 2, 5, 10, 15, 30, 60], true) ? $every : null; // null = global interval
+            $n = max(1, min(1000, (int) $request->input('until_n', 1)));
+            $now = Carbon::now();
+            $max = $now->copy()->addDay(); // individual watching: never longer than 24 h
+            $eff = $every ?? max(1, (int) PluginSettings::get('netbox_watch'));
+            $until = match ($mode) {
+                'cycles' => $now->copy()->addMinutes($n * $eff),
+                'hours' => $now->copy()->addHours($n),
+                'eod' => $now->copy()->endOfDay(),
+                '24h' => $max,
+                default => false, // keep
+            };
+            $set = ['every' => $every, 'custom' => true];
+            if ($until !== false) {
+                $set['until'] = $until->min($max);
+            }
+            $q->update($set);
+
+            return $back;
         }
 
         if ($tab === 'updates') {
@@ -707,9 +741,10 @@ class HistoryController extends Controller
     }
 
     /** Tab "NetBox watch": objects / MACs checked in the background, last checks. */
-    private function watchData(): array
+    private function watchData(Request $request): array
     {
-        $out = ['wById' => [], 'wByMac' => [], 'wLog' => [], 'nbState' => null, 'dbError' => null];
+        $day = self::date($request->query('day')) ?? Carbon::today();
+        $out = ['wById' => [], 'wByMac' => [], 'wLog' => [], 'wEvents' => [], 'wDay' => $day->toDateString(), 'nbState' => null, 'dbError' => null];
         try {
             $db = DB::connection(P::DB_CONNECTION);
             $out['wById'] = $db->table('netbox_watch')
@@ -725,7 +760,10 @@ class HistoryController extends Controller
                 $m->vlan = $last[$m->mac_address]->vlan ?? null;
             }
             $out['wByMac'] = $macs->all();
-            $out['wLog'] = $db->table('netbox_watch_log')->orderByDesc('id')->limit(50)->get()->all();
+            $out['wLog'] = $db->table('netbox_watch_log')->whereBetween('at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                ->orderByDesc('id')->limit(1000)->get()->all();
+            $out['wEvents'] = $db->table('netbox_watch_events')->whereBetween('at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                ->orderByDesc('id')->limit(5000)->get()->all();
             $out['nbState'] = self::nbState($db, '-');
         } catch (Throwable $e) {
             $out['dbError'] = $e->getMessage();

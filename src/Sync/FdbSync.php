@@ -209,9 +209,11 @@ class FdbSync
                 ->get(['object', 'object_id', 'mac_address']) as $o) {
                 $known[$o->mac_address] = true;
                 // a new change of an already watched object extends the watching (new reason / since / until)
-                $count += $this->db->table('netbox_watch')->upsert(['object' => $o->object, 'object_id' => $o->object_id,
-                    'mac_address' => $o->mac_address, 'reason' => $reasons[$o->mac_address], 'since' => $now, 'until' => $until],
-                    ['object', 'object_id'], ['reason', 'since', 'until']);
+                $count += $this->db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
+                    'mac_address' => $o->mac_address, 'reason' => $reasons[$o->mac_address], 'since' => $now, 'until' => $until]);
+                // already watched: a new change extends it - unless it has individual settings
+                $this->db->table('netbox_watch')->where('object', $o->object)->where('object_id', $o->object_id)->where('custom', false)
+                    ->update(['reason' => $reasons[$o->mac_address], 'since' => $now, 'until' => $until]);
             }
             if (! $byMac) {
                 continue;
@@ -221,8 +223,10 @@ class FdbSync
                 ->orderByDesc('last_seen')->get(['mac_address', 'vlan'])->unique('mac_address');
             foreach ($vlans as $v) {
                 if (! isset($skip[(int) $v->vlan])) {
-                    $count += $this->db->table('netbox_watch_mac')->upsert(['mac_address' => $v->mac_address,
-                        'reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $until], ['mac_address'], ['reason', 'since', 'until']);
+                    $count += $this->db->table('netbox_watch_mac')->insertOrIgnore(['mac_address' => $v->mac_address,
+                        'reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $until]);
+                    $this->db->table('netbox_watch_mac')->where('mac_address', $v->mac_address)->where('custom', false)
+                        ->update(['reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $until]);
                 }
             }
         }

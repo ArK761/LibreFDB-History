@@ -35,7 +35,8 @@ class PluginSettings
         'netbox_refresh' => 60,
         'netbox_watch' => 0,                 // minutes between quick checks of changed MACs' NetBox objects (0 = off)
         'netbox_watch_on' => 'move_sw,move_port,vlan,port_name,switch_name,new_mac', // FDB changes that start the quick check
-        'netbox_watch_until' => 'refresh',   // watch until: refresh (next full NetBox refresh) | 1 | 4 | 8 | 24 (hours) | eod (end of day)
+        'netbox_watch_until' => 'refresh',   // watch until: refresh (next full NetBox refresh) | 1 | 4 | 8 (hours) | eod (end of day) | cycles
+        'netbox_watch_cycles' => 30,         // with "cycles": number of quick checks (always at most until the end of the day)
         'netbox_watch_mac' => 0,             // 1 = quick check also searches NetBox BY MAC for MACs not in NetBox yet
         'netbox_watch_mac_skip' => '',       // VLANs never searched by MAC (e.g. hotspot): "422, 900-910"
         'netbox_columns' => 'tenant',        // NetBox attributes shown in the NetBox column (comma separated)              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
@@ -53,7 +54,7 @@ class PluginSettings
         'netbox_vlans' => [0, 1],
         'netbox_watch' => [0, 1, 2, 5, 10, 15],
         'netbox_watch_mac' => [0, 1],
-        'netbox_watch_until' => ['refresh', '1', '4', '8', '24', 'eod'],
+        'netbox_watch_until' => ['refresh', '1', '4', '8', 'eod', 'cycles'],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];
@@ -75,11 +76,15 @@ class PluginSettings
     {
         $u = (string) self::get('netbox_watch_until');
 
-        return match (true) {
-            $u === 'eod' => \Illuminate\Support\Carbon::now()->endOfDay(),
-            ctype_digit($u) => \Illuminate\Support\Carbon::now()->addHours((int) $u),
-            default => null,
+        $now = \Illuminate\Support\Carbon::now();
+        $end = match (true) {
+            $u === 'eod' => $now->copy()->endOfDay(),
+            $u === 'cycles' => $now->copy()->addMinutes(max(1, (int) self::get('netbox_watch_cycles')) * max(1, (int) self::get('netbox_watch'))),
+            ctype_digit($u) => $now->copy()->addHours((int) $u),
+            default => null, // until the next full NetBox refresh
         };
+
+        return $end?->min($now->copy()->endOfDay()); // never past midnight - no endless watching
     }
 
     /** Keywords of "skip_port_alias" (one per line, empty lines ignored). */
@@ -117,9 +122,9 @@ class PluginSettings
     }
 
     /** Limits of free numeric settings. */
-    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5];
+    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5, 'netbox_watch_cycles' => 1];
 
-    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080]; // 1 week in minutes
+    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080, 'netbox_watch_cycles' => 1000]; // 1 week in minutes
 
     private static ?array $cache = null;
 

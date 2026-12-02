@@ -14,6 +14,30 @@
     };
     $hm = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d.m. H:i') : '—';
     $every = (int) $settings['netbox_watch'];
+    $gear = function ($w, $kind) use ($t, $isAdmin, $every, $hm) {
+        $own = $w->every ? $t('netbox.watch_every', ['min' => $w->every]) : $t('netbox.watch_every', ['min' => $every]).' ('.$t('watch.global').')';
+        $html = '<span class="small">'.e($own).($w->custom ? ' · <span class="text-info">'.e($t('watch.individual')).'</span>' : '').'</span>';
+        if ($isAdmin) {
+            $id = 'g'.md5($kind.($w->object ?? '').($w->object_id ?? '').$w->mac_address);
+            $html .= ' <a href="#" class="librefdb-gear" data-target="'.$id.'" title="'.e($t('watch.settings')).'"><i class="fa fa-cog"></i></a>'
+                .'<form method="post" action="'.e(url('plugin/librefdb-history').'?tab=watch').'" id="'.$id.'" class="form-inline librefdb-gear-form" style="display: none; margin-top: 4px">'
+                .'<input type="hidden" name="_token" value="'.e(csrf_token()).'"><input type="hidden" name="action" value="watch_set"><input type="hidden" name="kind" value="'.$kind.'">'
+                .'<input type="hidden" name="mac" value="'.e($w->mac_address).'"><input type="hidden" name="object" value="'.e($w->object ?? '').'"><input type="hidden" name="object_id" value="'.e($w->object_id ?? '').'">'
+                .'<select name="every" class="form-control input-sm"><option value="0">'.e($t('watch.global')).' ('.$every.' min)</option>';
+            foreach ([1, 2, 5, 10, 15, 30, 60] as $m) {
+                $html .= '<option value="'.$m.'"'.((int) $w->every === $m ? ' selected' : '').'>'.e($t('netbox.watch_every', ['min' => $m])).'</option>';
+            }
+            $html .= '</select> <select name="until_mode" class="form-control input-sm">'
+                .'<option value="keep">'.e($t('watch.m_keep')).'</option><option value="cycles">'.e($t('watch.m_cycles')).'</option>'
+                .'<option value="hours">'.e($t('watch.m_hours')).'</option><option value="eod">'.e($t('netbox.u_eod')).'</option>'
+                .'<option value="24h">'.e($t('watch.m_24h')).'</option><option value="stop">⏹ '.e($t('watch.m_stop')).'</option></select>'
+                .' <input type="number" name="until_n" value="5" min="1" max="1000" class="form-control input-sm" style="width: 70px">'
+                .' <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-save"></i></button>'
+                .'<div class="help-block small" style="margin: 2px 0 0">'.e($t('watch.max24')).'</div></form>';
+        }
+
+        return $html;
+    };
 @endphp
 <div id="librefdb-results">
 @if($dbError)<div class="alert alert-danger">{{ $dbError }}</div>@endif
@@ -38,7 +62,7 @@
         <small class="text-muted">{{ $t('watch.by_id_help') }}</small></div>
     <table class="table table-condensed table-striped librefdb-grid" data-grid="watch-id" style="margin-bottom: 0">
         <thead><tr><th data-col="mac">MAC</th><th data-col="nb">NetBox</th><th data-col="reason">{{ $t('watch.reason') }}</th>
-            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="until">{{ $t('watch.until') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
+            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="until">{{ $t('watch.until') }}</th><th data-col="set">{{ $t('watch.settings') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
         <tbody>
         @forelse($wById as $w)
             <tr><td style="white-space: nowrap">{!! $macLink($w->mac_address) !!}</td>
@@ -46,9 +70,10 @@
                     <br><small class="text-muted">{{ $w->object }} #{{ $w->object_id }}</small></td>
                 <td>{{ $t('netbox.w_'.$w->reason) }}</td><td style="white-space: nowrap">{{ $hm($w->since) }}</td>
                 <td style="white-space: nowrap">{{ $w->until ? $hm($w->until) : $t('watch.until_refresh') }}</td>
+                <td>{!! $gear($w, 'id') !!}</td>
                 <td style="white-space: nowrap">{{ $hm($w->checked_at) }}</td><td>{!! $res($w->result) !!}</td></tr>
         @empty
-            <tr><td colspan="7" class="text-muted">{{ $t('watch.none') }}</td></tr>
+            <tr><td colspan="8" class="text-muted">{{ $t('watch.none') }}</td></tr>
         @endforelse
         </tbody>
     </table>
@@ -59,34 +84,63 @@
         <small class="text-muted">{{ $t('watch.by_mac_help') }}</small></div>
     <table class="table table-condensed table-striped librefdb-grid" data-grid="watch-mac" style="margin-bottom: 0">
         <thead><tr><th data-col="mac">MAC</th><th data-col="vendor">{{ $t('col.vendor') }}</th><th data-col="vlan">VLAN</th><th data-col="reason">{{ $t('watch.reason') }}</th>
-            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="until">{{ $t('watch.until') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
+            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="until">{{ $t('watch.until') }}</th><th data-col="set">{{ $t('watch.settings') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
         <tbody>
         @forelse($wByMac as $w)
             <tr><td style="white-space: nowrap">{!! $macLink($w->mac_address) !!}</td><td>{{ $w->vendor }}</td><td>{{ $w->vlan }}</td>
                 <td>{{ $t('netbox.w_'.$w->reason) }}</td><td style="white-space: nowrap">{{ $hm($w->since) }}</td>
                 <td style="white-space: nowrap">{{ $w->until ? $hm($w->until) : $t('watch.until_refresh') }}</td>
+                <td>{!! $gear($w, 'mac') !!}</td>
                 <td style="white-space: nowrap">{{ $hm($w->checked_at) }}</td><td>{!! $res($w->result) !!}</td></tr>
         @empty
-            <tr><td colspan="8" class="text-muted">{{ $t('watch.none') }}</td></tr>
+            <tr><td colspan="9" class="text-muted">{{ $t('watch.none') }}</td></tr>
         @endforelse
         </tbody>
     </table>
 </div>
 
+@php
+    $d = \Illuminate\Support\Carbon::parse($wDay);
+    $dayLink = fn ($x) => url('plugin/librefdb-history').'?'.http_build_query(['tab' => 'watch', 'day' => $x->toDateString()]);
+@endphp
 <div class="panel panel-default">
-    <div class="panel-heading"><strong>{{ $t('watch.log') }}</strong></div>
-    <table class="table table-condensed table-striped librefdb-grid" data-grid="watch-log" style="margin-bottom: 0">
-        <thead><tr><th data-col="at">{{ $t('watch.at') }}</th><th data-col="by_id" class="text-right">{{ $t('watch.by_id_short') }}</th>
-            <th data-col="by_mac" class="text-right">{{ $t('watch.by_mac_short') }}</th><th data-col="found" class="text-right">{{ $t('watch.r_found') }}</th>
-            <th data-col="changed" class="text-right">{{ $t('watch.r_changed') }}</th><th data-col="error"></th></tr></thead>
+    <div class="panel-heading">
+        <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline" style="display: inline">
+            <input type="hidden" name="tab" value="watch">
+            <strong>{{ $t('watch.log') }}</strong>
+            <a class="btn btn-default btn-xs" href="{{ $dayLink($d->copy()->subDay()) }}"><i class="fa fa-chevron-left"></i></a>
+            <input type="date" name="day" value="{{ $wDay }}" class="form-control input-sm" onchange="this.form.submit()" style="width: 150px">
+            @if($d->lt(\Illuminate\Support\Carbon::today()))<a class="btn btn-default btn-xs" href="{{ $dayLink($d->copy()->addDay()) }}"><i class="fa fa-chevron-right"></i></a>@endif
+            <span class="text-muted small">{{ $t('watch.checks', ['count' => count($wLog)]) }} · {{ count($wEvents) }} {{ $t('watch.rows') }}</span>
+        </form>
+    </div>
+    <table class="table table-condensed table-striped librefdb-grid" data-grid="watch-events" style="margin-bottom: 0">
+        <thead><tr><th data-col="at">{{ $t('watch.at') }}</th><th data-col="mac">MAC</th><th data-col="nb">NetBox</th><th data-col="kind">{{ $t('watch.kind') }}</th>
+            <th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
         <tbody>
-        @forelse($wLog as $l)
-            <tr><td style="white-space: nowrap">{{ $hm($l->at) }}</td><td class="text-right">{{ $l->by_id }}</td><td class="text-right">{{ $l->by_mac }}</td>
-                <td class="text-right">{{ $l->found }}</td><td class="text-right">{{ $l->changed }}</td><td class="text-danger small">{{ $l->error }}</td></tr>
+        @forelse($wEvents as $e)
+            <tr><td style="white-space: nowrap">{{ \Illuminate\Support\Carbon::parse($e->at)->format('H:i') }}</td>
+                <td style="white-space: nowrap">{!! $macLink($e->mac_address) !!}</td>
+                <td>{{ $e->name ?? '—' }}@if($e->object)<br><small class="text-muted">{{ $e->object }} #{{ $e->object_id }}</small>@endif</td>
+                <td>{{ $e->kind === 'id' ? $t('watch.by_id_short') : $t('watch.by_mac_short') }}</td>
+                <td>{!! $res($e->result) !!}@if($e->detail) <small class="text-muted">({{ $e->detail }})</small>@endif</td></tr>
         @empty
-            <tr><td colspan="6" class="text-muted">{{ $t('watch.no_log') }}</td></tr>
+            <tr><td colspan="5" class="text-muted">{{ $t('watch.no_log') }}</td></tr>
         @endforelse
         </tbody>
     </table>
+    @php $errs = array_filter($wLog, fn ($l) => $l->error); @endphp
+    @if($errs)
+        <div class="panel-body small text-danger">@foreach($errs as $l){{ \Illuminate\Support\Carbon::parse($l->at)->format('H:i') }} {{ $l->error }}<br>@endforeach</div>
+    @endif
 </div>
 </div>
+<script>
+    document.addEventListener('click', function (ev) {
+        var g = ev.target.closest('.librefdb-gear');
+        if (!g) return;
+        ev.preventDefault();
+        var f = document.getElementById(g.dataset.target);
+        f.style.display = f.style.display === 'none' ? '' : 'none';
+    });
+</script>

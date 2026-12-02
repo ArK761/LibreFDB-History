@@ -23,7 +23,7 @@
 @elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
 @elseif($status === 'error')
-    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'skip_port_alias' => $t('settings.skip_port_alias'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl'), 'netbox_vlans' => $t('netbox.vlans'), 'netbox_watch' => $t('netbox.watch'), 'netbox_watch_on' => $t('netbox.watch_on'), 'netbox_watch_mac' => $t('netbox.watch_mac_on'), 'netbox_watch_until' => $t('netbox.watch_until'), 'netbox_watch_mac_skip' => $t('netbox.watch_mac_skip')]; @endphp
+    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'skip_port_alias' => $t('settings.skip_port_alias'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl'), 'netbox_vlans' => $t('netbox.vlans'), 'netbox_watch' => $t('netbox.watch'), 'netbox_watch_on' => $t('netbox.watch_on'), 'netbox_watch_mac' => $t('netbox.watch_mac_on'), 'netbox_watch_until' => $t('netbox.watch_until'), 'netbox_watch_cycles' => $t('netbox.cycles'), 'netbox_watch_mac_skip' => $t('netbox.watch_mac_skip')]; @endphp
     <div class="alert alert-danger">
         {{ $t('settings.error') }}
         @if($rejected)
@@ -316,12 +316,45 @@
                         </div>
                         <div class="input-group" style="max-width: 360px; margin-top: 6px">
                             <span class="input-group-addon">{{ $t('netbox.watch_until') }}</span>
-                            <select name="netbox_watch_until" class="form-control">
-                                @foreach(['refresh', '1', '4', '8', '24', 'eod'] as $u)
-                                    <option value="{{ $u }}" @selected((string) $settings['netbox_watch_until'] === $u)>{{ $t('netbox.u_'.(ctype_digit($u) ? 'h' : $u), ['h' => $u]) }}</option>
+                            <select name="netbox_watch_until" class="form-control" id="librefdb-wuntil">
+                                @foreach(['refresh', '1', '4', '8', 'eod', 'cycles'] as $u)
+                                    <option value="{{ $u }}" @selected((string) $settings['netbox_watch_until'] === $u || ($u === 'eod' && (string) $settings['netbox_watch_until'] === '24'))>{{ $t('netbox.u_'.(ctype_digit($u) ? 'h' : $u), ['h' => $u]) }}</option>
                                 @endforeach
                             </select>
                         </div>
+                        <div class="input-group" id="librefdb-wcycles-box" style="max-width: 200px; margin-top: 4px">
+                            <input type="number" name="netbox_watch_cycles" id="librefdb-wcycles" min="1" max="1000" value="{{ $settings['netbox_watch_cycles'] }}" class="form-control">
+                            <span class="input-group-addon">{{ $t('netbox.cycles') }}</span>
+                        </div>
+                        <div class="small" id="librefdb-wuntil-info" style="margin-top: 3px"></div>
+                        <script>
+                            (function () { // live info: how long a change is watched (always at most until midnight)
+                                var sel = document.getElementById('librefdb-wuntil'), cyc = document.getElementById('librefdb-wcycles'),
+                                    box = document.getElementById('librefdb-wcycles-box'), info = document.getElementById('librefdb-wuntil-info'),
+                                    iv = document.querySelector('select[name=netbox_watch]'), T = @js(['info' => $t('netbox.cy_info'), 'midnight' => $t('netbox.cy_midnight'), 'short' => $t('netbox.cy_short'), 'cap' => $t('netbox.cy_cap')]);
+                                function dur(m) { var h = Math.floor(m / 60), x = m % 60; return (h ? h + ' h ' : '') + (x || !h ? x + ' min' : ''); }
+                                function pad(n) { return (n < 10 ? '0' : '') + n; }
+                                function upd() {
+                                    var mode = sel.value, every = parseInt(iv.value, 10) || 0, n = parseInt(cyc.value, 10) || 0;
+                                    box.style.display = mode === 'cycles' ? '' : 'none';
+                                    var mins = mode === 'cycles' ? n * every : (/^\d+$/.test(mode) ? parseInt(mode, 10) * 60 : null);
+                                    if (mode === 'cycles' && every === 0) { info.innerHTML = ''; return; }
+                                    var now = new Date(), left = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59) - now) / 60000), html = '';
+                                    if (mins !== null) {
+                                        var end = new Date(now.getTime() + Math.min(mins, left) * 60000);
+                                        html = '<span class="text-muted"><i class="fa fa-info-circle"></i> ' + (mode === 'cycles' ? n + ' × ' + every + ' min = ' : '') + dur(mins)
+                                            + ' → ' + T.info.replace(':time', pad(now.getHours()) + ':' + pad(now.getMinutes())).replace(':end', pad(end.getHours()) + ':' + pad(end.getMinutes())) + '</span>';
+                                        if (mins > left) html += '<br><span class="text-warning"><i class="fa fa-exclamation-triangle"></i> ' + T.midnight + '</span>';
+                                        if (mins < 60) html += '<br><span class="text-warning"><i class="fa fa-exclamation-triangle"></i> ' + T.short.replace(':dur', dur(mins)).replace(':n', every ? Math.ceil(60 / every) : 1).replace(':every', every) + '</span>';
+                                    } else if (mode === 'eod') {
+                                        html = '<span class="text-muted"><i class="fa fa-info-circle"></i> ' + T.cap + '</span>';
+                                    }
+                                    info.innerHTML = html;
+                                }
+                                [sel, cyc, iv].forEach(function (x) { x.addEventListener('change', upd); x.addEventListener('input', upd); });
+                                upd();
+                            })();
+                        </script>
                         <div style="margin-top: 8px" id="librefdb-wmac">
                             <input type="hidden" name="netbox_watch_mac" value="0">
                             <div class="checkbox" style="margin: 2px 0"><label><input type="checkbox" name="netbox_watch_mac" value="1" id="librefdb-wmac-on" @checked((int) $settings['netbox_watch_mac'] === 1)> <strong>{{ $t('netbox.watch_mac_on') }}</strong></label></div>
