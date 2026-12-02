@@ -178,10 +178,16 @@ class FdbSync
             return 0;
         }
         $on = array_filter(explode(',', (string) $s::get('netbox_watch_on')));
-        $reasons = array_filter($this->changed, fn ($r) => in_array($r, $on, true));
+        // only REAL changes now: the MAC is online and the new place is fresh (not an old, stale LibreNMS FDB row)
+        $fresh = ($prevRun = $this->db->table('sync_runs')->where('status', 'ok')->orderByDesc('id')->value('started_at'))
+            ? Carbon::parse($prevRun)->subMinutes(5) : Carbon::now()->subHour();
+        $onlineMacs = array_keys($this->changed) ? $this->db->table('fdb_entries')->whereIn('mac_address', array_keys($this->changed))
+            ->where('is_online', 1)->distinct()->pluck('mac_address')->flip()->all() : [];
+        $reasons = array_filter($this->changed, fn ($r, $mac) => in_array($r, $on, true) && isset($onlineMacs[$mac]), ARRAY_FILTER_USE_BOTH);
         // new places of MACs that were known before: what kind of move?
         foreach (array_chunk($this->newIds, 1000) as $chunk) {
-            foreach ($this->db->table('fdb_entries')->whereIn('id', $chunk)->get(['id', 'mac_address', 'librenms_device_id', 'port_key', 'vlan']) as $n) {
+            foreach ($this->db->table('fdb_entries')->whereIn('id', $chunk)->where('is_online', 1)->where('first_seen', '>=', $fresh)
+                ->get(['id', 'mac_address', 'librenms_device_id', 'port_key', 'vlan']) as $n) {
                 $prev = $this->db->table('fdb_entries')->where('mac_address', $n->mac_address)->where('id', '<>', $n->id)
                     ->whereNotIn('id', $chunk)->orderByDesc('last_seen')->first(['librenms_device_id', 'port_key', 'vlan']);
                 if (! $prev) {
