@@ -188,3 +188,4 @@
 - 0.0.96 Search: "Reset (defaults)" button (clears all criteria, new = today); quick "Online"/"Offline" clear "not seen for X days"; "nothing found" warns when Online + not seen for X days are combined and offers Reset.
 - 0.0.97 Search period: third choice "all (online in that period)" = every MAC that was online at some moment of the chosen day(s), besides "new at the place" and "completely new MAC".
 - 0.0.98 "NetBox name" field (predictive, ≠, * wildcard, also older names) in Search and in MAC time statistics (one MAC = opens directly, several = choose). Hidden when NetBox is not configured.
+- 0.0.99 Search: "NetBox name" smaller, right next to "NetBox"; the rest of the form as before.

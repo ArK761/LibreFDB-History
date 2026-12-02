@@ -47,9 +47,9 @@
                             <option value="no" @selected(($f['netbox'] ?? '') === 'no')>✘ {{ $t('netbox.not_in') }}</option>
                         </select>
                     </div>
-                    <div class="col-sm-4 form-group">
+                    <div class="col-sm-2 form-group">
                         <label>{{ $t('netbox.name_field') }}</label>
-                        <div class="input-group"><span class="input-group-addon" title="{{ $t('search.not_tip') }}" style="padding: 0 6px"><label style="margin: 0; font-weight: normal; cursor: pointer"><input type="checkbox" name="nbname_not" value="1" @checked(($f['nbname_not'] ?? '') === '1') style="vertical-align: middle"> &ne;</label></span><input name="nbname" value="{{ $f['nbname'] ?? '' }}" class="form-control librefdb-suggest" data-suggest="nbname" autocomplete="off" placeholder="PC300*"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
+                        <div class="input-group"><span class="input-group-addon" title="{{ $t('search.not_tip') }}" style="padding: 0 6px"><label style="margin: 0; font-weight: normal; cursor: pointer"><input type="checkbox" name="nbname_not" value="1" @checked(($f['nbname_not'] ?? '') === '1') style="vertical-align: middle"> &ne;</label></span><input name="nbname" value="{{ $f['nbname'] ?? '' }}" class="form-control librefdb-suggest" data-suggest="nbname" autocomplete="off" placeholder="PC300*" style="min-width: 0"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div>
                     </div>
                 @endif
                 <div class="col-sm-4 form-group">
