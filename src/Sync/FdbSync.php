@@ -45,6 +45,18 @@ class FdbSync
             // MACs of the network devices' own ports (e.g. MikroTik reports its local port MAC in the FDB)
             $ownMacs = \ArK761\LibreFdbHistory\Support\PluginSettings::get('skip_own_macs') ? self::ownMacs() : [];
             $out('Own port MACs ignored: '.count($ownMacs));
+            // ports whose description (ifAlias) contains a keyword (e.g. uplinks "LINK IN") are not collected at all
+            $aliasKw = array_map('mb_strtolower', \ArK761\LibreFdbHistory\Support\PluginSettings::portAliasKeywords());
+            $aliasSkip = function (?string $alias) use ($aliasKw): bool {
+                $alias = mb_strtolower((string) $alias);
+                foreach ($aliasKw as $k) {
+                    if ($alias !== '' && str_contains($alias, $k)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            };
             $seenIds = [];
             $lastSeenUpdates = []; // last_seen => [ids]
 
@@ -54,6 +66,9 @@ class FdbSync
                 }
                 if (isset($ownMacs[$row['mac']])) {
                     continue; // setting: ignore the switches' own port MACs
+                }
+                if ($aliasKw && $aliasSkip($row['ifalias'])) {
+                    continue; // setting: ignore ports by description (uplinks ...)
                 }
                 $this->stats['seen']++;
                 $key = self::identity($row['mac'], $row['device_id'], $row['port_key'], $row['vlan']);
@@ -105,6 +120,12 @@ class FdbSync
                 $this->stats['went_offline']++;
             }
 
+            // ... and what is already stored from such ports is deleted (plugin DB only)
+            if ($aliasKw) {
+                $deleted = self::deleteByPortAlias($this->db, $aliasKw);
+                $out('Deleted on ignored ports (description): '.$deleted);
+            }
+
             $this->db->table('sync_runs')->where('id', $runId)->update(['status' => 'ok', 'finished_at' => Carbon::now()] + $this->stats);
             $out(sprintf('Seen %d, added %d, came online %d, went offline %d',
                 $this->stats['seen'], $this->stats['added'], $this->stats['came_online'], $this->stats['went_offline']));
@@ -134,6 +155,25 @@ class FdbSync
      *
      * @return array<string, true>
      */
+    /** Delete entries (+ their timeline) on ports whose description contains a keyword. Returns deleted entries. */
+    public static function deleteByPortAlias($db, array $keywords): int
+    {
+        $count = 0;
+        foreach ($keywords as $k) {
+            $like = '%'.addcslashes(mb_strtolower($k), '%_\\').'%';
+            while (true) {
+                $ids = $db->table('fdb_entries')->whereRaw('LOWER(port_ifalias) LIKE ?', [$like])->limit(1000)->pluck('id')->all();
+                if (! $ids) {
+                    break;
+                }
+                $db->table('fdb_segments')->whereIn('fdb_entry_id', $ids)->delete();
+                $count += $db->table('fdb_entries')->whereIn('id', $ids)->delete();
+            }
+        }
+
+        return $count;
+    }
+
     public static function ownMacs(): array
     {
         $macs = [];

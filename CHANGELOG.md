@@ -182,3 +182,4 @@
 - 0.0.90 Dial is always one day (default the last one), ◀ ▶ move day by day and keep the clicked hour; click an hour = exact online/offline pieces of that hour on that day.
 - 0.0.91 Search "New (first seen)": quick choice (today, yesterday, this/last week, this/last month, last 7/30/90 days, no limit) applies immediately; ◀ ▶ move the period by its length (empty = today).
 - 0.0.92 Search: "New (first seen)" date fields are today by default when the search is opened.
+- 0.0.93 Settings "Ignore ports by description": keywords one per line (e.g. LINK IN, LINK <<); MACs on ports whose description contains one are not collected and are deleted from the plugin DB with their history on every synchronization.

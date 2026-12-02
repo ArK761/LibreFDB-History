@@ -23,6 +23,7 @@ class PluginSettings
         'skip_no_vlan' => 0,
         'skip_own_macs' => 1,                // 1 = ignore MACs of the switches' own ports (LibreNMS ports.ifPhysAddress)
         'offline_after' => 20,
+        'skip_port_alias' => '',             // keywords, one per line: MAC on a port whose description contains one = ignored + deleted
         // NetBox (read only)
         'netbox_url' => '',                  // e.g. https://netbox.example.com
         'netbox_token' => '',                // read-only API token (never shown in full)
@@ -56,7 +57,14 @@ class PluginSettings
         'netbox_mac_fields' => '#^[A-Za-z0-9_, ]{0,300}$#',
         'netbox_endpoints' => '#^[A-Za-z0-9_/,\- ]{0,500}$#',
         'netbox_columns' => '#^[A-Za-z0-9_:,.|/\- ]{0,2000}$#',
+        'skip_port_alias' => '#^[^\x00-\x09\x0B\x0C\x0E-\x1F]{0,2000}$#u', // any text, < > allowed (LINK <<)
     ];
+
+    /** Keywords of "skip_port_alias" (one per line, empty lines ignored). */
+    public static function portAliasKeywords(): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/\R/', (string) self::get('skip_port_alias')) ?: []), fn ($k) => $k !== ''));
+    }
 
     /** Limits of free numeric settings. */
     public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5];

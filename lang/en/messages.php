@@ -342,6 +342,8 @@ return [
         'deleted_no_vlan' => 'Deleted :count MACs without VLAN from the plugin database.',
         'invalid_fields' => 'Invalid value',
         'skip_own_macs' => 'Ignore own port MACs',
+        'skip_port_alias' => 'Ignore ports by description',
+        'skip_port_alias_help' => 'One keyword per line. A MAC on a port whose description (ifAlias) contains one of them (any case) is not collected and is deleted from the plugin DB with its history on every synchronization. E.g. uplinks: LINK IN, LINK_OUT.',
         'skip_own_macs_help' => 'MACs of the network devices own ports (LibreNMS knows them as ifPhysAddress, e.g. MikroTik reports its local port MAC in the FDB) are not imported.',
         'delete_own_macs' => 'Delete own port MACs',
         'delete_own_macs_confirm' => 'Delete :count entries with own port MACs from the PLUGIN database? LibreNMS is not touched.',
