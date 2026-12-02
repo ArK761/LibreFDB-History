@@ -1,7 +1,13 @@
 {
     "name": "ark761/librefdb-history",
     "description": "LibreNMS plugin: permanent FDB (MAC address table) history independent of devices",
-    "keywords": ["librenms", "plugin", "fdb", "mac", "history"],
+    "keywords": [
+        "librenms",
+        "plugin",
+        "fdb",
+        "mac",
+        "history"
+    ],
     "type": "library",
     "license": "GPL-3.0-or-later",
     "autoload": {
@@ -11,7 +17,8 @@
     },
     "require": {
         "php": "^8.2",
-        "librenms/plugin-interfaces": "^1.0"
+        "librenms/plugin-interfaces": "^1.0",
+        "dompdf/dompdf": "^3.0"
     },
     "extra": {
         "laravel": {

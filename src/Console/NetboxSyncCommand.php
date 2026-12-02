@@ -46,7 +46,8 @@ class NetboxSyncCommand extends Command
         try {
             $st = NetBox::syncIndex();
             // full refresh done -> quick checks "until the next full refresh" end (timed ones keep going)
-            $db->table('netbox_watch')->whereNull('until')->delete();
+\ArK761\LibreFdbHistory\Support\InstallPorts::refresh(); // installation ports: in NetBox now?
+                        $db->table('netbox_watch')->whereNull('until')->delete();
             $db->table('netbox_watch_mac')->whereNull('until')->delete();
             $timing = "NetBox API {$st['download_s']} s, DB {$st['db_s']} s";
             if ((int) PluginSettings::get('netbox_vlans')) {

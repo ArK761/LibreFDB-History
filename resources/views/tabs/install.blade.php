@@ -1,0 +1,171 @@
+{{-- Installation ports: marked ports, every completely new MAC must show up elsewhere and in NetBox within the deadline --}}
+@php
+    $base = url('plugin/librefdb-history').'?tab=install';
+    $r = $iRange;
+    $link = fn (array $q) => $base.'&'.http_build_query($q);
+    $selQ = fn (array $q = []) => $link(array_merge(['p' => $iSel, 'per' => $r['per'], 'd' => $r['d']] + ($r['per'] === 'custom' ? ['from' => $r['from'], 'to' => $r['to']] : []), $q));
+    $stLabel = ['red' => $t('install.s_red'), 'late' => $t('install.s_late'), 'wait' => $t('install.s_wait'), 'done' => $t('install.s_done')];
+    $macFmt = fn ($h) => strtoupper(implode(':', str_split($h, 2)));
+    $dt = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d.m.Y H:i') : '';
+@endphp
+<style>
+    .ip-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .ip-card { border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 12px 14px; background: rgba(255,255,255,.6); position: relative; transition: box-shadow .15s; }
+    .ip-card:hover { box-shadow: 0 3px 12px rgba(0,0,0,.12); }
+    .ip-card.off { opacity: .75; background: rgba(0,0,0,.03); }
+    .ip-card.sel { border-color: #337ab7; box-shadow: 0 0 0 2px rgba(51,122,183,.25); }
+    .ip-card h4 { margin: 0 0 2px; font-size: 15px; }
+    .ip-card .alias { color: #888; font-size: 12px; min-height: 16px; }
+    .ip-chips { margin: 8px 0 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .ip-chip { border-radius: 12px; padding: 1px 9px; font-size: 12px; font-weight: 600; color: #fff; }
+    .ip-red { background: #d9534f; } .ip-late { background: #f0ad4e; } .ip-wait { background: #5bc0de; } .ip-done { background: #5cb85c; }
+    .ip-chip.zero { background: rgba(0,0,0,.08); color: #999; }
+    .ip-spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; margin-top: 6px; }
+    .ip-spark span { flex: 1; background: #337ab7; opacity: .75; border-radius: 1px; min-height: 1px; }
+    .ip-meta { font-size: 11px; color: #999; margin-top: 4px; }
+    .ip-sum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 10px 0 14px; }
+    .ip-sum div { border-radius: 8px; padding: 10px 12px; color: #fff; }
+    .ip-sum b { display: block; font-size: 26px; line-height: 1.1; }
+    .ip-sum .all { background: #555; }
+    .ip-chart { display: flex; align-items: flex-end; gap: 2px; height: 110px; border-bottom: 1px solid rgba(0,0,0,.15); padding: 0 2px; margin-bottom: 4px; }
+    .ip-chart .col { flex: 1; display: flex; flex-direction: column-reverse; min-width: 3px; cursor: help; }
+    .ip-chart .col i { display: block; }
+    .ip-life { display: flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
+    .ip-step { border-radius: 10px; padding: 1px 7px; background: rgba(0,0,0,.07); color: #999; }
+    .ip-step.ok { background: #dff0d8; color: #3c763d; } .ip-step.bad { background: #f2dede; color: #a94442; }
+    .ip-line { width: 12px; height: 2px; background: rgba(0,0,0,.15); }
+    @media (max-width: 700px) { .ip-sum { grid-template-columns: repeat(2, 1fr); } }
+</style>
+
+@if($status === 'install_marked')<div class="alert alert-success">{{ $t('install.marked') }}</div>@endif
+@if($status === 'install_unmarked')<div class="alert alert-info">{{ $t('install.unmarked') }}</div>@endif
+@if($iError)<div class="alert alert-danger">{{ $t($iError) }}</div>@endif
+@if($dbError)<div class="alert alert-danger">{{ $dbError }}</div>@endif
+
+{{-- mark a port + deadline --}}
+@if($isAdmin)
+    <div class="panel panel-default">
+        <div class="panel-body" style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end">
+            <form method="post" action="{{ $base }}" class="form-inline" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end">
+                @csrf
+                <input type="hidden" name="action" value="install_mark">
+                <div><label class="small">{{ $t('col.switch') }}</label><br>
+                    <div class="input-group" style="width: 240px"><input name="switch" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" required><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div></div>
+                <div><label class="small">{{ $t('col.port') }}</label><br>
+                    <div class="input-group" style="width: 200px"><input name="port" class="form-control librefdb-suggest" data-suggest="port" autocomplete="off" required><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span></div></div>
+                <button type="submit" class="btn btn-primary"><i class="fa fa-plus"></i> {{ $t('install.mark') }}</button>
+            </form>
+            <form method="post" action="{{ $base }}" class="form-inline" style="margin-left: auto">
+                @csrf
+                <input type="hidden" name="action" value="install_deadline">
+                <label class="small">{{ $t('install.deadline') }}</label><br>
+                <div class="input-group" style="width: 170px">
+                    <input type="number" name="install_deadline" min="1" max="365" value="{{ $settings['install_deadline'] }}" class="form-control" onchange="this.form.submit()">
+                    <span class="input-group-addon">{{ $t('install.days') }}</span>
+                </div>
+            </form>
+        </div>
+        <div class="panel-footer small text-muted">{{ $t('install.help') }}</div>
+    </div>
+@endif
+
+{{-- port cards: watched now / previously watched --}}
+@foreach(['now' => true, 'before' => false] as $part => $active)
+    @php $list = array_filter($iPorts, fn ($p) => $p['active'] === $active); @endphp
+    <h4 style="margin-top: 6px">{{ $t('install.'.$part) }} <span class="badge">{{ count($list) }}</span>
+        @if($active && $iPorts)<a class="btn btn-default btn-xs" href="{{ $link(['p' => 'all', 'per' => $r['per'], 'd' => $r['d']]) }}" style="margin-left: 8px"><i class="fa fa-th-list"></i> {{ $t('install.all_ports') }}</a>@endif</h4>
+    @if(! $list)<p class="text-muted small">{{ $t('install.none_'.$part) }}</p>@endif
+    <div class="ip-cards">
+        @foreach($list as $p)
+            @php $mx = max(1, max($p['spark'])); @endphp
+            <div class="ip-card {{ $active ? '' : 'off' }} {{ $iSel === $p['key'] ? 'sel' : '' }}">
+                <a href="{{ $link(['p' => $p['key'], 'per' => $r['per'], 'd' => $r['d']]) }}" style="color: inherit; text-decoration: none; display: block">
+                    <h4><i class="fa {{ $active ? 'fa-dot-circle-o text-success' : 'fa-circle-o text-muted' }}"></i> {{ $p['switch'] }} · {{ $p['port'] }}</h4>
+                    <div class="alias">{{ $p['alias'] }}</div>
+                    <div class="ip-chips">
+                        @foreach(['red', 'late', 'wait', 'done'] as $st)
+                            <span class="ip-chip {{ $p['cnt'][$st] ? 'ip-'.$st : 'zero' }}" title="{{ $stLabel[$st] }}">{{ $p['cnt'][$st] }} {{ $stLabel[$st] }}</span>
+                        @endforeach
+                    </div>
+                    <div class="ip-spark" title="{{ $t('install.spark') }}">@foreach($p['spark'] as $v)<span style="height: {{ round($v / $mx * 100) }}%"></span>@endforeach</div>
+                    <div class="ip-meta">{{ $t('install.watched') }}: @foreach($p['periods'] as [$f, $to]){{ $f }} – {{ $to ?? $t('install.today') }}@if(! $loop->last), @endif @endforeach</div>
+                </a>
+                @if($isAdmin && $active)
+                    <form method="post" action="{{ $base }}" style="position: absolute; top: 8px; right: 10px" onsubmit="return confirm(@js($t('install.unmark_confirm')))">
+                        @csrf<input type="hidden" name="action" value="install_unmark"><input type="hidden" name="dev" value="{{ $p['dev'] }}"><input type="hidden" name="pk" value="{{ $p['pk'] }}">
+                        <button type="submit" class="btn btn-default btn-xs" title="{{ $t('install.unmark') }}"><i class="fa fa-stop"></i></button>
+                    </form>
+                @endif
+            </div>
+        @endforeach
+    </div>
+@endforeach
+
+{{-- detail of the chosen port / all ports --}}
+@if($iSel)
+    <div class="panel panel-default" id="librefdb-results">
+        <div class="panel-heading" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+            <strong style="font-size: 15px">{{ $iSel === 'all' ? $t('install.all_ports') : $iPorts[$iSel]['switch'].' · '.$iPorts[$iSel]['port'] }}</strong>
+            <span class="btn-group btn-group-sm">
+                @foreach(['day', 'week', 'month', 'custom'] as $pp)
+                    <a class="btn {{ $r['per'] === $pp ? 'btn-primary' : 'btn-default' }}" href="{{ $selQ(['per' => $pp]) }}">{{ $t('install.p_'.$pp) }}</a>
+                @endforeach
+            </span>
+            @if($r['per'] !== 'custom')
+                <a class="btn btn-default btn-sm" href="{{ $selQ(['d' => $r['prev']]) }}"><i class="fa fa-chevron-left"></i></a>
+                <strong>{{ $r['a']->format('d.m.Y') }}@if($r['per'] !== 'day') – {{ $r['b']->format('d.m.Y') }}@endif</strong>
+                <a class="btn btn-default btn-sm" href="{{ $selQ(['d' => $r['next']]) }}"><i class="fa fa-chevron-right"></i></a>
+            @else
+                <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline" style="display: inline">
+                    <input type="hidden" name="tab" value="install"><input type="hidden" name="p" value="{{ $iSel }}"><input type="hidden" name="per" value="custom">
+                    <input type="date" name="from" value="{{ $r['from'] }}" class="form-control input-sm"> – <input type="date" name="to" value="{{ $r['to'] }}" class="form-control input-sm">
+                    <button class="btn btn-default btn-sm">{{ $t('stats.apply') }}</button>
+                </form>
+            @endif
+            <a class="btn btn-success btn-sm" style="margin-left: auto" href="{{ $selQ(['pdf' => 1]) }}"><i class="fa fa-file-pdf-o"></i> {{ $t('install.pdf') }}</a>
+        </div>
+        <div class="panel-body">
+            <div class="ip-sum">
+                <div class="all"><b>{{ $iSum['all'] }}</b>{{ $t('install.new_macs') }}</div>
+                @foreach(['done', 'red', 'late', 'wait'] as $st)<div class="ip-{{ $st }}"><b>{{ $iSum[$st] }}</b>{{ $stLabel[$st] }}</div>@endforeach
+            </div>
+            @php $mx = max(1, max(array_map('array_sum', $iDays ?: [[0]]))); @endphp
+            @if(count($iDays) > 1)
+                <div class="ip-chart">
+                    @foreach($iDays as $day => $v)
+                        <div class="col" style="height: {{ round(array_sum($v) / $mx * 100) }}%" title="{{ \Illuminate\Support\Carbon::parse($day)->format('d.m.Y') }}: {{ array_sum($v) }} · {{ implode(' · ', array_map(fn ($k) => $v[$k].' '.$stLabel[$k], array_keys(array_filter($v)))) }}">
+                            @foreach(['done', 'wait', 'late', 'red'] as $st)@if($v[$st])<i class="ip-{{ $st }}" style="flex: {{ $v[$st] }}"></i>@endif @endforeach
+                        </div>
+                    @endforeach
+                </div>
+                <div class="small text-muted" style="display: flex; justify-content: space-between"><span>{{ $r['a']->format('d.m.') }}</span><span>{{ $r['b']->format('d.m.') }}</span></div>
+            @endif
+        </div>
+        <table class="table table-condensed table-striped librefdb-grid" data-grid="install-cases" style="margin-bottom: 0">
+            <thead><tr><th data-col="st"></th><th data-col="mac">MAC</th>@if($iSel === 'all')<th data-col="port">{{ $t('col.port') }}</th>@endif<th data-col="vendor">{{ $t('col.vendor') }}</th>
+                <th data-col="seen">{{ $t('install.on_port') }}</th><th data-col="life">{{ $t('install.life') }}</th><th data-col="where">{{ $t('install.where') }}</th><th data-col="nb">NetBox</th></tr></thead>
+            <tbody>
+            @forelse($iCases as $c)
+                <tr>
+                    <td><span class="ip-chip ip-{{ $c->status }}">{{ $stLabel[$c->status] }}</span></td>
+                    <td style="white-space: nowrap"><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c->mac_address }}"><code>{{ $macFmt($c->mac_address) }}</code></a>
+                        <a href="#" class="librefdb-copy" data-copy="{{ $macFmt($c->mac_address) }}"><i class="fa fa-clipboard"></i></a></td>
+                    @if($iSel === 'all')<td>{{ $c->port_label }}</td>@endif
+                    <td>{{ $c->vendor }}</td>
+                    <td style="white-space: nowrap">{{ $dt($c->seen_at) }}<br><small class="text-muted">{{ $t('install.deadline_short') }} {{ $dt($c->deadline) }}</small></td>
+                    <td><div class="ip-life">
+                        <span class="ip-step ok">① {{ $t('install.st_port') }}</span><span class="ip-line"></span>
+                        <span class="ip-step {{ $c->elsewhere_at ? 'ok' : ($c->status === 'late' ? 'bad' : '') }}">② {{ $t('install.st_else') }}</span><span class="ip-line"></span>
+                        <span class="ip-step {{ $c->netbox_at ? 'ok' : (in_array($c->status, ['late', 'red'], true) ? 'bad' : '') }}">③ NetBox</span>
+                    </div></td>
+                    <td>@if($c->elsewhere_at){{ $c->elsewhere_place }}<br><small class="text-muted">{{ $dt($c->elsewhere_at) }}@if($c->elsewhere_mac && $c->elsewhere_mac !== $c->mac_address) · {{ $t('install.via') }} {{ $macFmt($c->elsewhere_mac) }}@endif</small>@else<span class="text-muted">—</span>@endif</td>
+                    <td>@if($c->netbox_at)@if($c->netbox_url)<a href="{{ $c->netbox_url }}" target="_blank" rel="noopener">{{ $c->netbox_name }}</a>@else{{ $c->netbox_name }}@endif<br><small class="text-muted">{{ $dt($c->netbox_at) }}</small>@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>@endif</td>
+                </tr>
+            @empty
+                <tr><td colspan="8" class="text-muted">{{ $t('install.no_cases') }}</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+@endif
+@include('librefdb-history::partials.suggest')

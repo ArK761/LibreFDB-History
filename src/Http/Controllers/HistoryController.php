@@ -27,6 +27,7 @@ class HistoryController extends Controller
         'stats' => 'fa-bar-chart',
         'mac' => 'fa-history',        // time statistics of one MAC (always shown)
         'watch' => 'fa-eye',          // NetBox quick check: what is checked in the background (only with NetBox)
+        'install' => 'fa-wrench',     // installation ports: new MACs must show up elsewhere and in NetBox
         'sync' => 'fa-refresh',
         'updates' => 'fa-cloud-download',
         'settings' => 'fa-cog',
@@ -136,6 +137,17 @@ class HistoryController extends Controller
         }
         if ($tab === 'watch') {
             $data += $this->watchData($request);
+        }
+        try { // red cases (deployed but not in NetBox) -> number next to the tab
+            $data['installRed'] = DB::connection(P::DB_CONNECTION)->table('install_cases')->whereNotNull('elsewhere_at')->whereNull('netbox_at')->count();
+        } catch (Throwable) {
+            $data['installRed'] = 0;
+        }
+        if ($tab === 'install') {
+            if ($request->query('pdf')) {
+                return $this->installPdf($request);
+            }
+            $data += $this->installData($request);
         }
 
         if ($tab === 'overview') {
@@ -270,6 +282,22 @@ class HistoryController extends Controller
             }
 
             return $back->with('librefdb_status', 'sync_started');
+        }
+
+        if ($tab === 'install' && in_array($request->input('action'), ['install_mark', 'install_unmark'], true)) {
+            if ($request->input('action') === 'install_mark') {
+                $err = \ArK761\LibreFdbHistory\Support\InstallPorts::mark(trim((string) $request->input('switch')), trim((string) $request->input('port')));
+
+                return $back->with('librefdb_status', $err ? 'install_error' : 'install_marked')->with('librefdb_install_error', $err);
+            }
+            \ArK761\LibreFdbHistory\Support\InstallPorts::unmark((int) $request->input('dev'), (string) $request->input('pk'));
+
+            return $back->with('librefdb_status', 'install_unmarked');
+        }
+        if ($tab === 'install' && $request->input('action') === 'install_deadline') {
+            PluginSettings::save(['install_deadline' => (string) $request->input('install_deadline')]);
+
+            return $back;
         }
 
         if ($tab === 'watch' && $request->input('action') === 'watch_set') {
@@ -738,6 +766,119 @@ class HistoryController extends Controller
         $out['range'] = $days ? Carbon::parse(array_key_first($days))->format('d.m.Y').' – '.Carbon::parse(array_key_last($days))->format('d.m.Y') : '';
 
         return $out;
+    }
+
+    /** Period of the installation audit: day / week / month / custom, anchored at a date. */
+    private static function installRange(Request $request): array
+    {
+        $per = (string) $request->query('per', 'month');
+        $per = in_array($per, ['day', 'week', 'month', 'custom'], true) ? $per : 'month';
+        $d = self::date($request->query('d')) ?? Carbon::today();
+        [$a, $b] = match ($per) {
+            'day' => [$d->copy()->startOfDay(), $d->copy()->endOfDay()],
+            'week' => [$d->copy()->startOfWeek(Carbon::MONDAY), $d->copy()->endOfWeek(Carbon::SUNDAY)],
+            'custom' => [(self::date($request->query('from')) ?? $d)->copy()->startOfDay(), (self::date($request->query('to')) ?? $d)->copy()->endOfDay()],
+            default => [$d->copy()->startOfMonth(), $d->copy()->endOfMonth()],
+        };
+        if ($b->lt($a)) {
+            [$a, $b] = [$b->copy()->startOfDay(), $a->copy()->endOfDay()];
+        }
+        $step = fn (int $dir) => match ($per) {
+            'day' => $d->copy()->addDays($dir),
+            'week' => $d->copy()->addWeeks($dir),
+            'month' => $d->copy()->addMonthsNoOverflow($dir),
+            default => $d,
+        };
+
+        return ['per' => $per, 'd' => $d->toDateString(), 'a' => $a, 'b' => $b, 'prev' => $step(-1)->toDateString(), 'next' => $step(1)->toDateString(),
+            'from' => $a->toDateString(), 'to' => $b->toDateString()];
+    }
+
+    /** Tab "Installation ports": watched + previously watched ports, detail of one (or all) with cases of the period. */
+    private function installData(Request $request): array
+    {
+        $out = ['iPorts' => [], 'iSel' => null, 'iCases' => [], 'iSum' => null, 'iDays' => [], 'iRange' => self::installRange($request),
+            'iError' => session('librefdb_install_error'), 'dbError' => null];
+        try {
+            $db = DB::connection(P::DB_CONNECTION);
+            $now = Carbon::now();
+            $periods = $db->table('install_ports')->orderBy('marked_from')->get();
+            $cases = $db->table('install_cases')->get();
+            $byPort = $cases->groupBy('install_port_id');
+            foreach ($periods->groupBy(fn ($p) => $p->librenms_device_id.'|'.$p->port_key) as $key => $list) {
+                $last = $list->last();
+                $cnt = ['red' => 0, 'late' => 0, 'wait' => 0, 'done' => 0];
+                $spark = array_fill(0, 30, 0);
+                foreach ($list as $p) {
+                    foreach ($byPort[$p->id] ?? [] as $c) {
+                        $cnt[\ArK761\LibreFdbHistory\Support\InstallPorts::status($c, $now)]++;
+                        $ago = (int) Carbon::parse($c->seen_at)->startOfDay()->diffInDays($now->copy()->startOfDay());
+                        if ($ago >= 0 && $ago < 30) {
+                            $spark[29 - $ago]++;
+                        }
+                    }
+                }
+                $out['iPorts'][$key] = ['key' => $key, 'dev' => $last->librenms_device_id, 'pk' => $last->port_key, 'switch' => $last->switch_name,
+                    'port' => $last->port_name, 'alias' => $last->port_alias, 'port_id' => $last->librenms_port_id, 'active' => $last->marked_to === null,
+                    'periods' => $list->map(fn ($p) => [Carbon::parse($p->marked_from)->format('d.m.Y'), $p->marked_to ? Carbon::parse($p->marked_to)->format('d.m.Y') : null])->all(),
+                    'cnt' => $cnt, 'spark' => $spark, 'ids' => $list->pluck('id')->all()];
+            }
+            // detail: one port or all ports, cases first seen in the chosen period
+            $sel = (string) $request->query('p', '');
+            if ($sel !== '' && ($sel === 'all' || isset($out['iPorts'][$sel]))) {
+                $out['iSel'] = $sel;
+                $ids = $sel === 'all' ? $periods->pluck('id')->all() : $out['iPorts'][$sel]['ids'];
+                $r = $out['iRange'];
+                $portOf = $periods->keyBy('id');
+                $list = $cases->whereIn('install_port_id', $ids)->filter(fn ($c) => $c->seen_at >= $r['a']->toDateTimeString() && $c->seen_at <= $r['b']->toDateTimeString())
+                    ->sortByDesc('seen_at')->values();
+                $sum = ['all' => 0, 'red' => 0, 'late' => 0, 'wait' => 0, 'done' => 0];
+                $days = [];
+                for ($t = $r['a']->copy(); $t->lte($r['b']) && count($days) < 400; $t->addDay()) {
+                    $days[$t->toDateString()] = ['red' => 0, 'late' => 0, 'wait' => 0, 'done' => 0];
+                }
+                foreach ($list as $c) {
+                    $c->status = \ArK761\LibreFdbHistory\Support\InstallPorts::status($c, $now);
+                    $p = $portOf[$c->install_port_id];
+                    $c->port_label = $p->switch_name.' · '.$p->port_name;
+                    $sum['all']++;
+                    $sum[$c->status]++;
+                    $day = Carbon::parse($c->seen_at)->toDateString();
+                    if (isset($days[$day])) {
+                        $days[$day][$c->status]++;
+                    }
+                }
+                $out['iCases'] = $list->all();
+                $out['iSum'] = $sum;
+                $out['iDays'] = $days;
+            }
+        } catch (Throwable $e) {
+            $out['dbError'] = $e->getMessage();
+        }
+
+        return $out;
+    }
+
+    /** Installation audit as a PDF file (download). */
+    private function installPdf(Request $request)
+    {
+        $data = $this->installData($request) + ['t' => fn ($k, $r = []) => T::get($k, $r), 'generated' => Carbon::now()->format('d.m.Y H:i'),
+            'user' => $request->user()?->username ?? $request->user()?->name ?? '', 'version' => P::VERSION];
+        if (! $data['iSel']) {
+            abort(404);
+        }
+        $html = view(P::PLUGIN_NAME.'::pdf.install_audit', $data)->render();
+        if (! class_exists(\Dompdf\Dompdf::class)) { // PDF library missing -> printable page (browser: Save as PDF)
+            return response($html.'<script>window.print()</script>');
+        }
+        $pdf = new \Dompdf\Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        $pdf->loadHtml($html, 'UTF-8');
+        $pdf->setPaper('A4', 'portrait');
+        $pdf->render();
+        $name = 'audit_'.preg_replace('/[^A-Za-z0-9_\-]+/', '_', $data['iSel'] === 'all' ? 'all' : ($data['iPorts'][$data['iSel']]['switch'].'_'.$data['iPorts'][$data['iSel']]['port']))
+            .'_'.$data['iRange']['from'].'_'.$data['iRange']['to'].'.pdf';
+
+        return response($pdf->output(), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$name.'"']);
     }
 
     /** Tab "NetBox watch": objects / MACs checked in the background, last checks. */

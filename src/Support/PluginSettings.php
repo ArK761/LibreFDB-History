@@ -24,6 +24,7 @@ class PluginSettings
         'skip_own_macs' => 1,                // 1 = ignore MACs of the switches' own ports (LibreNMS ports.ifPhysAddress)
         'offline_after' => 20,
         'skip_port_alias' => '',             // keywords, one per line: MAC on a port whose description contains one = ignored + deleted
+        'install_deadline' => 3,             // installation ports: days for a new MAC to show up elsewhere and in NetBox
         // NetBox (read only)
         'netbox_url' => '',                  // e.g. https://netbox.example.com
         'netbox_token' => '',                // read-only API token (never shown in full)
@@ -122,9 +123,9 @@ class PluginSettings
     }
 
     /** Limits of free numeric settings. */
-    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5, 'netbox_watch_cycles' => 1];
+    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5, 'netbox_watch_cycles' => 1, 'install_deadline' => 1];
 
-    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080, 'netbox_watch_cycles' => 1000]; // 1 week in minutes
+    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080, 'netbox_watch_cycles' => 1000, 'install_deadline' => 365]; // 1 week in minutes
 
     private static ?array $cache = null;
 

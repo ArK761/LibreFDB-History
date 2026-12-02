@@ -132,6 +132,7 @@ class FdbSync
                 $out('Deleted on ignored ports (description): '.$deleted);
             }
 
+            \ArK761\LibreFdbHistory\Support\InstallPorts::refresh(); // installation ports: new cases / evaluation
             $watched = $this->watchNetbox();
             if ($watched) {
                 $out('NetBox quick check: watching '.$watched.' object(s)');

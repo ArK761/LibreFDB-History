@@ -40,6 +40,7 @@
                     <li role="presentation" class="{{ $tab === $name ? 'active' : '' }}">
                         <a href="{{ url('plugin/librefdb-history') }}?tab={{ $name }}">
                             <i class="fa {{ $icon }} fa-fw"></i> {{ $t('tab.'.$name) }}
+                            @if($name === 'install' && ($installRed ?? 0) > 0)<span class="label label-danger" title="{{ $t('install.s_red') }}">{{ $installRed }}</span>@endif
                         </a>
                     </li>
                 @endforeach
