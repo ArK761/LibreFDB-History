@@ -185,3 +185,4 @@
 - 0.0.93 Settings "Ignore ports by description": keywords one per line (e.g. LINK IN, LINK <<); MACs on ports whose description contains one are not collected and are deleted from the plugin DB with their history on every synchronization.
 - 0.0.94 "Ignore ports by description" is fool-proof: spaces / invisible characters at the ends removed, lines with only spaces, shorter than 3 characters or without a letter/digit are not used; Settings show which keywords are used and which are ignored.
 - 0.0.95 A bad line in "Ignore ports by description" (only spaces, < 3 characters, no letter/digit) is NOT saved: red message with the wrong lines, the typed text stays in the field.
+- 0.0.96 Search: "Reset (defaults)" button (clears all criteria, new = today); quick "Online"/"Offline" clear "not seen for X days"; "nothing found" warns when Online + not seen for X days are combined and offers Reset.

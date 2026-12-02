@@ -83,7 +83,7 @@
                 <label><input type="checkbox" name="has_vlan" value="1" @checked($f['has_vlan'] === '1')> {{ $t('search.has_vlan') }}</label>
             </div>
             <button type="submit" class="btn btn-primary"><i class="fa fa-search"></i> {{ $t('search.search') }}</button>
-            <a href="{{ url('plugin/librefdb-history') }}?tab=search" class="btn btn-default">{{ $t('search.reset') }}</a>
+            <a href="{{ url('plugin/librefdb-history') }}?tab=search" class="btn btn-warning" title="{{ $t('search.reset_tip') }}"><i class="fa fa-undo"></i> {{ $t('search.reset') }}</a>
             <span class="text-muted small" style="margin-left: 10px">{{ $t('search.quick') }}:</span>
             @foreach([
                 'online' => ['state' => 'online'],
@@ -95,6 +95,9 @@
                     $current = array_filter($f, fn ($v) => $v !== '');
                     $active = array_intersect_assoc($q, $current) == $q;
                     $params = $active ? array_diff_key($current, $q) : array_merge($current, $q);
+                    if (! $active && $label !== 'offline5') {
+                        unset($params['older_days']); // "online" / "offline" never together with "not seen for X days"
+                    }
                 @endphp
                 <a class="btn btn-xs {{ $active ? 'btn-primary' : 'btn-default' }}"
                    href="{{ url('plugin/librefdb-history') }}?{{ http_build_query(['tab' => 'search'] + $params) }}">
@@ -111,7 +114,13 @@
 @elseif($entries === null)
     <p class="text-muted"><i class="fa fa-info-circle"></i> {{ $t('search.intro') }}</p>
 @elseif($entries->total() === 0)
-    <div class="alert alert-warning">{{ $t('search.nothing') }}</div>
+    <div class="alert alert-warning">
+        {{ $t('search.nothing') }}
+        @if(($f['state'] ?? '') === 'online' && ($f['older_days'] ?? '') !== '')
+            <br><i class="fa fa-exclamation-triangle"></i> {{ $t('search.conflict_online_older', ['days' => $f['older_days']]) }}
+        @endif
+        <br><a href="{{ url('plugin/librefdb-history') }}?tab=search"><i class="fa fa-undo"></i> {{ $t('search.reset') }}</a>
+    </div>
 @else
     <p><strong>{{ $t('search.found', ['count' => number_format($entries->total(), 0, ',', ' ')]) }}</strong></p>
     @include('librefdb-history::partials.entries')
