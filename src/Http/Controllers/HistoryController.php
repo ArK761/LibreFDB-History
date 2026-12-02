@@ -1365,7 +1365,8 @@ class HistoryController extends Controller
                     } catch (Throwable) {
                     }
                 }
-                $list = $db->table('fdb_entries')->when($last !== '', fn ($w) => $w->where(fn ($x) => $x
+                $chosen = array_values(array_filter($parts, 'ctype_digit')); // already in the list -> not offered again
+                $list = $db->table('fdb_entries')->when($chosen, fn ($w) => $w->whereNotIn('vlan', $chosen))->when($last !== '', fn ($w) => $w->where(fn ($x) => $x
                         ->whereRaw('CAST(vlan AS CHAR) LIKE ?', [$last.'%'])->orWhereRaw('LOWER(vlan_name) LIKE ?', ['%'.mb_strtolower($last).'%'])
                         ->orWhereIn('vlan', $nbVids ?: [-1])))
                     ->groupBy('vlan')->orderByRaw('COUNT(*) DESC')->limit(50)

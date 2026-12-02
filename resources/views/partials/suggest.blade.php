@@ -14,7 +14,10 @@
                 if (!force && q === last) return;
                 timer = setTimeout(function () {
                     last = q;
-                    var url = base + '&suggest=' + input.dataset.suggest + '&q=' + encodeURIComponent(q);
+                    // VLAN list: the arrow on "422" offers the NEXT VLAN ("422, …"), not only 422 again
+                    var qq = q;
+                    if (force && input.dataset.suggest === 'vlan' && q !== '' && !/,\s*$/.test(q)) qq = q + ', ';
+                    var url = base + '&suggest=' + input.dataset.suggest + '&q=' + encodeURIComponent(qq);
                     var sw = document.querySelector('input[name=switch]');
                     if (input.dataset.suggest === 'port' && sw && sw.value) url += '&switch=' + encodeURIComponent(sw.value);
                     fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
