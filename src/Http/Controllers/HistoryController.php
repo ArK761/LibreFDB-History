@@ -503,7 +503,7 @@ class HistoryController extends Controller
             $data['clock'] = self::storyClock($entries, $onlineOf, $from, $now, $since);
             // NetBox changes (rename, deleted) for the circular view
             $data['clock']['nb'] = array_values(array_map(fn ($e) => [$e['ts'], $e['time'], $e['text']],
-                array_filter($data['events'], fn ($e) => in_array($e['type'], ['netbox', 'rename'], true))));
+                array_filter($data['events'], fn ($e) => $e['type'] === 'netbox'))); // port renames are in the place tree
             $lastE = $entries->sortByDesc('last_seen')->first();
             $firstE = $entries->first();
             $data['head'] = [
