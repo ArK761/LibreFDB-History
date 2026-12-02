@@ -107,6 +107,15 @@
                     <div class="col-sm-7">
                         <textarea name="skip_port_alias" rows="5" class="form-control" style="font-family: monospace" placeholder="LINK IN&#10;LINK OUT">{{ $settings['skip_port_alias'] }}</textarea>
                         <span class="help-block">{{ $t('settings.skip_port_alias_help') }}</span>
+                        @php $kw = \ArK761\LibreFdbHistory\Support\PluginSettings::splitKeywords((string) $settings['skip_port_alias']); @endphp
+                        @if($kw['ok'])
+                            <div class="small"><span class="text-muted">{{ $t('settings.kw_used') }}:</span>
+                                @foreach($kw['ok'] as $k)<code style="white-space: pre">{{ $k }}</code> @endforeach</div>
+                        @endif
+                        @if($kw['ignored'])
+                            <div class="small text-warning"><i class="fa fa-exclamation-triangle"></i> {{ $t('settings.kw_ignored') }}:
+                                @foreach($kw['ignored'] as $k)<code style="white-space: pre">{{ $k }}</code> @endforeach</div>
+                        @endif
                     </div>
                 </div>
 

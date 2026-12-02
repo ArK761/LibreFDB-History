@@ -63,7 +63,35 @@ class PluginSettings
     /** Keywords of "skip_port_alias" (one per line, empty lines ignored). */
     public static function portAliasKeywords(): array
     {
-        return array_values(array_filter(array_map('trim', preg_split('/\R/', (string) self::get('skip_port_alias')) ?: []), fn ($k) => $k !== ''));
+        return self::splitKeywords((string) self::get('skip_port_alias'))['ok'];
+    }
+
+    /**
+     * Fool-proof keywords: invisible characters (non-breaking / zero-width spaces, tabs) and spaces at both ends
+     * are removed; a line that is then empty, shorter than 3 characters or without any letter / digit
+     * (e.g. " ", "-", "<<") is NOT used - it would match far too many ports.
+     *
+     * @return array{ok: string[], ignored: string[]}
+     */
+    public static function splitKeywords(string $text): array
+    {
+        $out = ['ok' => [], 'ignored' => []];
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            $k = preg_replace('/[\x{00A0}\x{2000}-\x{200F}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}\t]/u', ' ', $line) ?? $line;
+            $k = trim($k);
+            if ($k === '') {
+                continue;
+            }
+            if (mb_strlen($k) < 3 || ! preg_match('/[\p{L}\p{N}]/u', $k)) {
+                $out['ignored'][] = $k;
+                continue;
+            }
+            if (! in_array($k, $out['ok'], true)) {
+                $out['ok'][] = $k;
+            }
+        }
+
+        return $out;
     }
 
     /** Limits of free numeric settings. */
