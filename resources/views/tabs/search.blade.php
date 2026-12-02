@@ -50,21 +50,23 @@
                 @endif
                 <div class="col-sm-4 form-group">
                     <label><i class="fa fa-calendar"></i> {{ $t('search.new_period') }}</label>
-                    <div style="display: flex; gap: 4px">
+                    <div style="display: flex; gap: 4px; align-items: center">
+                        <button type="button" class="btn btn-default btn-sm librefdb-newshift" data-dir="-1" title="{{ $t('search.shift_prev') }}"><i class="fa fa-chevron-left"></i></button>
                         <input type="date" name="new_from" value="{{ $f['new_from'] ?? '' }}" class="form-control" title="{{ $t('stats.from') }}">
                         <input type="date" name="new_to" value="{{ $f['new_to'] ?? '' }}" class="form-control" title="{{ $t('stats.to') }}">
+                        <button type="button" class="btn btn-default btn-sm librefdb-newshift" data-dir="1" title="{{ $t('search.shift_next') }}"><i class="fa fa-chevron-right"></i></button>
                     </div>
                     <div style="display: flex; gap: 4px; margin-top: 3px; align-items: center">
                         <select name="new_mode" class="form-control input-sm" title="{{ $t('search.new_mode_tip') }}">
                             <option value="">{{ $t('search.new_place') }}</option>
                             <option value="mac" @selected(($f['new_mode'] ?? '') === 'mac')>{{ $t('search.new_mac') }}</option>
                         </select>
-                        <span class="small" style="white-space: nowrap">
-                            <a href="#" class="librefdb-newdays" data-days="0">{{ $t('search.today') }}</a> ·
-                            <a href="#" class="librefdb-newdays" data-days="7">7</a> ·
-                            <a href="#" class="librefdb-newdays" data-days="30">30</a> ·
-                            <a href="#" class="librefdb-newdays" data-days="">✕</a>
-                        </span>
+                        <select class="form-control input-sm librefdb-newpreset" title="{{ $t('search.preset_tip') }}">
+                            <option value="">{{ $t('search.p_choose') }}</option>
+                            @foreach(['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'd7', 'd30', 'd90', 'none'] as $pk)
+                                <option value="{{ $pk }}">{{ $t('search.p_'.$pk) }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
                 <div class="col-sm-2 form-group">
@@ -114,15 +116,38 @@
 
 @include('librefdb-history::partials.suggest')
 <script>
-    // "today / 7 / 30" only fill the calendar fields (one place for "new", no duplicates)
-    document.addEventListener('click', function (ev) {
-        var a = ev.target.closest('.librefdb-newdays');
-        if (!a) return;
-        ev.preventDefault();
+    // "new" period: presets and ◀ ▶ apply IMMEDIATELY (the form is submitted)
+    (function () {
         var f = document.querySelector('input[name=new_from]'), t = document.querySelector('input[name=new_to]');
-        if (a.dataset.days === '') { f.value = ''; t.value = ''; return; }
+        if (!f) return;
         var iso = function (d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().substr(0, 10); };
-        var now = new Date(), from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - parseInt(a.dataset.days, 10));
-        f.value = iso(from); t.value = iso(now);
-    });
+        var day = function (y, m, d) { return new Date(y, m, d); };
+        var parse = function (v) { var p = v.split('-'); return day(+p[0], +p[1] - 1, +p[2]); };
+        var go = function (a, b) { f.value = a ? iso(a) : ''; t.value = b ? iso(b) : ''; f.form.submit(); };
+        document.querySelector('.librefdb-newpreset').addEventListener('change', function () {
+            var n = new Date(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate(), wd = (n.getDay() + 6) % 7; // Monday = 0
+            switch (this.value) {
+                case 'today': return go(day(y, m, d), day(y, m, d));
+                case 'yesterday': return go(day(y, m, d - 1), day(y, m, d - 1));
+                case 'this_week': return go(day(y, m, d - wd), day(y, m, d));
+                case 'last_week': return go(day(y, m, d - wd - 7), day(y, m, d - wd - 1));
+                case 'this_month': return go(day(y, m, 1), day(y, m, d));
+                case 'last_month': return go(day(y, m - 1, 1), day(y, m, 0));
+                case 'd7': return go(day(y, m, d - 6), day(y, m, d));
+                case 'd30': return go(day(y, m, d - 29), day(y, m, d));
+                case 'd90': return go(day(y, m, d - 89), day(y, m, d));
+                case 'none': return go(null, null);
+            }
+        });
+        // ◀ ▶ move the period by its own length (one day when empty, starting today)
+        document.querySelectorAll('.librefdb-newshift').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var n = new Date(), today = day(n.getFullYear(), n.getMonth(), n.getDate());
+                var a = f.value ? parse(f.value) : (t.value ? parse(t.value) : today), z = t.value ? parse(t.value) : a;
+                if (!f.value && !t.value) return go(today, today);
+                var len = Math.round((z - a) / 86400000) + 1, dir = +b.dataset.dir;
+                go(day(a.getFullYear(), a.getMonth(), a.getDate() + dir * len), day(z.getFullYear(), z.getMonth(), z.getDate() + dir * len));
+            });
+        });
+    })();
 </script>

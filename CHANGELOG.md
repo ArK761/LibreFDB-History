@@ -180,3 +180,4 @@
 - 0.0.88 Clicked hour: the middle of the dial shows the % of that hour only (× returns to the whole view).
 - 0.0.89 Clicked hour on a day = only that hour of that day (whole period = only the total of that hour). Fixed: hours of the dial and times in the MAC statistics were in UTC instead of the server time zone (Carbon 3).
 - 0.0.90 Dial is always one day (default the last one), ◀ ▶ move day by day and keep the clicked hour; click an hour = exact online/offline pieces of that hour on that day.
+- 0.0.91 Search "New (first seen)": quick choice (today, yesterday, this/last week, this/last month, last 7/30/90 days, no limit) applies immediately; ◀ ▶ move the period by its length (empty = today).
