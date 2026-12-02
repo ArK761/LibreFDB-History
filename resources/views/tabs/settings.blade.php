@@ -310,20 +310,31 @@
                             <span class="text-muted small">{{ $t('netbox.watch_on') }}:</span>
                             <input type="hidden" name="netbox_watch_on[]" value="">
                             @php $wOn = explode(',', (string) $settings['netbox_watch_on']); @endphp
-                            @foreach(['move_sw', 'move_port', 'vlan', 'port_name', 'switch_name', 'new_mac'] as $w)
+                            @foreach(['move_sw', 'move_port', 'vlan', 'port_name', 'switch_name'] as $w)
                                 <div class="checkbox" style="margin: 2px 0"><label><input type="checkbox" name="netbox_watch_on[]" value="{{ $w }}" @checked(in_array($w, $wOn, true))> {{ $t('netbox.w_'.$w) }}</label></div>
                             @endforeach
                         </div>
-                        <div style="margin-top: 6px">
-                            <select name="netbox_watch_mac" class="form-control" style="max-width: 320px">
-                                <option value="0" @selected((int) $settings['netbox_watch_mac'] === 0)>{{ $t('netbox.watch_mac_off') }}</option>
-                                <option value="1" @selected((int) $settings['netbox_watch_mac'] === 1)>{{ $t('netbox.watch_mac_on') }}</option>
-                            </select>
-                            <div class="input-group" style="max-width: 320px; margin-top: 4px">
-                                <span class="input-group-addon">{{ $t('netbox.watch_mac_skip') }}</span>
-                                <input name="netbox_watch_mac_skip" value="{{ $settings['netbox_watch_mac_skip'] }}" class="form-control librefdb-suggest" data-suggest="vlan" autocomplete="off" placeholder="422, 900-910">
-                                <span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span>
+                        <div style="margin-top: 8px" id="librefdb-wmac">
+                            <input type="hidden" name="netbox_watch_mac" value="0">
+                            <div class="checkbox" style="margin: 2px 0"><label><input type="checkbox" name="netbox_watch_mac" value="1" id="librefdb-wmac-on" @checked((int) $settings['netbox_watch_mac'] === 1)> <strong>{{ $t('netbox.watch_mac_on') }}</strong></label></div>
+                            <div id="librefdb-wmac-sub" style="margin-left: 22px">
+                                <div class="checkbox" style="margin: 2px 0"><label><input type="checkbox" name="netbox_watch_on[]" value="new_mac" @checked(in_array('new_mac', $wOn, true))> {{ $t('netbox.w_new_mac') }}</label></div>
+                                <div class="input-group" style="max-width: 320px; margin-top: 4px">
+                                    <span class="input-group-addon">{{ $t('netbox.watch_mac_skip') }}</span>
+                                    <input name="netbox_watch_mac_skip" value="{{ $settings['netbox_watch_mac_skip'] }}" class="form-control librefdb-suggest" data-suggest="vlan" autocomplete="off" placeholder="422, 900-910">
+                                    <span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button></span>
+                                </div>
                             </div>
+                            <script>
+                                (function () { // sub-options are active only with "search by MAC"
+                                    var on = document.getElementById('librefdb-wmac-on'), sub = document.getElementById('librefdb-wmac-sub');
+                                    var upd = function () {
+                                        sub.style.opacity = on.checked ? 1 : .45;
+                                        sub.querySelectorAll('input, button').forEach(function (x) { x.style.pointerEvents = on.checked ? '' : 'none'; x.tabIndex = on.checked ? 0 : -1; });
+                                    };
+                                    on.addEventListener('change', upd); upd();
+                                })();
+                            </script>
                         </div>
                         <span class="help-block">
                             {{ $t('netbox.watch_help') }}
