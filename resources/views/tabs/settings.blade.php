@@ -23,7 +23,7 @@
 @elseif($status === 'saved')
     <div class="alert alert-success">{{ $t('settings.saved') }}</div>
 @elseif($status === 'error')
-    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'skip_port_alias' => $t('settings.skip_port_alias'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl'), 'netbox_vlans' => $t('netbox.vlans'), 'netbox_watch' => $t('netbox.watch'), 'netbox_watch_on' => $t('netbox.watch_on'), 'netbox_watch_mac' => $t('netbox.watch_mac_on'), 'netbox_watch_mac_skip' => $t('netbox.watch_mac_skip')]; @endphp
+    @php $fieldNames = ['language' => $t('settings.language'), 'sync_interval' => $t('settings.sync_interval'), 'sync_offset' => $t('settings.sync_offset'), 'retention_days' => $t('settings.retention_days'), 'timeline_range' => $t('settings.timeline_range'), 'update_check' => $t('settings.update_check'), 'skip_no_vlan' => $t('settings.skip_no_vlan'), 'skip_own_macs' => $t('settings.skip_own_macs'), 'skip_port_alias' => $t('settings.skip_port_alias'), 'offline_after' => $t('settings.offline_after'), 'netbox_url' => 'NetBox URL', 'netbox_token' => $t('netbox.token'), 'netbox_token_masked' => $t('netbox.masked'), 'netbox_mac_fields' => $t('netbox.mac_fields'), 'netbox_endpoints' => $t('netbox.endpoints'), 'netbox_interfaces' => $t('netbox.interfaces'), 'netbox_verify_ssl' => $t('netbox.verify_ssl'), 'netbox_vlans' => $t('netbox.vlans'), 'netbox_watch' => $t('netbox.watch'), 'netbox_watch_on' => $t('netbox.watch_on'), 'netbox_watch_mac' => $t('netbox.watch_mac_on'), 'netbox_watch_until' => $t('netbox.watch_until'), 'netbox_watch_mac_skip' => $t('netbox.watch_mac_skip')]; @endphp
     <div class="alert alert-danger">
         {{ $t('settings.error') }}
         @if($rejected)
@@ -313,6 +313,14 @@
                             @foreach(['move_sw', 'move_port', 'vlan', 'port_name', 'switch_name'] as $w)
                                 <div class="checkbox" style="margin: 2px 0"><label><input type="checkbox" name="netbox_watch_on[]" value="{{ $w }}" @checked(in_array($w, $wOn, true))> {{ $t('netbox.w_'.$w) }}</label></div>
                             @endforeach
+                        </div>
+                        <div class="input-group" style="max-width: 360px; margin-top: 6px">
+                            <span class="input-group-addon">{{ $t('netbox.watch_until') }}</span>
+                            <select name="netbox_watch_until" class="form-control">
+                                @foreach(['refresh', '1', '4', '8', '24', 'eod'] as $u)
+                                    <option value="{{ $u }}" @selected((string) $settings['netbox_watch_until'] === $u)>{{ $t('netbox.u_'.(ctype_digit($u) ? 'h' : $u), ['h' => $u]) }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div style="margin-top: 8px" id="librefdb-wmac">
                             <input type="hidden" name="netbox_watch_mac" value="0">

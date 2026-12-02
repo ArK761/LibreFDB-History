@@ -42,6 +42,9 @@ class NetboxWatchCommand extends Command
         try {
             $db = DB::connection(P::DB_CONNECTION);
             $run = Carbon::now();
+            // watching with an end time: finished ones are dropped
+            $db->table('netbox_watch')->whereNotNull('until')->where('until', '<', $run)->delete();
+            $db->table('netbox_watch_mac')->whereNotNull('until')->where('until', '<', $run)->delete();
             $macs = $db->table('netbox_watch')->distinct()->pluck('mac_address')->all();
             $stats = ['added' => 0, 'changed' => 0, 'deleted' => 0, 'found' => 0];
             if ($macs) {
@@ -65,7 +68,8 @@ class NetboxWatchCommand extends Command
                 foreach ($db->table('netbox_macs')->whereIn('mac_address', $new)->whereNull('valid_to')->whereNull('deleted_at')
                     ->get(['object', 'object_id', 'mac_address']) as $o) {
                     $db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
-                        'mac_address' => $o->mac_address, 'reason' => 'new_mac', 'since' => $run, 'checked_at' => $run, 'result' => 'found']);
+                        'mac_address' => $o->mac_address, 'reason' => 'new_mac', 'since' => $run, 'checked_at' => $run, 'result' => 'found',
+                        'until' => $db->table('netbox_watch_mac')->where('mac_address', $o->mac_address)->value('until')]);
                     $db->table('netbox_watch_mac')->where('mac_address', $o->mac_address)->delete();
                     $db->table('netbox_cache')->where('mac_address', $o->mac_address)->delete();
                 }

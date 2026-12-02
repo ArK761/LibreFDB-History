@@ -199,3 +199,4 @@
 - 0.0.107 Settings: "Also search by MAC" is a checkbox; "also completely new MACs" and "except VLANs" are under it and active only when it is ticked.
 - 0.0.108 VLAN list fields (everywhere): the dropdown arrow on a filled field ("422") offers the next VLAN ("422, …"); VLANs already in the list are not offered again.
 - 0.0.109 New tab "NetBox watch" (only with NetBox): objects checked by ID and MACs searched by MAC in the background, with reason, since, last check and result (no change / changed / gone / found / not found), log of the last checks; page refreshes by itself.
+- 0.0.110 NetBox quick check: "Watch until" (next full NetBox refresh / 1, 4, 8, 24 h after the change / end of the day); a new change of the same MAC extends it; the NetBox watch tab shows "watched until".

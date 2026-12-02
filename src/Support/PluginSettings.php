@@ -35,6 +35,7 @@ class PluginSettings
         'netbox_refresh' => 60,
         'netbox_watch' => 0,                 // minutes between quick checks of changed MACs' NetBox objects (0 = off)
         'netbox_watch_on' => 'move_sw,move_port,vlan,port_name,switch_name,new_mac', // FDB changes that start the quick check
+        'netbox_watch_until' => 'refresh',   // watch until: refresh (next full NetBox refresh) | 1 | 4 | 8 | 24 (hours) | eod (end of day)
         'netbox_watch_mac' => 0,             // 1 = quick check also searches NetBox BY MAC for MACs not in NetBox yet
         'netbox_watch_mac_skip' => '',       // VLANs never searched by MAC (e.g. hotspot): "422, 900-910"
         'netbox_columns' => 'tenant',        // NetBox attributes shown in the NetBox column (comma separated)              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
@@ -52,6 +53,7 @@ class PluginSettings
         'netbox_vlans' => [0, 1],
         'netbox_watch' => [0, 1, 2, 5, 10, 15],
         'netbox_watch_mac' => [0, 1],
+        'netbox_watch_until' => ['refresh', '1', '4', '8', '24', 'eod'],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];
@@ -67,6 +69,18 @@ class PluginSettings
         'netbox_watch_mac_skip' => '#^[0-9 ,\-]{0,500}$#',
         'skip_port_alias' => '#^[^\x00-\x09\x0B\x0C\x0E-\x1F]{0,2000}$#u', // any text, < > allowed (LINK <<)
     ];
+
+    /** End of watching for a change now: null = until the next full NetBox refresh. */
+    public static function watchUntil(): ?\Illuminate\Support\Carbon
+    {
+        $u = (string) self::get('netbox_watch_until');
+
+        return match (true) {
+            $u === 'eod' => \Illuminate\Support\Carbon::now()->endOfDay(),
+            ctype_digit($u) => \Illuminate\Support\Carbon::now()->addHours((int) $u),
+            default => null,
+        };
+    }
 
     /** Keywords of "skip_port_alias" (one per line, empty lines ignored). */
     public static function portAliasKeywords(): array

@@ -38,16 +38,17 @@
         <small class="text-muted">{{ $t('watch.by_id_help') }}</small></div>
     <table class="table table-condensed table-striped librefdb-grid" data-grid="watch-id" style="margin-bottom: 0">
         <thead><tr><th data-col="mac">MAC</th><th data-col="nb">NetBox</th><th data-col="reason">{{ $t('watch.reason') }}</th>
-            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
+            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="until">{{ $t('watch.until') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
         <tbody>
         @forelse($wById as $w)
             <tr><td style="white-space: nowrap">{!! $macLink($w->mac_address) !!}</td>
                 <td>@if($w->url)<a href="{{ $w->url }}" target="_blank" rel="noopener">{{ $w->name }} <i class="fa fa-external-link"></i></a>@else{{ $w->name ?? $w->object.' #'.$w->object_id }}@endif
                     <br><small class="text-muted">{{ $w->object }} #{{ $w->object_id }}</small></td>
                 <td>{{ $t('netbox.w_'.$w->reason) }}</td><td style="white-space: nowrap">{{ $hm($w->since) }}</td>
+                <td style="white-space: nowrap">{{ $w->until ? $hm($w->until) : $t('watch.until_refresh') }}</td>
                 <td style="white-space: nowrap">{{ $hm($w->checked_at) }}</td><td>{!! $res($w->result) !!}</td></tr>
         @empty
-            <tr><td colspan="6" class="text-muted">{{ $t('watch.none') }}</td></tr>
+            <tr><td colspan="7" class="text-muted">{{ $t('watch.none') }}</td></tr>
         @endforelse
         </tbody>
     </table>
@@ -58,14 +59,15 @@
         <small class="text-muted">{{ $t('watch.by_mac_help') }}</small></div>
     <table class="table table-condensed table-striped librefdb-grid" data-grid="watch-mac" style="margin-bottom: 0">
         <thead><tr><th data-col="mac">MAC</th><th data-col="vendor">{{ $t('col.vendor') }}</th><th data-col="vlan">VLAN</th><th data-col="reason">{{ $t('watch.reason') }}</th>
-            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
+            <th data-col="since">{{ $t('watch.since') }}</th><th data-col="until">{{ $t('watch.until') }}</th><th data-col="checked">{{ $t('netbox.watch_last') }}</th><th data-col="result">{{ $t('watch.result') }}</th></tr></thead>
         <tbody>
         @forelse($wByMac as $w)
             <tr><td style="white-space: nowrap">{!! $macLink($w->mac_address) !!}</td><td>{{ $w->vendor }}</td><td>{{ $w->vlan }}</td>
                 <td>{{ $t('netbox.w_'.$w->reason) }}</td><td style="white-space: nowrap">{{ $hm($w->since) }}</td>
+                <td style="white-space: nowrap">{{ $w->until ? $hm($w->until) : $t('watch.until_refresh') }}</td>
                 <td style="white-space: nowrap">{{ $hm($w->checked_at) }}</td><td>{!! $res($w->result) !!}</td></tr>
         @empty
-            <tr><td colspan="7" class="text-muted">{{ $t('watch.none') }}</td></tr>
+            <tr><td colspan="8" class="text-muted">{{ $t('watch.none') }}</td></tr>
         @endforelse
         </tbody>
     </table>

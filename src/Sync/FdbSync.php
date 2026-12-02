@@ -201,14 +201,17 @@ class FdbSync
         $now = Carbon::now();
         $count = 0;
         $byMac = (int) $s::get('netbox_watch_mac');
+        $until = $s::watchUntil();
         $skip = self::vlanSet((string) $s::get('netbox_watch_mac_skip'));
         foreach (array_chunk(array_keys($reasons), 1000, false) as $macs) {
             $known = [];
             foreach ($this->db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')->whereNull('deleted_at')
                 ->get(['object', 'object_id', 'mac_address']) as $o) {
                 $known[$o->mac_address] = true;
-                $count += $this->db->table('netbox_watch')->insertOrIgnore(['object' => $o->object, 'object_id' => $o->object_id,
-                    'mac_address' => $o->mac_address, 'reason' => $reasons[$o->mac_address], 'since' => $now]);
+                // a new change of an already watched object extends the watching (new reason / since / until)
+                $count += $this->db->table('netbox_watch')->upsert(['object' => $o->object, 'object_id' => $o->object_id,
+                    'mac_address' => $o->mac_address, 'reason' => $reasons[$o->mac_address], 'since' => $now, 'until' => $until],
+                    ['object', 'object_id'], ['reason', 'since', 'until']);
             }
             if (! $byMac) {
                 continue;
@@ -218,8 +221,8 @@ class FdbSync
                 ->orderByDesc('last_seen')->get(['mac_address', 'vlan'])->unique('mac_address');
             foreach ($vlans as $v) {
                 if (! isset($skip[(int) $v->vlan])) {
-                    $count += $this->db->table('netbox_watch_mac')->insertOrIgnore(['mac_address' => $v->mac_address,
-                        'reason' => $reasons[$v->mac_address], 'since' => $now]);
+                    $count += $this->db->table('netbox_watch_mac')->upsert(['mac_address' => $v->mac_address,
+                        'reason' => $reasons[$v->mac_address], 'since' => $now, 'until' => $until], ['mac_address'], ['reason', 'since', 'until']);
                 }
             }
         }
