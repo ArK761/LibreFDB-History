@@ -751,6 +751,7 @@ class HistoryController extends Controller
         $out['all'] = $view($allT, $allO, array_map(fn ($byDay) => array_sum($byDay), $placeDay),
             array_map(fn ($f) => $f ? min($f) : null, $placeFirst), array_map(fn ($f) => $f ? max($f) : null, $placeLast));
         $out['meta'] = $placeMeta;
+        $out['gap'] = max(1, (int) PluginSettings::get('offline_after')) * 60; // a move within this time = online all the time
         // renames of the places' ports in LibreNMS (shown under the place in the pie list)
         $out['portRen'] = [];
         try {

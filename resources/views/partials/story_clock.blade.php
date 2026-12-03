@@ -147,14 +147,22 @@
             });
             (C.nb || []).forEach(function (n) { if (n[0] >= lo && n[0] < hi) ev.push({ts: n[0], k: 2, n: n}); });
             ev.sort(function (x, y) { return x.ts - y.ts || x.k - y.k; });
+            // the MAC moved on without going offline (next place started within "offline after"): the old place
+            // counts until the new one started - e.g. seen once in VLAN 1171 at 14:14, in VLAN 1175 at 14:24 = ~10 min
+            var byStart = v.places.slice().sort(function (x, y) { return (x.start || 0) - (y.start || 0); });
+            byStart.forEach(function (pl, n) {
+                var nx = byStart[n + 1];
+                if (nx && pl.end && nx.start && nx.start > pl.end - 1 && nx.start - pl.end <= (C.gap || 1200)) { pl.end2 = nx.start; }
+            });
             var curDev = null, curPk = null, curVlan = null;
             ev.forEach(function (e) {
                 if (e.k === 0) {
                     var pl = e.pl, m = M[pl.i] || {};
                     var name = (m.vname ? ' <span class="text-muted">· ' + esc(m.vname) + (m.vgroup ? ' · ' + esc(m.vgroup) : '') + '</span>' : '');
-                    var once = pl.end && pl.end - pl.start < 60; // seen at a single FDB read
-                    var span = ' <span class="small text-muted">' + (once ? esc(T.seen_once) + ' ' + hm(pl.start) : hm(pl.start) + '–' + (pl.end && pl.end < hi - 60 ? hm(pl.end) : '…')) + '</span>';
-                    var pctTxt = once ? '—' : pl.pct + ' %';
+                    var endE = pl.end2 || pl.end, once = !pl.end2 && pl.end && pl.end - pl.start < 60; // seen at a single FDB read, nothing after it
+                    var span = ' <span class="small text-muted">' + (once ? esc(T.seen_once) + ' ' + hm(pl.start) : hm(pl.start) + '–' + (endE && endE < hi - 60 ? hm(endE) : '…')) + '</span>';
+                    var pctTxt = once || (pl.end2 && !pl.pct) ? '—' : pl.pct + ' %';
+                    var durTxt = pl.end2 ? '~' + durM(pl.end2 - pl.start) : pl.duration;
                     if (m.dev !== curDev) {
                         if (curDev !== null) row('<td class="text-muted">' + when(pl.start) + '</td><td colspan="3" style="color: #337ab7">▲ ' + esc(T.moved_sw) + '</td>');
                         row('<td class="text-muted">' + (curDev === null ? when(pl.start) : '') + '</td><td><span class="librefdb-legend" style="background:' + swColor[m.dev] + '"></span> <strong>' + esc(m.sw) + '</strong></td>'
@@ -168,10 +176,10 @@
                         var alias = ren.length ? ren[0][2] : m.alias; // description at the start of the shown time
                         row('<td></td><td>' + IND + '└ port <strong>' + esc(m.port) + '</strong>' + (alias ? ' <span class="text-muted">· ' + esc(alias) + '</span>' : '') + '</td><td></td><td></td>');
                         row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
-                            + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + pl.duration + '</td>', null, 'p' + pl.i);
+                            + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + durTxt + '</td>', null, 'p' + pl.i);
                     } else { // same port, another VLAN
                         row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span style="color: #31b0d5">+ ' + esc(T.vlan_change) + ' →</span> <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
-                            + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + pl.duration + '</td>', null, 'p' + pl.i);
+                            + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + durTxt + '</td>', null, 'p' + pl.i);
                     }
                     curDev = m.dev; curPk = m.pk; curVlan = m.vlan;
                 } else if (e.k === 1) {
@@ -182,6 +190,7 @@
             });
         }
         // time (server time zone) of a unix timestamp as HH:MM
+        function durM(sec) { var m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? h + ' h ' + (m % 60) + ' min' : m + ' min'; }
         function dmy(ts) { var d = new Date((ts + C.tz) * 1000); return pad(d.getUTCDate()) + '.' + pad(d.getUTCMonth() + 1) + '.'; }
         function hm(ts) { var d = new Date((ts + C.tz) * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
         function bar(p) { return '<span class="librefdb-legend" style="width: 60px; background: linear-gradient(90deg,' + STEPS[Math.round(p / 10)] + ' ' + p + '%, rgba(0,0,0,.07) ' + p + '%)"></span>'; }
