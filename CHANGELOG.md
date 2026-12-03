@@ -218,3 +218,4 @@
 - 0.0.126 Installation ports: layout fixed – "Add a port to watch" (switch + its port list) at the top left, "Watching settings" at the top right, both aligned to the top.
 - 0.0.127 Installation ports: settings compacted to three rows (deadline, PC in for repair, known MAC not in NetBox) next to the port picker – no empty half page.
 - 0.0.128 Circular view: the place tree is one time axis from top to bottom – places, ▲ switch / port moves, + VLAN changes, ✎ port description changes and ◆ NetBox changes in the order they happened.
+- 0.0.129 Fixed: a place where the MAC was seen at a single FDB read (0 s online, e.g. a VLAN between two reads every 10 min) disappeared from the place tree and the move was shown later; it is shown now ("seen at a single FDB read at 14:14").

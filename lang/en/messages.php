@@ -226,6 +226,7 @@ return [
         'now' => 'now',
         'not_there' => 'not there yet',
         'mv_from' => 'from',
+        'seen_once' => 'seen at a single FDB read at',
         'moved_sw' => 'moved to switch',
         'moved_port' => 'moved to port',
         'vlan_change' => 'VLAN change',

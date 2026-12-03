@@ -484,6 +484,7 @@ class HistoryController extends Controller
             // history is collected since the first plugin sync; before that only LibreNMS first/last seen is known
             $since = ($s = $db->table('sync_runs')->min('started_at')) ? Carbon::parse($s)->getTimestamp() : 0;
             $onlineOf = [];
+            $pointsOf = [];
             $lastEnd = []; // all online intervals (unclipped) to know where the MAC was seen last
             foreach ($entries as $e) {
                 foreach ($segments[$e->id] ?? [] as $seg) {
@@ -491,6 +492,8 @@ class HistoryController extends Controller
                         $lastEnd[$e->id][] = [Carbon::parse($seg->started_at)->getTimestamp(), $seg->ended_at ? Carbon::parse($seg->ended_at)->getTimestamp() : PHP_INT_MAX];
                         if ($iv = $clip($seg)) {
                             $onlineOf[$e->id][] = $iv;
+                        } elseif (($ts = Carbon::parse($seg->started_at)->getTimestamp()) >= $from->getTimestamp() && $ts <= $now->getTimestamp()) {
+                            $pointsOf[$e->id][] = $ts; // seen only at one FDB read (0 s online) - still a place the MAC was at
                         }
                     }
                 }
@@ -577,7 +580,7 @@ class HistoryController extends Controller
             $data['summary'] = self::storySummary($entries, $segments, $data['events'], $from, $now);
             $data['range'] = $range;
             $data['periods'] = self::storyPeriods($entries, $segments, $from, $now, $since);
-            $data['clock'] = self::storyClock($entries, $onlineOf, $from, $now, $since);
+            $data['clock'] = self::storyClock($entries, $onlineOf, $from, $now, $since, $pointsOf);
             // NetBox changes (rename, deleted) for the circular view
             $data['clock']['nb'] = array_values(array_map(fn ($e) => [$e['ts'], $e['time'], $e['text']],
                 array_filter($data['events'], fn ($e) => $e['type'] === 'netbox'))); // port renames are in the place tree
@@ -614,7 +617,7 @@ class HistoryController extends Controller
      * Circular view: share of time online for every hour of the day (0-23) in the period and the online time
      * per place (switch / port / VLAN). Only time the plugin knows (after first seen and after the first sync).
      */
-    private static function storyClock($entries, array $onlineOf, Carbon $from, Carbon $now, int $since): array
+    private static function storyClock($entries, array $onlineOf, Carbon $from, Carbon $now, int $since, array $pointsOf = []): array
     {
         $start = max($from->getTimestamp(), $since, Carbon::parse($entries->min('first_seen'))->getTimestamp());
         $end = $now->getTimestamp();
@@ -677,6 +680,14 @@ class HistoryController extends Controller
                     }
                 }
             }
+            foreach ($pointsOf[$e->id] ?? [] as $t) { // seen at a single FDB read
+                if ($t >= $start) {
+                    $day = Carbon::createFromTimestamp($t, date_default_timezone_get())->format('Y-m-d');
+                    $first[$day] = min($first[$day] ?? PHP_INT_MAX, $t);
+                    $last[$day] = max($last[$day] ?? 0, $t);
+                    $buck[$day.'|'.Carbon::createFromTimestamp($t, date_default_timezone_get())->format('G')] ??= 0;
+                }
+            }
             if ($buck) {
                 $i = count($labels);
                 $labels[] = ($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname.' · VLAN '.($e->vlan ?: '—');
@@ -709,8 +720,8 @@ class HistoryController extends Controller
             $places = [];
             $sum = array_sum($placeSec) ?: 1;
             foreach ($placeSec as $i => $sec) {
-                if ($sec > 0) {
-                    $places[] = ['i' => $i, 'label' => $labels[$i], 'pct' => round($sec / $sum * 100, 1), 'duration' => self::words((int) $sec),
+                if ($sec > 0 || ! empty($placeStart[$i])) { // also places seen only once (0 s online)
+                    $places[] = ['i' => $i, 'label' => $labels[$i], 'pct' => round($sec / $sum * 100, 1), 'duration' => $sec > 0 ? self::words((int) $sec) : '< 1 min',
                         'start' => $placeStart[$i] ?? null, 'end' => $placeEnd[$i] ?? null];
                 }
             }

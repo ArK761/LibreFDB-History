@@ -226,6 +226,7 @@ return [
         'now' => 'teraz',
         'not_there' => 'ešte tam nebola',
         'mv_from' => 'odkiaľ',
+        'seen_once' => 'videná len pri jednom čítaní FDB o',
         'moved_sw' => 'presun na switch',
         'moved_port' => 'presun na port',
         'vlan_change' => 'zmena VLAN',
