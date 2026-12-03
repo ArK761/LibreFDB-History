@@ -42,7 +42,7 @@
     <tbody>
     @forelse($iCases as $c)
         <tr>
-            <td><span class="chip {{ $c->status }}">{{ $st[$c->status] }}</span><br><span class="muted">{{ ($c->reason ?? 'new') === 'new' ? $t('install.r_new') : $t('install.r_no_netbox') }}</span></td>
+            <td><span class="chip {{ $c->status }}">{{ $st[$c->status] }}</span><br><span class="muted">{{ ['new' => $t('install.r_new'), 'no_netbox' => $t('install.r_no_netbox'), 'service' => $t('install.r_service')][$c->reason ?? 'new'] ?? '' }}</span></td>
             <td>{{ $mac($c->mac_address) }}</td>
             @if(! $port)<td>{{ $c->port_label }}</td>@endif
             <td>{{ $c->vendor }}</td>
@@ -61,7 +61,7 @@
     <table class="list"><thead><tr><th>MAC</th>@if(! $port)<th>{{ $t('col.port') }}</th>@endif<th>{{ $t('col.vendor') }}</th><th>{{ $t('install.on_port') }}</th><th>{{ $t('install.before') }}</th><th>NetBox</th></tr></thead><tbody>
     @foreach($iService as $c)
         <tr><td>{{ $mac($c->mac_address) }}</td>@if(! $port)<td>{{ $c->port_label }}</td>@endif<td>{{ $c->vendor }}</td><td>{{ $dt($c->seen_at) }}</td>
-            <td>{{ $c->before }}@if($c->before_at)<br><span class="muted">{{ $t('install.last_there') }} {{ $dt($c->before_at) }}</span>@endif</td><td>{{ $c->nb }}</td></tr>
+            <td>{{ $c->before }}@if($c->before_at)<br><span class="muted">{{ $t('install.last_there') }} {{ $dt($c->before_at) }}</span>@endif</td><td>{{ $c->nb ?: $t('netbox.not_in') }}</td></tr>
     @endforeach
     </tbody></table>
 @endif

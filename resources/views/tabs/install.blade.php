@@ -58,12 +58,13 @@
                     <input type="number" name="install_deadline" min="1" max="365" value="{{ $settings['install_deadline'] }}" class="form-control" onchange="this.form.submit()">
                     <span class="input-group-addon">{{ $t('install.days') }}</span>
                 </div>
-                <label class="small" style="margin-top: 6px">{{ $t('install.nb_every') }}</label><br>
-                <select name="install_netbox_every" class="form-control" onchange="this.form.submit()" style="width: 220px">
-                    @foreach([5, 10, 15, 30, 60, 0] as $m)
-                        <option value="{{ $m }}" @selected((int) $settings['install_netbox_every'] === $m)>{{ $m ? $t('netbox.watch_every', ['min' => $m]) : $t('install.nb_full') }}</option>
-                    @endforeach
-                </select>
+                @foreach(['install_service' => 'opt_service', 'install_no_netbox' => 'opt_no_netbox'] as $key => $lab)
+                    <label class="small" style="margin-top: 6px">{{ $t('install.'.$lab) }}</label><br>
+                    <select name="{{ $key }}" class="form-control" onchange="this.form.submit()" style="width: 260px">
+                        <option value="case" @selected($settings[$key] === 'case')>{{ $t('install.o_case') }}</option>
+                        <option value="info" @selected($settings[$key] === 'info')>{{ $t('install.o_info') }}</option>
+                    </select>
+                @endforeach
             </form>
         </div>
         <div id="ip-picker" style="display: none; padding: 0 15px 12px">
@@ -195,7 +196,7 @@
             @forelse($iCases as $c)
                 <tr>
                     <td><span class="ip-chip ip-{{ $c->status }}">{{ $stLabel[$c->status] }}</span>
-                        <br><small class="text-muted">{{ ($c->reason ?? 'new') === 'new' ? '🆕 '.$t('install.r_new') : '⚠ '.$t('install.r_no_netbox') }}</small></td>
+                        <br><small class="text-muted">{{ ['new' => '🆕 '.$t('install.r_new'), 'no_netbox' => '⚠ '.$t('install.r_no_netbox'), 'service' => '🔧 '.$t('install.r_service')][$c->reason ?? 'new'] ?? '' }}</small></td>
                     <td style="white-space: nowrap"><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c->mac_address }}"><code>{{ $macFmt($c->mac_address) }}</code></a>
                         <a href="#" class="librefdb-copy" data-copy="{{ $macFmt($c->mac_address) }}"><i class="fa fa-clipboard"></i></a></td>
                     @if($iSel === 'all')<td>{{ $c->port_label }}</td>@endif
@@ -209,7 +210,7 @@
                     <td>@if($c->elsewhere_at){{ $c->elsewhere_place }}<br><small class="text-muted">{{ $dt($c->elsewhere_at) }}@if($c->elsewhere_mac && $c->elsewhere_mac !== $c->mac_address) · {{ $t('install.via') }} {{ $macFmt($c->elsewhere_mac) }}@endif</small>@else<span class="text-muted">—</span>@endif</td>
                     <td>@if($c->netbox_at)@if($c->netbox_url)<a href="{{ $c->netbox_url }}" target="_blank" rel="noopener">{{ $c->netbox_name }}</a>@else{{ $c->netbox_name }}@endif<br><small class="text-muted">{{ $dt($c->netbox_at) }}</small>@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>
                         <br><small class="text-muted">{{ ! empty($c->nb_before) ? $t('install.nb_before').': '.$c->nb_before : $t('install.nb_never') }}</small>
-                        @if(! empty($c->nb_checked_at))<br><small class="text-muted">{{ $t('install.nb_checked') }} {{ \Illuminate\Support\Carbon::parse($c->nb_checked_at)->format('H:i') }}</small>@endif @endif</td>
+                        @endif</td>
                 </tr>
             @empty
                 <tr><td colspan="8" class="text-muted">{{ $t('install.no_cases') }}</td></tr>
@@ -228,7 +229,7 @@
                         @if($iSel === 'all')<td>{{ $c->port_label }}</td>@endif
                         <td>{{ $c->vendor }}</td><td>{{ $dt($c->seen_at) }}</td>
                         <td>{{ $c->before }}@if($c->before_at)<br><small class="text-muted">{{ $t('install.last_there') }} {{ $dt($c->before_at) }}</small>@endif</td>
-                        <td>@if($c->nb_url)<a href="{{ $c->nb_url }}" target="_blank" rel="noopener">{{ $c->nb }}</a>@else{{ $c->nb }}@endif</td></tr>
+                        <td>@if($c->nb_url)<a href="{{ $c->nb_url }}" target="_blank" rel="noopener">{{ $c->nb }}</a>@elseif($c->nb){{ $c->nb }}@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>@endif</td></tr>
                 @endforeach
                 </tbody>
             </table>

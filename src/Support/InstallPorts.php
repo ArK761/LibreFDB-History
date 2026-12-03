@@ -121,11 +121,12 @@ class InstallPorts
                     EXISTS (SELECT 1 FROM netbox_macs n WHERE n.mac_address = e.mac_address AND n.valid_to IS NULL AND n.deleted_at IS NULL) AS in_nb')
                 ->get();
             foreach ($rows as $r) {
-                if ($r->known && $r->in_nb) {
-                    continue; // serviced PC that is in NetBox
+                $reason = ! $r->known ? 'new' : ($r->in_nb ? 'service' : 'no_netbox');
+                if ($reason !== 'new' && (string) PluginSettings::get('install_'.$reason) !== 'case') {
+                    continue; // chosen as "information only" -> shown in the "PC in for repair / known MACs" list
                 }
                 $db->table('install_cases')->insertOrIgnore(['install_port_id' => $p->id, 'mac_address' => $r->mac_address, 'vendor' => $r->vendor,
-                    'seen_at' => $r->first_seen, 'deadline' => Carbon::parse($r->first_seen)->addDays($days), 'reason' => $r->known ? 'no_netbox' : 'new']);
+                    'seen_at' => $r->first_seen, 'deadline' => Carbon::parse($r->first_seen)->addDays($days), 'reason' => $reason]);
             }
         }
 
@@ -168,31 +169,6 @@ class InstallPorts
             }
             $db->table('install_cases')->where('id', $c->id)->update($set);
         }
-    }
-
-    /**
-     * NetBox check of open installation cases (in the deadline, not in NetBox yet) every "install_netbox_every"
-     * minutes: searched in NetBox BY MAC (GET only), found ones go into the index, then the cases are evaluated.
-     */
-    public static function netboxCheck(): int
-    {
-        $every = (int) PluginSettings::get('install_netbox_every');
-        if ($every <= 0 || ! NetBox::enabled()) {
-            return 0;
-        }
-        $db = self::db();
-        $now = Carbon::now();
-        $macs = $db->table('install_cases')->whereNull('netbox_at')->where('deadline', '>=', $now)
-            ->where(fn ($w) => $w->whereNull('nb_checked_at')->orWhere('nb_checked_at', '<=', $now->copy()->subMinutes($every)->addSeconds(20)))
-            ->distinct()->pluck('mac_address')->all();
-        if (! $macs) {
-            return 0;
-        }
-        NetBox::searchByMac($macs);
-        $db->table('install_cases')->whereIn('mac_address', $macs)->update(['nb_checked_at' => $now]);
-        self::refresh();
-
-        return count($macs);
     }
 
     /** Status of a case: red = elsewhere but not in NetBox, done, orange = deadline passed, blue = waiting. */

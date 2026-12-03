@@ -25,7 +25,8 @@ class PluginSettings
         'offline_after' => 20,
         'skip_port_alias' => '',             // keywords, one per line: MAC on a port whose description contains one = ignored + deleted
         'install_deadline' => 3,
-        'install_netbox_every' => 15,        // installation cases: NetBox check every N minutes (0 = only with the full NetBox refresh)             // installation ports: days for a new MAC to show up elsewhere and in NetBox
+        'install_service' => 'info',         // known MAC that IS in NetBox (PC in for repair): case (counted in the audit) | info
+        'install_no_netbox' => 'case',       // known MAC that is NOT in NetBox: case (alert) | info             // installation ports: days for a new MAC to show up elsewhere and in NetBox
         // NetBox (read only)
         'netbox_url' => '',                  // e.g. https://netbox.example.com
         'netbox_token' => '',                // read-only API token (never shown in full)
@@ -61,7 +62,8 @@ class PluginSettings
         'netbox_vlans' => [0, 1],
         'netbox_watch' => [0, 1, 2, 5, 10, 15, 30, 60],
         'netbox_watch_mac' => [0, 1],
-        'install_netbox_every' => [0, 5, 10, 15, 30, 60],
+        'install_service' => ['case', 'info'],
+        'install_no_netbox' => ['case', 'info'],
         'netbox_watch_until' => ['refresh', 'cycles'],
         'netbox_watch_mac_every' => [1, 2, 5, 10, 15, 30, 60],
         'netbox_watch_mac_until' => ['refresh', 'cycles', '1', '4', '8', 'eod'],

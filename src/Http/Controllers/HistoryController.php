@@ -302,7 +302,7 @@ class HistoryController extends Controller
             return $back->with('librefdb_status', 'install_unmarked');
         }
         if ($tab === 'install' && $request->input('action') === 'install_deadline') {
-            PluginSettings::save($request->only(['install_deadline', 'install_netbox_every']));
+            PluginSettings::save($request->only(['install_deadline', 'install_service', 'install_no_netbox']));
 
             return $back;
         }
@@ -869,7 +869,7 @@ class HistoryController extends Controller
                     foreach ($db->table('fdb_entries AS e')->where('e.librenms_device_id', $p->librenms_device_id)->where('e.port_key', $p->port_key)
                         ->whereBetween('e.first_seen', [$from, $to])
                         ->whereExists(fn ($q) => $q->selectRaw('1')->from('fdb_entries AS o')->whereColumn('o.mac_address', 'e.mac_address')->whereColumn('o.first_seen', '<', 'e.first_seen'))
-                        ->whereExists(fn ($q) => $q->selectRaw('1')->from('netbox_macs AS n')->whereColumn('n.mac_address', 'e.mac_address')->whereNull('n.valid_to')->whereNull('n.deleted_at'))
+                        ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('install_cases AS c')->whereColumn('c.mac_address', 'e.mac_address')->where('c.install_port_id', $p->id))
                         ->get(['e.mac_address', 'e.vendor', 'e.first_seen']) as $e) {
                         $prev = $db->table('fdb_entries')->where('mac_address', $e->mac_address)->where('first_seen', '<', $e->first_seen)->orderByDesc('last_seen')->first();
                         $nb = $db->table('netbox_macs')->where('mac_address', $e->mac_address)->whereNull('valid_to')->whereNull('deleted_at')->first(['name', 'url']);

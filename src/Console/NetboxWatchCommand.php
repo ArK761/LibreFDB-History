@@ -27,11 +27,6 @@ class NetboxWatchCommand extends Command
     public function handle(): int
     {
         Schema::ensureUpToDate();
-        try { // installation ports: NetBox check of open cases (own interval)
-            \ArK761\LibreFdbHistory\Support\InstallPorts::netboxCheck();
-        } catch (Throwable $e) {
-            $this->error('Installation ports: '.$e->getMessage());
-        }
         $every = PluginSettings::watchEvery('id');
         $everyMac = PluginSettings::watchEvery('mac');
         if (($every <= 0 && $everyMac <= 0) || ! NetBox::enabled()) {
