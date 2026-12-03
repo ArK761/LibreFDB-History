@@ -34,17 +34,20 @@
     .ip-step { border-radius: 10px; padding: 1px 7px; background: rgba(0,0,0,.07); color: #999; }
     .ip-step.ok { background: #dff0d8; color: #3c763d; } .ip-step.bad { background: #f2dede; color: #a94442; }
     .ip-line { width: 12px; height: 2px; background: rgba(0,0,0,.15); }
-    .ip-setup { margin-left: auto; width: 440px; max-width: 100%; border: 1px solid rgba(0,0,0,.1); border-radius: 8px; padding: 10px 14px; }
+    .ip-setup { flex: 1.4; min-width: 520px; border: 1px solid rgba(0,0,0,.1); border-radius: 8px; padding: 8px 14px; }
     .ip-setup h5 { margin: 0 0 6px; font-weight: bold; }
     .ip-explain { font-size: 12px; background: rgba(91,192,222,.12); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
     .ip-opt { margin-top: 8px; } .ip-opt label { display: block; margin-bottom: 3px; font-size: 13px; }
     .ip-seg { display: inline-flex; border: 1px solid #337ab7; border-radius: 6px; overflow: hidden; }
-    .ip-seg label { margin: 0 !important; padding: 5px 14px; cursor: pointer; font-weight: normal; color: #337ab7; display: inline-block !important; }
+    .ip-seg label { margin: 0 !important; padding: 3px 12px; font-size: 12px; cursor: pointer; font-weight: normal; color: #337ab7; display: inline-block !important; }
     .ip-seg label + label { border-left: 1px solid #337ab7; }
     .ip-seg label.on { background: #337ab7; color: #fff; }
     .ip-seg input { display: none; }
-    .ip-desc { font-size: 12px; color: #777; margin-top: 4px; padding-left: 2px; }
-    .ip-opt + .ip-opt { border-top: 1px dashed rgba(0,0,0,.1); padding-top: 8px; }
+    .ip-desc { font-size: 12px; color: #777; }
+    .ip-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 5px 0; }
+    .ip-row + .ip-row { border-top: 1px dashed rgba(0,0,0,.1); }
+    .ip-lab { width: 230px; font-size: 13px; }
+
     @media (max-width: 700px) { .ip-sum { grid-template-columns: repeat(2, 1fr); } }
 </style>
 
@@ -57,7 +60,7 @@
 @if($isAdmin)
     <div class="panel panel-default">
         <div class="panel-body" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
-            <div style="flex: 1; min-width: 340px">
+            <div style="flex: 1; min-width: 340px; max-width: 560px">
                 <h5 style="margin: 0 0 6px; font-weight: bold"><i class="fa fa-plus-circle"></i> {{ $t('install.add_title') }}</h5>
                 <div class="small text-muted" style="margin-bottom: 8px">{{ $t('install.pick_switch') }}</div>
                 <div class="input-group" style="width: 100%; max-width: 460px"><input id="ip-switch" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="RA_PAV02-SW01"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button><button type="button" class="btn btn-primary" id="ip-show"><i class="fa fa-list"></i> {{ $t('install.show_ports') }}</button></span></div>
@@ -79,31 +82,25 @@
             <form method="post" action="{{ $base }}" class="ip-setup">
                 @csrf
                 <input type="hidden" name="action" value="install_deadline">
-                <h5><i class="fa fa-sliders"></i> {{ $t('install.setup') }}</h5>
-                <div class="ip-explain"><i class="fa fa-info-circle"></i> {!! $t('install.explain') !!}</div>
-                <div class="ip-opt">
-                    <label>{{ $t('install.deadline') }}</label>
-                    <div class="input-group" style="width: 150px">
-                        <input type="number" name="install_deadline" min="1" max="365" value="{{ $settings['install_deadline'] }}" class="form-control input-sm" onchange="this.form.submit()">
-                        <span class="input-group-addon">{{ $t('install.days') }}</span>
-                    </div>
-                </div>
-                <div class="ip-opt">
-                    <label>{{ $t('install.opt_new') }} <small class="text-muted">({{ $t('install.opt_new_h') }})</small></label>
-                    <div class="text-success"><i class="fa fa-check"></i> {{ $t('install.always') }}</div>
+                <h5><i class="fa fa-sliders"></i> {{ $t('install.setup') }}
+                    <i class="fa fa-info-circle text-info" style="cursor: help" title="{{ strip_tags($t('install.explain')) }}"></i></h5>
+                <div class="ip-row">
+                    <span class="ip-lab">{{ $t('install.deadline') }}</span>
+                    <span style="white-space: nowrap"><input type="number" name="install_deadline" min="1" max="365" value="{{ $settings['install_deadline'] }}" class="form-control input-sm" style="width: 75px; display: inline-block" onchange="this.form.submit()"> {{ $t('install.days') }}</span>
+                    <span class="ip-desc"><i class="fa fa-check text-success"></i> {{ $t('install.opt_new') }}: {{ $t('install.always') }}</span>
                 </div>
                 @foreach(['install_service' => 'service', 'install_no_netbox' => 'no_netbox'] as $key => $lab)
-                    <div class="ip-opt">
-                        <label>{{ $t('install.opt_'.$lab) }} <small class="text-muted">({{ $t('install.opt_'.$lab.'_h') }})</small></label>
-                        <div class="ip-seg">
+                    <div class="ip-row">
+                        <span class="ip-lab" title="{{ $t('install.opt_'.$lab.'_h') }}">{{ $t('install.opt_'.$lab) }}</span>
+                        <span class="ip-seg">
                             @foreach(['case' => 'fa-eye', 'info' => 'fa-list'] as $val => $ic)
                                 <label class="{{ $settings[$key] === $val ? 'on' : '' }}">
                                     <input type="radio" name="{{ $key }}" value="{{ $val }}" @checked($settings[$key] === $val) onchange="this.form.submit()">
                                     <i class="fa {{ $ic }}"></i> {{ $t('install.o_'.$val) }}
                                 </label>
                             @endforeach
-                        </div>
-                        <div class="ip-desc">{{ $settings[$key] === 'case' ? $t('install.o_case_'.$lab) : $t('install.o_info_h') }}</div>
+                        </span>
+                        <span class="ip-desc">{{ $settings[$key] === 'case' ? $t('install.o_case_'.$lab) : $t('install.o_info_h') }}</span>
                     </div>
                 @endforeach
             </form>
