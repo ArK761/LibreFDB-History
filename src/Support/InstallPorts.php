@@ -130,6 +130,16 @@ class InstallPorts
             }
         }
 
+        // 2a) NetBox record of a case disappeared (tenant deleted / MAC removed) -> step 3 is not done any more
+        foreach ($db->table('install_cases')->whereNotNull('netbox_at')->where('seen_at', '>=', $now->copy()->subDays(90))->get() as $c) {
+            if (! $db->table('netbox_macs')->where('mac_address', $c->mac_address)->whereNull('valid_to')->whereNull('deleted_at')->exists()) {
+                $prev = $db->table('netbox_macs')->where('mac_address', $c->mac_address)->orderByDesc('last_seen')->first(['name', 'deleted_at', 'mac_removed', 'last_seen']);
+                $db->table('install_cases')->where('id', $c->id)->update(['netbox_at' => null, 'netbox_name' => null, 'netbox_url' => null,
+                    'nb_before' => mb_substr(($prev->name ?? $c->netbox_name).' ('.(($prev->mac_removed ?? false) ? T::get('install.nb_removed') : T::get('install.nb_deleted')).' '
+                        .Carbon::parse($prev->deleted_at ?? $prev->last_seen ?? $now)->format('d.m.Y').')', 0, 500)]);
+            }
+        }
+
         // 2) evaluate open cases (not finished yet, at most 1 year old)
         $ports = $db->table('install_ports')->get()->keyBy('id');
         $open = $db->table('install_cases')->where(fn ($w) => $w->whereNull('elsewhere_at')->orWhereNull('netbox_at'))

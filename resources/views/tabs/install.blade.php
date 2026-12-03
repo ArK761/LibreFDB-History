@@ -38,7 +38,13 @@
     .ip-setup h5 { margin: 0 0 6px; font-weight: bold; }
     .ip-explain { font-size: 12px; background: rgba(91,192,222,.12); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
     .ip-opt { margin-top: 8px; } .ip-opt label { display: block; margin-bottom: 3px; font-size: 13px; }
-    .ip-opt ul { margin: 3px 0 0; padding-left: 16px; }
+    .ip-seg { display: inline-flex; border: 1px solid #337ab7; border-radius: 6px; overflow: hidden; }
+    .ip-seg label { margin: 0 !important; padding: 5px 14px; cursor: pointer; font-weight: normal; color: #337ab7; display: inline-block !important; }
+    .ip-seg label + label { border-left: 1px solid #337ab7; }
+    .ip-seg label.on { background: #337ab7; color: #fff; }
+    .ip-seg input { display: none; }
+    .ip-desc { font-size: 12px; color: #777; margin-top: 4px; padding-left: 2px; }
+    .ip-opt + .ip-opt { border-top: 1px dashed rgba(0,0,0,.1); padding-top: 8px; }
     @media (max-width: 700px) { .ip-sum { grid-template-columns: repeat(2, 1fr); } }
 </style>
 
@@ -74,14 +80,15 @@
                 @foreach(['install_service' => 'service', 'install_no_netbox' => 'no_netbox'] as $key => $lab)
                     <div class="ip-opt">
                         <label>{{ $t('install.opt_'.$lab) }} <small class="text-muted">({{ $t('install.opt_'.$lab.'_h') }})</small></label>
-                        <select name="{{ $key }}" class="form-control input-sm" onchange="this.form.submit()" style="max-width: 300px">
-                            <option value="case" @selected($settings[$key] === 'case')>{{ $t('install.o_case') }}</option>
-                            <option value="info" @selected($settings[$key] === 'info')>{{ $t('install.o_info') }}</option>
-                        </select>
-                        <ul class="small text-muted">
-                            <li><strong>{{ $t('install.o_case') }}</strong>: {{ $t('install.o_case_'.$lab) }}</li>
-                            <li><strong>{{ $t('install.o_info') }}</strong>: {{ $t('install.o_info_h') }}</li>
-                        </ul>
+                        <div class="ip-seg">
+                            @foreach(['case' => 'fa-eye', 'info' => 'fa-list'] as $val => $ic)
+                                <label class="{{ $settings[$key] === $val ? 'on' : '' }}">
+                                    <input type="radio" name="{{ $key }}" value="{{ $val }}" @checked($settings[$key] === $val) onchange="this.form.submit()">
+                                    <i class="fa {{ $ic }}"></i> {{ $t('install.o_'.$val) }}
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="ip-desc">{{ $settings[$key] === 'case' ? $t('install.o_case_'.$lab) : $t('install.o_info_h') }}</div>
                     </div>
                 @endforeach
             </form>
@@ -100,7 +107,6 @@
                 </div>
             </form>
         </div>
-        <div class="panel-footer small text-muted">{{ $t('install.help') }}</div>
         <script>
             (function () {
                 var sw = document.getElementById('ip-switch'), rows = document.getElementById('ip-rows'), box = document.getElementById('ip-picker'),
