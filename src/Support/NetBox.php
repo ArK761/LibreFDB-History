@@ -205,7 +205,16 @@ class NetBox
         $db = DB::connection(P::DB_CONNECTION);
         $hits = []; // "object|id" => object
         $only = self::list('netbox_mac_fields');
-        $pairs = $db->table('netbox_macs')->whereNull('valid_to')->select('object', 'field')->distinct()->get();
+        // fields to search: where the index found MACs + every field whose NAME matches the MAC field setting on each
+        // configured endpoint (e.g. TenantMAC2 that nobody used yet) - one sample object per endpoint, cached for a day
+        $pairs = $db->table('netbox_macs')->whereNull('valid_to')->select('object', 'field')->distinct()->get()
+            ->map(fn ($p) => (object) ['object' => trim($p->object, '/'), 'field' => $p->field]);
+        foreach (self::list('netbox_endpoints') as $endpoint) {
+            foreach (self::macFieldsOf($endpoint, $only) as $f) {
+                $pairs->push((object) ['object' => trim($endpoint, '/'), 'field' => $f]);
+            }
+        }
+        $pairs = $pairs->unique(fn ($p) => $p->object.'|'.$p->field)->values();
         $errors = [];
         foreach (array_chunk($macs, 20) as $chunk) {
             foreach ($pairs as $p) {
@@ -248,6 +257,41 @@ class NetBox
         }
 
         return ['found' => count($hits), 'errors' => $errors] + self::refreshObjectList(array_values($hits));
+    }
+
+    /** Field names of an endpoint that match the MAC field setting ("cf: TenantMAC2", "mac_address" ...), cached 1 day. */
+    private static function macFieldsOf(string $endpoint, array $only): array
+    {
+        $key = 'librefdb-history.nb-macfields.'.md5($endpoint.'|'.implode(',', $only));
+        try {
+            if (($c = \Illuminate\Support\Facades\Cache::get($key)) !== null) {
+                return $c;
+            }
+        } catch (Throwable) {
+        }
+        $out = [];
+        try {
+            $o = self::get($endpoint, [['limit', 1], ['exclude', 'config_context']])['results'][0] ?? [];
+            $match = fn (string $k) => ! $only || array_filter($only, fn ($p) => stripos($k, $p) !== false);
+            foreach ($o as $k => $v) {
+                if (is_string($k) && $k !== 'custom_fields' && ! is_array($v) && $match($k)) {
+                    $out[] = $k;
+                }
+            }
+            foreach (($o['custom_fields'] ?? []) as $k => $v) {
+                if ($match((string) $k)) {
+                    $out[] = 'cf: '.$k;
+                }
+            }
+        } catch (Throwable) {
+            return [];
+        }
+        try {
+            \Illuminate\Support\Facades\Cache::put($key, $out, 86400);
+        } catch (Throwable) {
+        }
+
+        return $out;
     }
 
     /** Usual ways of writing a MAC: AA:BB:.., aa:bb:.., AA-BB-.., aa-bb-.., aabb.ccdd.eeff, AABBCCDDEEFF, aabbccddeeff */
@@ -322,6 +366,13 @@ class NetBox
         $result = [];
         if ($fresh) {
             self::refreshObjects($macs); // "refresh" button = current state straight from NetBox
+            // MACs not in the index yet: search NetBox BY MAC (custom fields etc., GET only) - found ones go into the index
+            $known = $db->table('netbox_macs')->whereIn('mac_address', $macs)->whereNull('valid_to')->whereNull('deleted_at')
+                ->distinct()->pluck('mac_address')->all();
+            if ($missing = array_values(array_diff($macs, $known))) {
+                self::searchByMac($missing);
+            }
+            $db->table('netbox_cache')->whereIn('mac_address', $macs)->delete();
         }
 
         if (! $fresh) {
