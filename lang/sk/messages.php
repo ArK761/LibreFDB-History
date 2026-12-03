@@ -496,6 +496,7 @@ return [
         'r_wait' => 'čaká na kontrolu',
     ],
     'install' => [
+        'add_title' => 'Pridať port na sledovanie',
         'o_info_h' => 'iba v zozname „PC na servise a známe MAC“, bez kontroly',
         'o_case_no_netbox' => 'musí odísť na svoje miesto a dostať sa do NetBoxu do lehoty, ráta sa do auditu',
         'o_case_service' => 'musí odísť na svoje miesto do lehoty, ráta sa do auditu',
@@ -524,7 +525,7 @@ return [
         'service_help' => 'MAC, ktoré sieť poznala už predtým – kde boli predtým a či sú v NetBoxe',
         'before' => 'Predtým v sieti',
         'last_there' => 'naposledy',
-        'pick_switch' => 'Switch – zobraz jeho porty a zaškrtni, ktoré sledovať',
+        'pick_switch' => 'Vyber switch, zobraz jeho porty a zaškrtni, ktoré sledovať.',
         'show_ports' => 'Zobraziť porty',
         'filter' => 'filter (port / popis)',
         'mark_sel' => 'Sledovať vybrané',

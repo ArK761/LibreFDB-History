@@ -56,10 +56,25 @@
 {{-- mark a port + deadline --}}
 @if($isAdmin)
     <div class="panel panel-default">
-        <div class="panel-body" style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end">
-            <div style="flex: 1; min-width: 320px">
-                <label class="small">{{ $t('install.pick_switch') }}</label><br>
-                <div class="input-group" style="width: 300px"><input id="ip-switch" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="RA_PAV02-SW01"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button><button type="button" class="btn btn-primary" id="ip-show"><i class="fa fa-list"></i> {{ $t('install.show_ports') }}</button></span></div>
+        <div class="panel-body" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+            <div style="flex: 1; min-width: 340px">
+                <h5 style="margin: 0 0 6px; font-weight: bold"><i class="fa fa-plus-circle"></i> {{ $t('install.add_title') }}</h5>
+                <div class="small text-muted" style="margin-bottom: 8px">{{ $t('install.pick_switch') }}</div>
+                <div class="input-group" style="width: 100%; max-width: 460px"><input id="ip-switch" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="RA_PAV02-SW01"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button><button type="button" class="btn btn-primary" id="ip-show"><i class="fa fa-list"></i> {{ $t('install.show_ports') }}</button></span></div>
+        <div id="ip-picker" style="display: none; margin-top: 12px">
+                <form method="post" action="{{ $base }}">
+                    @csrf
+                    <input type="hidden" name="action" value="install_mark"><input type="hidden" name="dev" id="ip-dev">
+                    <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px">
+                        <strong id="ip-title"></strong>
+                        <input id="ip-filter" class="form-control input-sm" style="width: 220px" placeholder="{{ $t('install.filter') }}">
+                        <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-plus"></i> {{ $t('install.mark_sel') }}</button>
+                    </div>
+                    <div style="max-height: 360px; overflow: auto; border: 1px solid rgba(0,0,0,.1); border-radius: 4px">
+                        <table class="table table-condensed table-hover" style="margin: 0"><thead><tr><th style="width: 30px"><input type="checkbox" id="ip-all"></th><th>{{ $t('col.port') }}</th><th>{{ $t('install.alias') }}</th><th class="text-right">MAC</th><th></th></tr></thead><tbody id="ip-rows"></tbody></table>
+                    </div>
+                </form>
+            </div>
             </div>
             <form method="post" action="{{ $base }}" class="ip-setup">
                 @csrf
@@ -91,20 +106,6 @@
                         <div class="ip-desc">{{ $settings[$key] === 'case' ? $t('install.o_case_'.$lab) : $t('install.o_info_h') }}</div>
                     </div>
                 @endforeach
-            </form>
-        </div>
-        <div id="ip-picker" style="display: none; padding: 0 15px 12px">
-            <form method="post" action="{{ $base }}">
-                @csrf
-                <input type="hidden" name="action" value="install_mark"><input type="hidden" name="dev" id="ip-dev">
-                <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px">
-                    <strong id="ip-title"></strong>
-                    <input id="ip-filter" class="form-control input-sm" style="width: 220px" placeholder="{{ $t('install.filter') }}">
-                    <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-plus"></i> {{ $t('install.mark_sel') }}</button>
-                </div>
-                <div style="max-height: 360px; overflow: auto; border: 1px solid rgba(0,0,0,.1); border-radius: 4px">
-                    <table class="table table-condensed table-hover" style="margin: 0"><thead><tr><th style="width: 30px"><input type="checkbox" id="ip-all"></th><th>{{ $t('col.port') }}</th><th>{{ $t('install.alias') }}</th><th class="text-right">MAC</th><th></th></tr></thead><tbody id="ip-rows"></tbody></table>
-                </div>
             </form>
         </div>
         <script>

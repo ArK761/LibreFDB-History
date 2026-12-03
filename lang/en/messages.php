@@ -496,6 +496,7 @@ return [
         'r_wait' => 'waiting for a check',
     ],
     'install' => [
+        'add_title' => 'Add a port to watch',
         'o_info_h' => 'only in the list “PCs in for repair and known MACs”, no check',
         'o_case_no_netbox' => 'must go to its place and get into NetBox within the deadline, counted in the audit',
         'o_case_service' => 'must go back to its place within the deadline, counted in the audit',
@@ -524,7 +525,7 @@ return [
         'service_help' => 'MACs the network knew before – where they were and whether they are in NetBox',
         'before' => 'Before in the network',
         'last_there' => 'last',
-        'pick_switch' => 'Switch – show its ports and tick the ones to watch',
+        'pick_switch' => 'Choose a switch, show its ports and tick the ones to watch.',
         'show_ports' => 'Show ports',
         'filter' => 'filter (port / description)',
         'mark_sel' => 'Watch selected',
