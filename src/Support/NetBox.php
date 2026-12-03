@@ -206,18 +206,23 @@ class NetBox
         $hits = []; // "object|id" => object
         $only = self::list('netbox_mac_fields');
         $pairs = $db->table('netbox_macs')->whereNull('valid_to')->select('object', 'field')->distinct()->get();
-        foreach (array_chunk($macs, 25) as $chunk) {
+        $errors = [];
+        foreach (array_chunk($macs, 20) as $chunk) {
             foreach ($pairs as $p) {
                 if (str_starts_with($p->field, 'cf: ') && preg_match('/^[A-Za-z0-9_]+$/', $name = substr($p->field, 4))) {
-                    $param = 'cf_'.$name.'__ie';
+                    $param = 'cf_'.$name;
                 } elseif (preg_match('/^[A-Za-z0-9_]+$/', $p->field)) {
                     $param = $p->field; // top-level field, e.g. mac_address
                 } else {
                     continue; // nested field - no filter for it
                 }
+                // exact match (a case-insensitive "__ie" is not supported for custom fields by every NetBox),
+                // so every usual way of writing a MAC is sent - NetBox ORs repeated parameters
                 $query = [['limit', 100], ['exclude', 'config_context']];
                 foreach ($chunk as $m) {
-                    $query[] = [$param, self::colon($m)];
+                    foreach (self::variants($m) as $v) {
+                        $query[] = [$param, $v];
+                    }
                 }
                 try {
                     foreach (self::get($p->object, $query)['results'] ?? [] as $o) {
@@ -229,8 +234,8 @@ class NetBox
                             $hits[$p->object.'|'.$o['id']] = (object) ['object' => $p->object, 'object_id' => (int) $o['id']];
                         }
                     }
-                } catch (RuntimeException) {
-                    // this endpoint does not know the filter - skip
+                } catch (RuntimeException $e) {
+                    $errors[$p->object.' '.$param] = mb_substr($e->getMessage(), 0, 150); // reported in the quick check log
                 }
             }
             if (PluginSettings::get('netbox_interfaces')) {
@@ -242,7 +247,18 @@ class NetBox
             }
         }
 
-        return ['found' => count($hits)] + self::refreshObjectList(array_values($hits));
+        return ['found' => count($hits), 'errors' => $errors] + self::refreshObjectList(array_values($hits));
+    }
+
+    /** Usual ways of writing a MAC: AA:BB:.., aa:bb:.., AA-BB-.., aa-bb-.., aabb.ccdd.eeff, AABBCCDDEEFF, aabbccddeeff */
+    public static function variants(string $hex): array
+    {
+        $hex = strtolower($hex);
+        $c = implode(':', str_split($hex, 2));
+        $d = implode('-', str_split($hex, 2));
+        $dot = implode('.', str_split($hex, 4));
+
+        return array_values(array_unique([strtoupper($c), $c, strtoupper($d), $d, $dot, strtoupper($dot), $hex, strtoupper($hex)]));
     }
 
     /** Re-read the given NetBox objects by ID (GET only) and write only the changes into the index. */

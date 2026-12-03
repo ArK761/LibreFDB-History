@@ -40,6 +40,7 @@ class NetboxWatchCommand extends Command
         try {
             $db = DB::connection(P::DB_CONNECTION);
             $run = Carbon::now();
+            $searchError = null;
             $events = []; // per-MAC log of this check
             // watching with an end time: finished ones are dropped
             $db->table('netbox_watch')->whereNotNull('until')->where('until', '<', $run)->delete();
@@ -80,6 +81,7 @@ class NetboxWatchCommand extends Command
             if ($new) {
                 $r = NetBox::searchByMac($new);
                 $stats['found'] = $r['found'];
+                $searchError = $r['errors'] ? implode('; ', array_map(fn ($k, $v) => "$k: $v", array_keys($r['errors']), $r['errors'])) : null;
                 $stats['added'] += $r['added'];
                 foreach ($db->table('netbox_macs')->whereIn('mac_address', $new)->whereNull('valid_to')->whereNull('deleted_at')
                     ->get(['object', 'object_id', 'mac_address']) as $o) {
@@ -99,7 +101,7 @@ class NetboxWatchCommand extends Command
                 }
             }
             $db->table('netbox_watch_log')->insert(['at' => $run, 'by_id' => count($macs), 'by_mac' => count($new),
-                'found' => $stats['found'], 'changed' => $stats['changed']]);
+                'found' => $stats['found'], 'changed' => $stats['changed'], 'error' => isset($searchError) ? mb_substr($searchError, 0, 300) : null]);
             $db->table('netbox_watch_log')->where('at', '<', Carbon::now()->subDays(30))->delete();
             foreach (array_chunk($events, 500) as $chunk) {
                 $db->table('netbox_watch_events')->insert($chunk);
