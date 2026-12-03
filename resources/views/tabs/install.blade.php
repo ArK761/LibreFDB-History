@@ -34,6 +34,11 @@
     .ip-step { border-radius: 10px; padding: 1px 7px; background: rgba(0,0,0,.07); color: #999; }
     .ip-step.ok { background: #dff0d8; color: #3c763d; } .ip-step.bad { background: #f2dede; color: #a94442; }
     .ip-line { width: 12px; height: 2px; background: rgba(0,0,0,.15); }
+    .ip-setup { margin-left: auto; width: 440px; max-width: 100%; border: 1px solid rgba(0,0,0,.1); border-radius: 8px; padding: 10px 14px; }
+    .ip-setup h5 { margin: 0 0 6px; font-weight: bold; }
+    .ip-explain { font-size: 12px; background: rgba(91,192,222,.12); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+    .ip-opt { margin-top: 8px; } .ip-opt label { display: block; margin-bottom: 3px; font-size: 13px; }
+    .ip-opt ul { margin: 3px 0 0; padding-left: 16px; }
     @media (max-width: 700px) { .ip-sum { grid-template-columns: repeat(2, 1fr); } }
 </style>
 
@@ -50,20 +55,34 @@
                 <label class="small">{{ $t('install.pick_switch') }}</label><br>
                 <div class="input-group" style="width: 300px"><input id="ip-switch" class="form-control librefdb-suggest" data-suggest="switch" autocomplete="off" placeholder="RA_PAV02-SW01"><span class="input-group-btn"><button type="button" class="btn btn-default librefdb-open" tabindex="-1"><i class="fa fa-caret-down"></i></button><button type="button" class="btn btn-primary" id="ip-show"><i class="fa fa-list"></i> {{ $t('install.show_ports') }}</button></span></div>
             </div>
-            <form method="post" action="{{ $base }}" class="form-inline" style="margin-left: auto">
+            <form method="post" action="{{ $base }}" class="ip-setup">
                 @csrf
                 <input type="hidden" name="action" value="install_deadline">
-                <label class="small">{{ $t('install.deadline') }}</label><br>
-                <div class="input-group" style="width: 170px">
-                    <input type="number" name="install_deadline" min="1" max="365" value="{{ $settings['install_deadline'] }}" class="form-control" onchange="this.form.submit()">
-                    <span class="input-group-addon">{{ $t('install.days') }}</span>
+                <h5><i class="fa fa-sliders"></i> {{ $t('install.setup') }}</h5>
+                <div class="ip-explain"><i class="fa fa-info-circle"></i> {!! $t('install.explain') !!}</div>
+                <div class="ip-opt">
+                    <label>{{ $t('install.deadline') }}</label>
+                    <div class="input-group" style="width: 150px">
+                        <input type="number" name="install_deadline" min="1" max="365" value="{{ $settings['install_deadline'] }}" class="form-control input-sm" onchange="this.form.submit()">
+                        <span class="input-group-addon">{{ $t('install.days') }}</span>
+                    </div>
                 </div>
-                @foreach(['install_service' => 'opt_service', 'install_no_netbox' => 'opt_no_netbox'] as $key => $lab)
-                    <label class="small" style="margin-top: 6px">{{ $t('install.'.$lab) }}</label><br>
-                    <select name="{{ $key }}" class="form-control" onchange="this.form.submit()" style="width: 260px">
-                        <option value="case" @selected($settings[$key] === 'case')>{{ $t('install.o_case') }}</option>
-                        <option value="info" @selected($settings[$key] === 'info')>{{ $t('install.o_info') }}</option>
-                    </select>
+                <div class="ip-opt">
+                    <label>{{ $t('install.opt_new') }} <small class="text-muted">({{ $t('install.opt_new_h') }})</small></label>
+                    <div class="text-success"><i class="fa fa-check"></i> {{ $t('install.always') }}</div>
+                </div>
+                @foreach(['install_service' => 'service', 'install_no_netbox' => 'no_netbox'] as $key => $lab)
+                    <div class="ip-opt">
+                        <label>{{ $t('install.opt_'.$lab) }} <small class="text-muted">({{ $t('install.opt_'.$lab.'_h') }})</small></label>
+                        <select name="{{ $key }}" class="form-control input-sm" onchange="this.form.submit()" style="max-width: 300px">
+                            <option value="case" @selected($settings[$key] === 'case')>{{ $t('install.o_case') }}</option>
+                            <option value="info" @selected($settings[$key] === 'info')>{{ $t('install.o_info') }}</option>
+                        </select>
+                        <ul class="small text-muted">
+                            <li><strong>{{ $t('install.o_case') }}</strong>: {{ $t('install.o_case_'.$lab) }}</li>
+                            <li><strong>{{ $t('install.o_info') }}</strong>: {{ $t('install.o_info_h') }}</li>
+                        </ul>
+                    </div>
                 @endforeach
             </form>
         </div>
