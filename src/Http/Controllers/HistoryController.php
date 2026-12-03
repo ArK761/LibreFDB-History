@@ -302,7 +302,7 @@ class HistoryController extends Controller
             return $back->with('librefdb_status', 'install_unmarked');
         }
         if ($tab === 'install' && $request->input('action') === 'install_deadline') {
-            PluginSettings::save(['install_deadline' => (string) $request->input('install_deadline')]);
+            PluginSettings::save($request->only(['install_deadline', 'install_netbox_every']));
 
             return $back;
         }
@@ -804,7 +804,7 @@ class HistoryController extends Controller
     /** Tab "Installation ports": watched + previously watched ports, detail of one (or all) with cases of the period. */
     private function installData(Request $request): array
     {
-        $out = ['iPorts' => [], 'iSel' => null, 'iCases' => [], 'iSum' => null, 'iDays' => [], 'iRange' => self::installRange($request),
+        $out = ['iPorts' => [], 'iSel' => null, 'iCases' => [], 'iService' => [], 'iSum' => null, 'iDays' => [], 'iRange' => self::installRange($request),
             'iError' => session('librefdb_install_error'), 'dbError' => null];
         try {
             $db = DB::connection(P::DB_CONNECTION);
@@ -858,6 +858,28 @@ class HistoryController extends Controller
                 $out['iCases'] = $list->all();
                 $out['iSum'] = $sum;
                 $out['iDays'] = $days;
+                // serviced PCs (known before AND in NetBox) - not counted, information only
+                $service = [];
+                foreach ($periods->whereIn('id', $ids) as $p) {
+                    $from = max($p->marked_from, $r['a']->toDateTimeString());
+                    $to = min($p->marked_to ?? $now->toDateTimeString(), $r['b']->toDateTimeString());
+                    if ($from > $to) {
+                        continue;
+                    }
+                    foreach ($db->table('fdb_entries AS e')->where('e.librenms_device_id', $p->librenms_device_id)->where('e.port_key', $p->port_key)
+                        ->whereBetween('e.first_seen', [$from, $to])
+                        ->whereExists(fn ($q) => $q->selectRaw('1')->from('fdb_entries AS o')->whereColumn('o.mac_address', 'e.mac_address')->whereColumn('o.first_seen', '<', 'e.first_seen'))
+                        ->whereExists(fn ($q) => $q->selectRaw('1')->from('netbox_macs AS n')->whereColumn('n.mac_address', 'e.mac_address')->whereNull('n.valid_to')->whereNull('n.deleted_at'))
+                        ->get(['e.mac_address', 'e.vendor', 'e.first_seen']) as $e) {
+                        $prev = $db->table('fdb_entries')->where('mac_address', $e->mac_address)->where('first_seen', '<', $e->first_seen)->orderByDesc('last_seen')->first();
+                        $nb = $db->table('netbox_macs')->where('mac_address', $e->mac_address)->whereNull('valid_to')->whereNull('deleted_at')->first(['name', 'url']);
+                        $service[] = (object) ['mac_address' => $e->mac_address, 'vendor' => $e->vendor, 'seen_at' => $e->first_seen, 'port_label' => $p->switch_name.' · '.$p->port_name,
+                            'before' => $prev ? ($prev->device_display ?: ($prev->device_sysname ?: $prev->device_hostname)).' · '.$prev->port_ifname.($prev->port_ifalias ? ' · '.$prev->port_ifalias : '') : '',
+                            'before_at' => $prev->last_seen ?? null, 'nb' => $nb->name ?? null, 'nb_url' => $nb->url ?? null];
+                    }
+                }
+                usort($service, fn ($x, $y) => strcmp($y->seen_at, $x->seen_at));
+                $out['iService'] = $service;
             }
         } catch (Throwable $e) {
             $out['dbError'] = $e->getMessage();

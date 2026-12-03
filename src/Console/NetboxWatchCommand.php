@@ -27,6 +27,11 @@ class NetboxWatchCommand extends Command
     public function handle(): int
     {
         Schema::ensureUpToDate();
+        try { // installation ports: NetBox check of open cases (own interval)
+            \ArK761\LibreFdbHistory\Support\InstallPorts::netboxCheck();
+        } catch (Throwable $e) {
+            $this->error('Installation ports: '.$e->getMessage());
+        }
         $every = PluginSettings::watchEvery('id');
         $everyMac = PluginSettings::watchEvery('mac');
         if (($every <= 0 && $everyMac <= 0) || ! NetBox::enabled()) {
@@ -124,18 +129,13 @@ class NetboxWatchCommand extends Command
         }
     }
 
-    /** "Name: A → B; Site: X → Y; …" between two stored states of a NetBox object. */
+    /** "Name: A → B; Site: X → Y" - only the real changes (name, MAC field, fields chosen in the settings). */
     public static function changes(object $old, object $new): ?string
     {
+        $labels = \ArK761\LibreFdbHistory\Support\T::fields() + ['name' => 'Name', 'field' => 'MAC field', 'tenant' => 'Tenant', 'site' => 'Site', 'role' => 'Role', 'type' => 'Type', 'status' => 'Status'];
         $out = [];
-        foreach (['name' => 'Name', 'tenant' => 'Tenant', 'site' => 'Site', 'role' => 'Role', 'type' => 'Type', 'status' => 'Status', 'field' => 'Field'] as $k => $label) {
-            if ((string) ($old->{$k} ?? '') !== (string) ($new->{$k} ?? '')) {
-                $out[] = $label.': '.(($old->{$k} ?? '') === '' ? '—' : $old->{$k}).' → '.(($new->{$k} ?? '') === '' ? '—' : $new->{$k});
-            }
-        }
-        $labels = \ArK761\LibreFdbHistory\Support\T::fields();
-        foreach (NetBox::detailChanges(json_decode((string) $old->details, true) ?: [], json_decode((string) $new->details, true) ?: []) as $k => [$f, $t]) {
-            $out[] = ($labels[$k] ?? $k).': '.($f === null || $f === '' ? '—' : $f).' → '.($t === null || $t === '' ? '—' : $t);
+        foreach (NetBox::realChanges($old, $new) as [$k, $f, $t]) {
+            $out[] = ($labels[$k] ?? (str_starts_with($k, 'cf: ') ? substr($k, 4) : $k)).': '.($f === '' ? '—' : $f).' → '.($t === '' ? '—' : $t);
         }
 
         return $out ? mb_substr(implode('; ', $out), 0, 500) : null;

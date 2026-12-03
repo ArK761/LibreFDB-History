@@ -337,13 +337,8 @@ class NetBox
             for ($i = count($list) - 2; $i >= 0; $i--) {
                 $old = $list[$i];
                 $new = $list[$i + 1];
-                $changes = [];
-                foreach (['name', 'tenant', 'site', 'role', 'type', 'status', 'field'] as $attr) {
-                    if ((string) $old->{$attr} !== (string) $new->{$attr}) {
-                        $changes[] = ['what' => $attr, 'from' => $old->{$attr}, 'to' => $new->{$attr}];
-                    }
-                }
-                foreach (self::detailChanges(json_decode((string) $old->details, true) ?: [], json_decode((string) $new->details, true) ?: []) as $k => [$f, $t]) {
+                $changes = []; // only real changes: name, MAC field, fields chosen in the settings
+                foreach (self::realChanges($old, $new) as [$k, $f, $t]) {
                     $changes[] = ['what' => $k, 'from' => $f, 'to' => $t];
                 }
                 if (! $changes) {
@@ -494,24 +489,19 @@ class NetBox
                     $stats['added']++;
                     continue;
                 }
-                $changed = false;
-                $onlyNewKeys = false;
-                foreach (self::STATE as $attr) {
-                    if ($attr === 'details') {
-                        $a = json_decode((string) $old->details, true) ?: [];
-                        $b = json_decode((string) $state['details'], true) ?: [];
-                        if (self::detailChanges($a, $b)) {
-                            $changed = true;
-                        } elseif ($a != $b) {
-                            $onlyNewKeys = true; // new keys / format of an older version / timestamps -> refresh, no history
+                // history only for a REAL change: name, the MAC field, or a field chosen in the settings;
+                // everything else (e.g. a date a script writes every day, counters) is refreshed in place
+                $changed = (bool) self::realChanges($old, $state);
+                if (! $changed) {
+                    $diff = [];
+                    foreach (self::STATE as $attr) {
+                        if ((string) $old->{$attr} !== (string) $state[$attr]) {
+                            $diff[$attr] = $state[$attr];
                         }
-                    } else {
-                        $changed = $changed || (string) $old->{$attr} !== (string) $state[$attr];
                     }
-                }
-                if (! $changed && ($onlyNewKeys || (string) $old->details !== (string) $state['details'])) {
-                    // new keys or only created/last_updated changed: refresh the stored values, no history
-                    $db->table('netbox_macs')->where('id', $old->id)->update(['details' => $state['details']]);
+                    if ($diff) {
+                        $db->table('netbox_macs')->where('id', $old->id)->update($diff);
+                    }
                 }
                 if ($changed) {
                     // keep the old name/tenant/... as history
@@ -764,6 +754,48 @@ class NetBox
         foreach ($old as $k => $v) { // removed values
             if (! array_key_exists($k, $new) && ! in_array($k, self::VOLATILE, true) && self::norm($v) !== '') {
                 $out[$k] = [self::norm($v), ''];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Fields chosen in the settings for an object ("dcim/devices|site" = that object only, plain "tenant" = every object). */
+    public static function tracked(string $object): array
+    {
+        $out = [];
+        foreach (self::list('netbox_columns') as $k) {
+            $p = explode('|', $k, 2);
+            if (count($p) === 2) {
+                if (trim($p[0], '/') === trim($object, '/')) {
+                    $out[] = $p[1];
+                }
+            } else {
+                $out[] = $k;
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * REAL changes between two states of a NetBox object (history / "changed"): the name, the field with the MAC
+     * and the fields chosen in the settings - nothing else. [[key, from, to], ...]
+     */
+    public static function realChanges(object|array $old, object|array $new): array
+    {
+        $o = (object) $old;
+        $n = (object) $new;
+        $cols = ['tenant', 'site', 'role', 'type', 'status'];
+        $od = json_decode((string) ($o->details ?? ''), true) ?: [];
+        $nd = json_decode((string) ($n->details ?? ''), true) ?: [];
+        $out = [];
+        foreach (array_merge(['name', 'field'], self::tracked((string) ($n->object ?? $o->object ?? ''))) as $k) {
+            [$a, $b] = in_array($k, ['name', 'field'], true) || in_array($k, $cols, true)
+                ? [(string) ($o->{$k} ?? ''), (string) ($n->{$k} ?? '')]
+                : [self::norm($od[$k] ?? ''), self::norm($nd[$k] ?? '')];
+            if ($a !== $b && ! in_array($k, self::VOLATILE, true)) {
+                $out[] = [$k, $a, $b];
             }
         }
 

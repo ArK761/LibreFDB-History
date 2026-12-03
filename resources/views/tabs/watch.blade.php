@@ -42,18 +42,27 @@
 <div id="librefdb-results">
 @if($dbError)<div class="alert alert-danger">{{ $dbError }}</div>@endif
 
+@php
+    $uLabel = fn ($pre) => match ((string) $settings[$pre.'until']) {
+        'cycles' => (int) $settings[$pre.'cycles'].' × '.max(5, (int) $settings['netbox_refresh']).' min',
+        'eod' => $t('netbox.u_eod'),
+        'refresh' => $t('netbox.cy_refresh', ['min' => max(5, (int) $settings['netbox_refresh'])]),
+        default => $t('netbox.u_h', ['h' => $settings[$pre.'until']]),
+    };
+@endphp
 <p>
-    @if($every > 0)
-        <i class="fa fa-eye"></i> {{ $t('netbox.watch_every', ['min' => $every]) }}
-        @if((int) $settings['netbox_watch_mac']) · {{ $t('netbox.watch_mac_on') }} @if($settings['netbox_watch_mac_skip'] !== '')({{ $t('netbox.watch_mac_skip') }} {{ $settings['netbox_watch_mac_skip'] }})@endif @endif
-    @else
-        <span class="text-warning"><i class="fa fa-pause"></i> {{ $t('watch.off') }}</span>
-        @if($isAdmin)<a href="{{ url('plugin/librefdb-history') }}?tab=settings">{{ $t('tab.settings') }}</a>@endif
-    @endif
+    <i class="fa fa-check-circle text-success"></i> <strong>{{ $t('netbox.known') }}:</strong>
+    @if((int) $settings['netbox_watch'] > 0){{ $t('netbox.watch_every', ['min' => $settings['netbox_watch']]) }}, {{ $uLabel('netbox_watch_') }}@else<span class="text-muted">{{ $t('netbox.watch_off') }}</span>@endif
+    &nbsp;·&nbsp; <i class="fa fa-question-circle text-warning"></i> <strong>{{ $t('netbox.unknown') }}:</strong>
+    @if((int) $settings['netbox_watch_mac']){{ $t('netbox.watch_every', ['min' => $settings['netbox_watch_mac_every']]) }}, {{ $uLabel('netbox_watch_mac_') }}@if($settings['netbox_watch_mac_skip'] !== '') ({{ $t('netbox.watch_mac_skip') }} {{ $settings['netbox_watch_mac_skip'] }})@endif
+    @else<span class="text-muted">{{ $t('netbox.watch_off') }}</span>@endif
+    @if($isAdmin) <a href="{{ url('plugin/librefdb-history') }}?tab=settings" title="{{ $t('tab.settings') }}"><i class="fa fa-cog"></i></a>@endif
     @if($nbState)
-        @if($nbState['running']) · <span class="text-info"><i class="fa fa-refresh fa-spin"></i> {{ $t('netbox.st_running') }}</span>@endif
-        @if($nbState['checked']) · {{ $t('netbox.watch_last') }} {{ $nbState['checked'] }}@endif
-        @if($nbState['index']) · NetBox index {{ $nbState['index'] }}@if($nbState['next']), {{ $t('netbox.st_next') }} ~{{ $nbState['next'] }}@endif @endif
+        <br><span class="text-muted">
+        @if($nbState['running'])<span class="text-info"><i class="fa fa-refresh fa-spin"></i> {{ $t('netbox.st_running') }}</span> · @endif
+        @if($nbState['checked']){{ $t('netbox.watch_last') }} {{ $nbState['checked'] }} · @endif
+        @if($nbState['index'])NetBox index {{ $nbState['index'] }}@if($nbState['next']), {{ $t('netbox.st_next') }} ~{{ $nbState['next'] }}@endif @endif
+        </span>
     @endif
 </p>
 

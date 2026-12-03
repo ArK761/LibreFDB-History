@@ -24,7 +24,8 @@ class PluginSettings
         'skip_own_macs' => 1,                // 1 = ignore MACs of the switches' own ports (LibreNMS ports.ifPhysAddress)
         'offline_after' => 20,
         'skip_port_alias' => '',             // keywords, one per line: MAC on a port whose description contains one = ignored + deleted
-        'install_deadline' => 3,             // installation ports: days for a new MAC to show up elsewhere and in NetBox
+        'install_deadline' => 3,
+        'install_netbox_every' => 15,        // installation cases: NetBox check every N minutes (0 = only with the full NetBox refresh)             // installation ports: days for a new MAC to show up elsewhere and in NetBox
         // NetBox (read only)
         'netbox_url' => '',                  // e.g. https://netbox.example.com
         'netbox_token' => '',                // read-only API token (never shown in full)
@@ -60,6 +61,7 @@ class PluginSettings
         'netbox_vlans' => [0, 1],
         'netbox_watch' => [0, 1, 2, 5, 10, 15, 30, 60],
         'netbox_watch_mac' => [0, 1],
+        'install_netbox_every' => [0, 5, 10, 15, 30, 60],
         'netbox_watch_until' => ['refresh', 'cycles'],
         'netbox_watch_mac_every' => [1, 2, 5, 10, 15, 30, 60],
         'netbox_watch_mac_until' => ['refresh', 'cycles', '1', '4', '8', 'eod'],

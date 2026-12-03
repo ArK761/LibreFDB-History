@@ -42,19 +42,29 @@
     <tbody>
     @forelse($iCases as $c)
         <tr>
-            <td><span class="chip {{ $c->status }}">{{ $st[$c->status] }}</span></td>
+            <td><span class="chip {{ $c->status }}">{{ $st[$c->status] }}</span><br><span class="muted">{{ ($c->reason ?? 'new') === 'new' ? $t('install.r_new') : $t('install.r_no_netbox') }}</span></td>
             <td>{{ $mac($c->mac_address) }}</td>
             @if(! $port)<td>{{ $c->port_label }}</td>@endif
             <td>{{ $c->vendor }}</td>
             <td>{{ $dt($c->seen_at) }}<br><span class="muted">{{ $t('install.deadline_short') }} {{ $dt($c->deadline) }}</span></td>
             <td>@if($c->elsewhere_at){{ $c->elsewhere_place }}<br><span class="muted">{{ $dt($c->elsewhere_at) }}@if($c->elsewhere_mac && $c->elsewhere_mac !== $c->mac_address) · {{ $t('install.via') }} {{ $mac($c->elsewhere_mac) }}@endif</span>@else — @endif</td>
-            <td>@if($c->netbox_at){{ $c->netbox_name }}<br><span class="muted">{{ $dt($c->netbox_at) }}</span>@else<span style="color: #a94442">{{ $t('netbox.not_in') }}</span>@endif</td>
+            <td>@if($c->netbox_at){{ $c->netbox_name }}<br><span class="muted">{{ $dt($c->netbox_at) }}</span>@else<span style="color: #a94442">{{ $t('netbox.not_in') }}</span><br><span class="muted">{{ ! empty($c->nb_before) ? $t('install.nb_before').': '.$c->nb_before : $t('install.nb_never') }}</span>@endif</td>
         </tr>
     @empty
         <tr><td colspan="7" class="muted">{{ $t('install.no_cases') }}</td></tr>
     @endforelse
     </tbody>
 </table>
+@if($iService)
+    <h3 style="font-size: 11pt; margin: 14px 0 4px">{{ $t('install.service') }} ({{ count($iService) }})</h3>
+    <div class="muted" style="margin-bottom: 4px">{{ $t('install.service_help') }}</div>
+    <table class="list"><thead><tr><th>MAC</th>@if(! $port)<th>{{ $t('col.port') }}</th>@endif<th>{{ $t('col.vendor') }}</th><th>{{ $t('install.on_port') }}</th><th>{{ $t('install.before') }}</th><th>NetBox</th></tr></thead><tbody>
+    @foreach($iService as $c)
+        <tr><td>{{ $mac($c->mac_address) }}</td>@if(! $port)<td>{{ $c->port_label }}</td>@endif<td>{{ $c->vendor }}</td><td>{{ $dt($c->seen_at) }}</td>
+            <td>{{ $c->before }}@if($c->before_at)<br><span class="muted">{{ $t('install.last_there') }} {{ $dt($c->before_at) }}</span>@endif</td><td>{{ $c->nb }}</td></tr>
+    @endforeach
+    </tbody></table>
+@endif
 <table class="sign"><tr><td>{{ $t('install.sign_made') }}</td><td>{{ $t('install.sign_checked') }}</td></tr></table>
 <div class="foot">LibreFDB-History {{ $version }} · {{ $generated }}</div>
 </body></html>
