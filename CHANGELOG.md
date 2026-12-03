@@ -217,3 +217,4 @@
 - 0.0.125 Installation ports: options as two buttons (watch / only record) with the description of the chosen one only, duplicate help text removed; if the NetBox record of a case disappears later (tenant deleted / MAC removed), step ③ goes back to "not in NetBox" with "before in NetBox: … (deleted date)" and the case becomes a problem again (cases of the last 90 days, checked with every synchronization).
 - 0.0.126 Installation ports: layout fixed – "Add a port to watch" (switch + its port list) at the top left, "Watching settings" at the top right, both aligned to the top.
 - 0.0.127 Installation ports: settings compacted to three rows (deadline, PC in for repair, known MAC not in NetBox) next to the port picker – no empty half page.
+- 0.0.128 Circular view: the place tree is one time axis from top to bottom – places, ▲ switch / port moves, + VLAN changes, ✎ port description changes and ◆ NetBox changes in the order they happened.

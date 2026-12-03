@@ -129,32 +129,54 @@
                     tab.querySelectorAll('[data-row="' + x.dataset.row + '"]').forEach(function (r) { r.classList.add('librefdb-hl'); });
                 });
             });
-            // ---- the tree rows
+            // ---- the tree = ONE time axis from top to bottom: places, moves, VLAN changes, port renames, NetBox changes
             function row(html, cls, key) { var tr = document.createElement('tr'); if (cls) tr.className = cls; if (key) tr.dataset.row = key; tr.innerHTML = html; tab.appendChild(tr); return tr; }
             function when(ts) { return ts ? (idx < 0 ? dmy(ts) + ' ' : '') + hm(ts) : ''; }
             var IND = '<span style="display: inline-block; width: 18px"></span>';
-            groups.forEach(function (g, gi) {
-                if (gi > 0) row('<td class="text-muted">' + when(g.start) + '</td><td colspan="3" style="color: #337ab7">▲ ' + esc(T.moved_sw) + '</td>');
-                var sec = 0; g.ports.forEach(function (pg) { pg.vlans.forEach(function (pl) { sec += pl.sec || 0; }); });
-                row('<td class="text-muted">' + (gi === 0 ? when(g.start) : '') + '</td><td><span class="librefdb-legend" style="background:' + swColor[g.dev] + '"></span> <strong>' + esc(g.sw) + '</strong></td>'
-                    + '<td class="text-right"><strong>' + Math.round(g.pct * 10) / 10 + ' %</strong></td><td></td>', null, 'g' + gi);
-                g.ports.forEach(function (pg, pi) {
-                    if (pi > 0) row('<td class="text-muted">' + when(pg.start) + '</td><td colspan="3" style="color: #337ab7">' + IND + '▲ ' + esc(T.moved_port) + '</td>');
-                    var ren = ((C.portRen || {})[pg.pi] || []).filter(function (r) { return r[0] >= lo && r[0] < hi; });
-                    var alias = ren.length ? ren[0][2] : pg.alias; // description at the start of the shown time
-                    row('<td></td><td>' + IND + '└ port <strong>' + esc(pg.port) + '</strong>' + (alias ? ' <span class="text-muted">· ' + esc(alias) + '</span>' : '') + '</td><td></td><td></td>');
-                    ren.forEach(function (r) {
-                        row('<td class="text-muted">' + hm(r[0]) + '</td><td class="small text-muted">' + IND + IND + '✎ ' + esc(T.port_renamed) + ' → ' + esc(r[3] || r[5]) + '</td><td></td><td></td>');
-                    });
-                    pg.vlans.forEach(function (pl, vi) {
-                        var m = M[pl.i] || {}, last = vi === pg.vlans.length - 1;
-                        var name = (m.vname ? ' <span class="text-muted">· ' + esc(m.vname) + (m.vgroup ? ' · ' + esc(m.vgroup) : '') + '</span>' : '');
-                        var chg = vi > 0 ? ' <span style="color: #31b0d5">(+ ' + esc(T.vlan_change) + ' ' + hm(pl.start) + ')</span>' : '';
-                        row('<td class="text-muted">' + (vi > 0 ? hm(pl.start) : '') + '</td><td>' + IND + IND + (last ? '└' : '├') + ' <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + chg
-                            + ' <span class="small text-muted">' + hm(pl.start) + '–' + (pl.end && pl.end < hi - 60 ? hm(pl.end) : '…') + '</span></td>'
-                            + '<td class="text-right">' + pl.pct + ' %</td><td class="text-muted">' + pl.duration + '</td>', null, 'p' + pl.i);
-                    });
+            var gPct = {}, gIdx = {};
+            groups.forEach(function (g, gi) { gPct[g.dev] = (gPct[g.dev] || 0) + g.pct; if (!(g.dev in gIdx)) gIdx[g.dev] = gi; });
+            var ev = [];
+            v.places.forEach(function (pl) { ev.push({ts: pl.start || 0, k: 0, pl: pl}); });
+            var seenRen = {};
+            v.places.forEach(function (pl) {
+                var m = M[pl.i] || {};
+                ((C.portRen || {})[pl.i] || []).forEach(function (r) {
+                    var key = m.dev + '|' + m.pk + '|' + r[0];
+                    if (r[0] >= lo && r[0] < hi && !seenRen[key]) { seenRen[key] = 1; ev.push({ts: r[0], k: 1, r: r}); }
                 });
+            });
+            (C.nb || []).forEach(function (n) { if (n[0] >= lo && n[0] < hi) ev.push({ts: n[0], k: 2, n: n}); });
+            ev.sort(function (x, y) { return x.ts - y.ts || x.k - y.k; });
+            var curDev = null, curPk = null, curVlan = null;
+            ev.forEach(function (e) {
+                if (e.k === 0) {
+                    var pl = e.pl, m = M[pl.i] || {};
+                    var name = (m.vname ? ' <span class="text-muted">· ' + esc(m.vname) + (m.vgroup ? ' · ' + esc(m.vgroup) : '') + '</span>' : '');
+                    var span = ' <span class="small text-muted">' + hm(pl.start) + '–' + (pl.end && pl.end < hi - 60 ? hm(pl.end) : '…') + '</span>';
+                    if (m.dev !== curDev) {
+                        if (curDev !== null) row('<td class="text-muted">' + when(pl.start) + '</td><td colspan="3" style="color: #337ab7">▲ ' + esc(T.moved_sw) + '</td>');
+                        row('<td class="text-muted">' + (curDev === null ? when(pl.start) : '') + '</td><td><span class="librefdb-legend" style="background:' + swColor[m.dev] + '"></span> <strong>' + esc(m.sw) + '</strong></td>'
+                            + '<td class="text-right"><strong>' + Math.round((gPct[m.dev] || 0) * 10) / 10 + ' %</strong></td><td></td>', null, 'g' + gIdx[m.dev]);
+                        curPk = null;
+                    } else if (m.pk !== curPk) {
+                        row('<td class="text-muted">' + when(pl.start) + '</td><td colspan="3" style="color: #337ab7">' + IND + '▲ ' + esc(T.moved_port) + '</td>');
+                    }
+                    if (m.dev !== curDev || m.pk !== curPk) {
+                        var ren = ((C.portRen || {})[pl.i] || []).filter(function (r) { return r[0] >= lo && r[0] < hi; });
+                        var alias = ren.length ? ren[0][2] : m.alias; // description at the start of the shown time
+                        row('<td></td><td>' + IND + '└ port <strong>' + esc(m.port) + '</strong>' + (alias ? ' <span class="text-muted">· ' + esc(alias) + '</span>' : '') + '</td><td></td><td></td>');
+                        row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
+                            + '<td class="text-right">' + pl.pct + ' %</td><td class="text-muted">' + pl.duration + '</td>', null, 'p' + pl.i);
+                    } else { // same port, another VLAN
+                        row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span style="color: #31b0d5">+ ' + esc(T.vlan_change) + ' →</span> <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
+                            + '<td class="text-right">' + pl.pct + ' %</td><td class="text-muted">' + pl.duration + '</td>', null, 'p' + pl.i);
+                    }
+                    curDev = m.dev; curPk = m.pk; curVlan = m.vlan;
+                } else if (e.k === 1) {
+                    row('<td class="text-muted">' + hm(e.ts) + '</td><td class="small text-muted">' + IND + IND + '├ ✎ ' + esc(T.port_renamed) + ' → ' + esc(e.r[3] || e.r[5]) + '</td><td></td><td></td>');
+                } else {
+                    row('<td class="text-muted">' + hm(e.ts) + '</td><td class="small" style="color: #8e44ad">' + IND + IND + '├ ◆ ' + esc(e.n[2]) + '</td><td></td><td></td>');
+                }
             });
         }
         // time (server time zone) of a unix timestamp as HH:MM
