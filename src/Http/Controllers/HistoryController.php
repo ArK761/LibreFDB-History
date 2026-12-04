@@ -698,7 +698,7 @@ class HistoryController extends Controller
                 $placeFirst[$i] = $first;
                 $placeLast[$i] = $last;
                 $placePort[$i] = $e->librenms_port_id;
-                $placeMeta[$i] = ['sw' => $e->device_display ?: ($e->device_sysname ?: $e->device_hostname), 'dev' => (int) $e->librenms_device_id,
+                $placeMeta[$i] = ['sw' => $e->device_display ?: ($e->device_sysname ?: $e->device_hostname), 'dev' => (int) $e->librenms_device_id, 'pid' => (int) $e->librenms_port_id,
                     'port' => $e->port_ifname, 'pk' => (string) $e->port_key, 'alias' => (string) $e->port_ifalias, 'vlan' => $e->vlan ?: '—',
                     'vname' => (string) ($e->vlan_name ?? ''), 'vgroup' => (string) ($e->vlan_group ?? '')];
             }

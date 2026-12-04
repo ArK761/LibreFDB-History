@@ -91,6 +91,7 @@
                 tab.innerHTML = '<tr><td class="text-muted">' + T.none + '</td></tr>';
                 return;
             }
+            var PORTURL = {!! json_encode(url('device/_D_/port/_P_')) !!};
             // ---- tree: switch -> port (+ description, renames) -> VLAN, in the order things happened
             var lo = idx < 0 ? C.known[0] : C.days[days[idx]].ts, hi = idx < 0 ? C.known[1] : lo + 86400;
             var M = C.meta || {}, groups = [], swColor = {};
@@ -174,7 +175,7 @@
                     if (m.dev !== curDev || m.pk !== curPk) {
                         var ren = ((C.portRen || {})[pl.i] || []).filter(function (r) { return r[0] >= lo && r[0] < hi; });
                         var alias = ren.length ? ren[0][2] : m.alias; // description at the start of the shown time
-                        row('<td></td><td>' + IND + '└ port <strong>' + esc(m.port) + '</strong>' + (alias ? ' <span class="text-muted">· ' + esc(alias) + '</span>' : '') + '</td><td></td><td></td>');
+                        row('<td></td><td>' + IND + '└ port ' + (m.pid ? '<a href="' + PORTURL.replace('_D_', m.dev).replace('_P_', m.pid) + '" target="_blank" title="LibreNMS"><strong>' + esc(m.port) + '</strong> <i class="fa fa-external-link small"></i></a>' : '<strong>' + esc(m.port) + '</strong>') + (alias ? ' <span class="text-muted">· ' + esc(alias) + '</span>' : '') + '</td><td></td><td></td>');
                         row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
                             + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + durTxt + '</td>', null, 'p' + pl.i);
                     } else { // same port, another VLAN

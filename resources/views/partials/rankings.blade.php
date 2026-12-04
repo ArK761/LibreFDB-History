@@ -42,10 +42,9 @@
                     <label>{{ $t('rank.top') }}</label><br>
                     <div class="btn-group">
                         @foreach([10, 20, 50, 100] as $n)
-                            <button type="submit" name="top" value="{{ $n }}" class="btn btn-sm {{ $top === $n ? 'btn-primary' : 'btn-default' }}">Top {{ $n }}</button>
+                            <button type="button" onclick="this.form.elements.top.value={{ $n }}; this.form.submit()" class="btn btn-sm {{ $top === $n ? 'btn-primary' : 'btn-default' }}">Top {{ $n }}</button>
                         @endforeach
                     </div>
-                    <input type="hidden" name="top" value="{{ $top }}" disabled>
                 </div>
                 @if($rank === 'movers')
                     <div class="col-sm-2 form-group">
