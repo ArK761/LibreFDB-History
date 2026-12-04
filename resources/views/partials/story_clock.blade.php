@@ -91,7 +91,7 @@
                 tab.innerHTML = '<tr><td class="text-muted">' + T.none + '</td></tr>';
                 return;
             }
-            var PORTURL = {!! json_encode(url('device/_D_/port/_P_')) !!};
+            var PORTURL = {!! json_encode(url('device/device=_D_/tab=port/port=_P_').'/') !!};
             // ---- tree: switch -> port (+ description, renames) -> VLAN, in the order things happened
             var lo = idx < 0 ? C.known[0] : C.days[days[idx]].ts, hi = idx < 0 ? C.known[1] : lo + 86400;
             var M = C.meta || {}, groups = [], swColor = {};

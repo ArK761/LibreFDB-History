@@ -23,6 +23,9 @@
     .ip-tree { list-style: none; margin: 0; padding: 0 0 0 4px; } .ip-tree ul { list-style: none; margin: 0; padding-left: 22px; border-left: 1px dashed rgba(0,0,0,.25); }
     .ip-tree li { padding: 3px 0; } .ip-tree .leaf { padding-left: 6px; }
     .ip-filter { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 14px; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
+    .ip-chips4 { display: grid !important; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px !important; }
+    .ip-chips4 .ip-chip { padding: 1px 6px; font-size: 11px; white-space: nowrap; text-align: center; }
+    .ip-card h4 { padding-right: 120px; }
     .ip-chip.zero { background: rgba(0,0,0,.08); color: #999; }
     .ip-spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; margin-top: 6px; }
     .ip-spark span { flex: 1; background: #337ab7; opacity: .75; border-radius: 1px; min-height: 1px; }
@@ -170,13 +173,17 @@
                 <a href="{{ $link(['p' => $p['key'], 'per' => $r['per'], 'd' => $r['d']]) }}" style="color: inherit; text-decoration: none; display: block">
                     <h4><i class="fa {{ $active ? 'fa-dot-circle-o text-success' : 'fa-circle-o text-muted' }}"></i> {{ $p['switch'] }} · {{ $p['port'] }}</h4>
                     <div class="alias">{{ $p['alias'] }}</div>
-                    <div class="ip-chips">
+                    <div class="ip-chips ip-chips4">
                         @foreach(['red', 'late', 'wait', 'done'] as $st)
-                            <span class="ip-chip {{ $p['cnt'][$st] ? 'ip-'.$st : 'zero' }}" title="{{ $stLabel[$st] }}">{{ $p['cnt'][$st] }} {{ $stLabel[$st] }}</span>
+                            <span class="ip-chip {{ $p['cnt'][$st] ? 'ip-'.$st : 'zero' }}" title="{{ $stLabel[$st] }}"><b>{{ $p['cnt'][$st] }}</b> {{ $stLabel[$st] }}</span>
                         @endforeach
-                        @if($p['svc'])<span class="ip-chip ip-svc" title="{{ $t('install.service_help') }}">🔧 {{ $p['svc'] }} {{ $t('install.svc_chip') }}</span>@endif
-                        @if($p['info'])<span class="ip-chip ip-info" title="{{ $t('install.service_help') }}">ℹ {{ $p['info'] }} {{ $t('install.info_chip') }}</span>@endif
                     </div>
+                    @if($p['svc'] || $p['info'])
+                    <div class="ip-chips ip-chips2" style="margin-top: 0">
+                        @if($p['svc'])<span class="ip-chip ip-svc" title="{{ $t('install.service_help') }}">🔧 <b>{{ $p['svc'] }}</b> {{ $t('install.svc_chip') }}</span>@endif
+                        @if($p['info'])<span class="ip-chip ip-info" title="{{ $t('install.service_help') }}">ℹ <b>{{ $p['info'] }}</b> {{ $t('install.info_chip') }}</span>@endif
+                    </div>
+                    @endif
                     @if(array_sum($p['spark']) > 0)
                         <div class="ip-spark" title="{{ $t('install.spark') }}">@foreach($p['spark'] as $i => $v)<span title="{{ $p['days'][$i] }}: {{ $v }}" style="height: {{ round($v / $mx * 100) }}%"></span>@endforeach</div>
                     @else
@@ -184,7 +191,7 @@
                     @endif
                     <div class="ip-meta">{{ $t('install.watched') }}: @foreach($p['periods'] as [$f, $to]){{ $f }} – {{ $to ?? $t('install.today') }}@if(! $loop->last), @endif @endforeach</div>
                 </a>
-                @if($p['port_id'])<a href="{{ url('device/'.$p['dev'].'/port/'.$p['port_id']) }}" target="_blank" rel="noopener" class="text-muted" style="position: absolute; top: 10px; right: {{ $isAdmin && $active ? '104' : '12' }}px" title="{{ $t('install.lnms_port') }}"><i class="fa fa-external-link"></i></a>@endif
+                @if($p['port_id'])<a href="{{ url('device/device='.$p['dev'].'/tab=port/port='.$p['port_id']).'/' }}" target="_blank" rel="noopener" class="text-muted" style="position: absolute; top: 10px; right: {{ $isAdmin && $active ? '104' : '12' }}px" title="{{ $t('install.lnms_port') }}"><i class="fa fa-external-link"></i></a>@endif
                 @if($isAdmin && $active)
                     <form method="post" action="{{ $base }}" style="position: absolute; top: 6px; right: 10px" onsubmit="return confirm(@js($t('install.unmark_confirm')))">
                         @csrf<input type="hidden" name="action" value="install_unmark"><input type="hidden" name="dev" value="{{ $p['dev'] }}"><input type="hidden" name="pk" value="{{ $p['pk'] }}">
@@ -201,7 +208,7 @@
     <div class="panel panel-default" id="librefdb-results">
         <div class="panel-heading" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
             <strong style="font-size: 15px">{{ $iSel === 'all' ? $t('install.all_ports') : $iPorts[$iSel]['switch'].' · '.$iPorts[$iSel]['port'] }}</strong>
-            @if($iSel !== 'all' && $iPorts[$iSel]['port_id'])<a href="{{ url('device/'.$iPorts[$iSel]['dev'].'/port/'.$iPorts[$iSel]['port_id']) }}" target="_blank" rel="noopener" title="{{ $t('install.lnms_port') }}"><i class="fa fa-external-link"></i></a>@endif
+            @if($iSel !== 'all' && $iPorts[$iSel]['port_id'])<a href="{{ url('device/device='.$iPorts[$iSel]['dev'].'/tab=port/port='.$iPorts[$iSel]['port_id']).'/' }}" target="_blank" rel="noopener" title="{{ $t('install.lnms_port') }}"><i class="fa fa-external-link"></i></a>@endif
             <span class="btn-group btn-group-sm">
                 @foreach(['day', 'week', 'month', 'custom'] as $pp)
                     <a class="btn {{ $r['per'] === $pp ? 'btn-primary' : 'btn-default' }}" href="{{ $selQ(['per' => $pp]) }}">{{ $t('install.p_'.$pp) }}</a>
