@@ -19,6 +19,10 @@
     .ip-chips { margin: 8px 0 4px; display: flex; gap: 6px; flex-wrap: wrap; }
     .ip-chip { border-radius: 12px; padding: 1px 9px; font-size: 12px; font-weight: 600; color: #fff; }
     .ip-red { background: #d9534f; } .ip-late { background: #f0ad4e; } .ip-wait { background: #5bc0de; } .ip-done { background: #5cb85c; }
+    .ip-svc { background: #8e6bb5; } .ip-info { background: #7a8a99; }
+    .ip-tree { list-style: none; margin: 0; padding: 0 0 0 4px; } .ip-tree ul { list-style: none; margin: 0; padding-left: 22px; border-left: 1px dashed rgba(0,0,0,.25); }
+    .ip-tree li { padding: 3px 0; } .ip-tree .leaf { padding-left: 6px; }
+    .ip-filter { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 14px; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
     .ip-chip.zero { background: rgba(0,0,0,.08); color: #999; }
     .ip-spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; margin-top: 6px; }
     .ip-spark span { flex: 1; background: #337ab7; opacity: .75; border-radius: 1px; min-height: 1px; }
@@ -140,6 +144,19 @@
     </div>
 @endif
 
+{{-- summary over all watched ports (30 days) --}}
+@if($iPorts)
+    @php
+        $tot = ['red' => 0, 'late' => 0, 'wait' => 0, 'done' => 0, 'svc' => 0, 'info' => 0];
+        foreach ($iPorts as $pp) { foreach (['red', 'late', 'wait', 'done'] as $k) { $tot[$k] += $pp['cnt'][$k]; } $tot['svc'] += $pp['svc']; $tot['info'] += $pp['info']; }
+    @endphp
+    <div class="ip-chips" style="margin: 0 0 12px; align-items: center"><strong style="margin-right: 4px">{{ $t('install.total') }}:</strong>
+        @foreach(['red', 'late', 'wait', 'done'] as $st)<span class="ip-chip {{ $tot[$st] ? 'ip-'.$st : 'zero' }}">{{ $tot[$st] }} {{ $stLabel[$st] }}</span>@endforeach
+        <span class="ip-chip {{ $tot['svc'] ? 'ip-svc' : 'zero' }}">🔧 {{ $tot['svc'] }} {{ $t('install.svc_chip') }}</span>
+        <span class="ip-chip {{ $tot['info'] ? 'ip-info' : 'zero' }}">ℹ {{ $tot['info'] }} {{ $t('install.info_chip') }}</span>
+    </div>
+@endif
+
 {{-- port cards: watched now / previously watched --}}
 @foreach(['now' => true, 'before' => false] as $part => $active)
     @php $list = array_filter($iPorts, fn ($p) => $p['active'] === $active); @endphp
@@ -157,14 +174,21 @@
                         @foreach(['red', 'late', 'wait', 'done'] as $st)
                             <span class="ip-chip {{ $p['cnt'][$st] ? 'ip-'.$st : 'zero' }}" title="{{ $stLabel[$st] }}">{{ $p['cnt'][$st] }} {{ $stLabel[$st] }}</span>
                         @endforeach
+                        @if($p['svc'])<span class="ip-chip ip-svc" title="{{ $t('install.service_help') }}">🔧 {{ $p['svc'] }} {{ $t('install.svc_chip') }}</span>@endif
+                        @if($p['info'])<span class="ip-chip ip-info" title="{{ $t('install.service_help') }}">ℹ {{ $p['info'] }} {{ $t('install.info_chip') }}</span>@endif
                     </div>
-                    <div class="ip-spark" title="{{ $t('install.spark') }}">@foreach($p['spark'] as $v)<span style="height: {{ round($v / $mx * 100) }}%"></span>@endforeach</div>
+                    @if(array_sum($p['spark']) > 0)
+                        <div class="ip-spark" title="{{ $t('install.spark') }}">@foreach($p['spark'] as $i => $v)<span title="{{ $p['days'][$i] }}: {{ $v }}" style="height: {{ round($v / $mx * 100) }}%"></span>@endforeach</div>
+                    @else
+                        <div class="ip-meta" style="margin: 6px 0 0">{{ $t('install.no_new') }}</div>
+                    @endif
                     <div class="ip-meta">{{ $t('install.watched') }}: @foreach($p['periods'] as [$f, $to]){{ $f }} – {{ $to ?? $t('install.today') }}@if(! $loop->last), @endif @endforeach</div>
                 </a>
+                @if($p['port_id'])<a href="{{ url('device/'.$p['dev'].'/port/'.$p['port_id']) }}" target="_blank" rel="noopener" class="text-muted" style="position: absolute; top: 10px; right: {{ $isAdmin && $active ? '104' : '12' }}px" title="{{ $t('install.lnms_port') }}"><i class="fa fa-external-link"></i></a>@endif
                 @if($isAdmin && $active)
-                    <form method="post" action="{{ $base }}" style="position: absolute; top: 8px; right: 10px" onsubmit="return confirm(@js($t('install.unmark_confirm')))">
+                    <form method="post" action="{{ $base }}" style="position: absolute; top: 6px; right: 10px" onsubmit="return confirm(@js($t('install.unmark_confirm')))">
                         @csrf<input type="hidden" name="action" value="install_unmark"><input type="hidden" name="dev" value="{{ $p['dev'] }}"><input type="hidden" name="pk" value="{{ $p['pk'] }}">
-                        <button type="submit" class="btn btn-default btn-xs" title="{{ $t('install.unmark') }}"><i class="fa fa-stop"></i></button>
+                        <button type="submit" class="btn btn-default btn-xs" title="{{ $t('install.unmark') }}"><i class="fa fa-stop"></i> {{ $t('install.stop') }}</button>
                     </form>
                 @endif
             </div>
@@ -177,6 +201,7 @@
     <div class="panel panel-default" id="librefdb-results">
         <div class="panel-heading" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
             <strong style="font-size: 15px">{{ $iSel === 'all' ? $t('install.all_ports') : $iPorts[$iSel]['switch'].' · '.$iPorts[$iSel]['port'] }}</strong>
+            @if($iSel !== 'all' && $iPorts[$iSel]['port_id'])<a href="{{ url('device/'.$iPorts[$iSel]['dev'].'/port/'.$iPorts[$iSel]['port_id']) }}" target="_blank" rel="noopener" title="{{ $t('install.lnms_port') }}"><i class="fa fa-external-link"></i></a>@endif
             <span class="btn-group btn-group-sm">
                 @foreach(['day', 'week', 'month', 'custom'] as $pp)
                     <a class="btn {{ $r['per'] === $pp ? 'btn-primary' : 'btn-default' }}" href="{{ $selQ(['per' => $pp]) }}">{{ $t('install.p_'.$pp) }}</a>
@@ -212,12 +237,30 @@
                 <div class="small text-muted" style="display: flex; justify-content: space-between"><span>{{ $r['a']->format('d.m.') }}</span><span>{{ $r['b']->format('d.m.') }}</span></div>
             @endif
         </div>
+        <div class="ip-filter" id="ip-filter-bar">
+            <span><strong>{{ $t('install.f_status') }}:</strong>
+                <label class="radio-inline"><input type="radio" name="ipf-st" value="" checked> {{ $t('install.f_all') }}</label>
+                @foreach(['red', 'late', 'wait', 'done'] as $st)<label class="radio-inline"><input type="radio" name="ipf-st" value="{{ $st }}"> {{ $stLabel[$st] }}</label>@endforeach</span>
+            <span><strong>{{ $t('install.f_reason') }}:</strong>
+                <label class="radio-inline"><input type="radio" name="ipf-rs" value="" checked> {{ $t('install.f_all') }}</label>
+                @foreach(['new', 'no_netbox', 'service'] as $rs)<label class="radio-inline"><input type="radio" name="ipf-rs" value="{{ $rs }}"> {{ $t('install.r_'.$rs) }}</label>@endforeach</span>
+        </div>
+        <script>
+            (function () {
+                var bar = document.getElementById('ip-filter-bar');
+                function apply() {
+                    var st = bar.querySelector('input[name=ipf-st]:checked').value, rs = bar.querySelector('input[name=ipf-rs]:checked').value;
+                    document.querySelectorAll('tr[data-st]').forEach(function (tr) { tr.style.display = ((!st || tr.dataset.st === st) && (!rs || tr.dataset.rs === rs)) ? '' : 'none'; });
+                }
+                bar.addEventListener('change', apply);
+            })();
+        </script>
         <table class="table table-condensed table-striped librefdb-grid" data-grid="install-cases" style="margin-bottom: 0">
             <thead><tr><th data-col="st"></th><th data-col="mac">MAC</th>@if($iSel === 'all')<th data-col="port">{{ $t('col.port') }}</th>@endif<th data-col="vendor">{{ $t('col.vendor') }}</th>
                 <th data-col="seen">{{ $t('install.on_port') }}</th><th data-col="life">{{ $t('install.life') }}</th><th data-col="where">{{ $t('install.where') }}</th><th data-col="nb">NetBox</th></tr></thead>
             <tbody>
             @forelse($iCases as $c)
-                <tr>
+                <tr data-st="{{ $c->status }}" data-rs="{{ $c->reason ?? 'new' }}">
                     <td><span class="ip-chip ip-{{ $c->status }}">{{ $stLabel[$c->status] }}</span>
                         <br><small class="text-muted">{{ ['new' => '🆕 '.$t('install.r_new'), 'no_netbox' => '⚠ '.$t('install.r_no_netbox'), 'service' => '🔧 '.$t('install.r_service')][$c->reason ?? 'new'] ?? '' }}</small></td>
                     <td style="white-space: nowrap"><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c->mac_address }}"><code>{{ $macFmt($c->mac_address) }}</code></a>
@@ -241,21 +284,35 @@
             </tbody>
         </table>
         @if($iService)
+            @php
+                $svcGroups = ['svc' => collect($iService)->filter(fn ($c) => $c->nb), 'info' => collect($iService)->filter(fn ($c) => ! $c->nb)];
+            @endphp
             <div class="panel-heading" style="border-top: 1px solid rgba(0,0,0,.1)"><strong><i class="fa fa-wrench"></i> {{ $t('install.service') }}</strong> <span class="badge">{{ count($iService) }}</span>
                 <small class="text-muted">{{ $t('install.service_help') }}</small></div>
-            <table class="table table-condensed table-striped librefdb-grid" data-grid="install-service" style="margin-bottom: 0">
-                <thead><tr><th data-col="mac">MAC</th>@if($iSel === 'all')<th data-col="port">{{ $t('col.port') }}</th>@endif<th data-col="vendor">{{ $t('col.vendor') }}</th>
-                    <th data-col="seen">{{ $t('install.on_port') }}</th><th data-col="before">{{ $t('install.before') }}</th><th data-col="nb">NetBox</th></tr></thead>
-                <tbody>
-                @foreach($iService as $c)
-                    <tr><td style="white-space: nowrap"><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c->mac_address }}"><code>{{ $macFmt($c->mac_address) }}</code></a></td>
-                        @if($iSel === 'all')<td>{{ $c->port_label }}</td>@endif
-                        <td>{{ $c->vendor }}</td><td>{{ $dt($c->seen_at) }}</td>
-                        <td>{{ $c->before }}@if($c->before_at)<br><small class="text-muted">{{ $t('install.last_there') }} {{ $dt($c->before_at) }}</small>@endif</td>
-                        <td>@if($c->nb_url)<a href="{{ $c->nb_url }}" target="_blank" rel="noopener">{{ $c->nb }}</a>@elseif($c->nb){{ $c->nb }}@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>@endif</td></tr>
-                @endforeach
-                </tbody>
-            </table>
+            <div class="panel-body">
+                <ul class="ip-tree">
+                    @foreach($svcGroups as $gk => $items)
+                        @if($items->isEmpty()) @continue @endif
+                        <li><span class="ip-chip ip-{{ $gk }}">{{ $gk === 'svc' ? '🔧 '.$t('install.tree_svc') : 'ℹ '.$t('install.tree_info') }}</span> <span class="badge">{{ $items->count() }}</span>
+                            <ul>
+                                @foreach($items->groupBy(fn ($c) => ($iSel === 'all' ? $c->port_label.' ← ' : '').($c->before ?: '—')) as $place => $rows)
+                                    <li><i class="fa fa-map-marker text-muted"></i> <span class="text-muted">{{ $t('install.tree_prev') }}:</span> <strong>{{ $place }}</strong>
+                                        <ul>
+                                            @foreach($rows as $c)
+                                                <li class="leaf"><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c->mac_address }}"><code>{{ $macFmt($c->mac_address) }}</code></a>
+                                                    <a href="#" class="librefdb-copy" data-copy="{{ $macFmt($c->mac_address) }}"><i class="fa fa-clipboard"></i></a>
+                                                    · {{ $c->vendor }} · {{ $t('install.on_port') }} {{ $dt($c->seen_at) }}@if($c->before_at) <span class="text-muted">· {{ $t('install.last_there') }} {{ $dt($c->before_at) }}</span>@endif
+                                                    · @if($c->nb_url)<a href="{{ $c->nb_url }}" target="_blank" rel="noopener">{{ $c->nb }}</a>@elseif($c->nb){{ $c->nb }}@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>@endif
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
         @endif
     </div>
 @endif

@@ -840,7 +840,10 @@ class HistoryController extends Controller
                 $out['iPorts'][$key] = ['key' => $key, 'dev' => $last->librenms_device_id, 'pk' => $last->port_key, 'switch' => $last->switch_name,
                     'port' => $last->port_name, 'alias' => $last->port_alias, 'port_id' => $last->librenms_port_id, 'active' => $last->marked_to === null,
                     'periods' => $list->map(fn ($p) => [Carbon::parse($p->marked_from)->format('d.m.Y'), $p->marked_to ? Carbon::parse($p->marked_to)->format('d.m.Y') : null])->all(),
-                    'cnt' => $cnt, 'spark' => $spark, 'ids' => $list->pluck('id')->all()];
+                    'cnt' => $cnt, 'spark' => $spark, 'ids' => $list->pluck('id')->all(), 'svc' => 0, 'info' => 0, 'days' => array_map(fn ($i) => $now->copy()->subDays(29 - $i)->format('d.m.'), range(0, 29))];
+                foreach (self::serviceList($db, $list, $now->copy()->subDays(29)->startOfDay()->toDateTimeString(), $now->toDateTimeString(), $now) as $sv) {
+                    $out['iPorts'][$key][$sv->nb ? 'svc' : 'info']++;
+                }
             }
             // detail: one port or all ports, cases first seen in the chosen period
             $sel = (string) $request->query('p', '');
@@ -867,37 +870,44 @@ class HistoryController extends Controller
                         $days[$day][$c->status]++;
                     }
                 }
-                $out['iCases'] = $list->all();
+                $order = ['red' => 0, 'late' => 1, 'wait' => 2, 'done' => 3];
+                $out['iCases'] = $list->sortBy([fn ($x, $y) => $order[$x->status] <=> $order[$y->status], fn ($x, $y) => strcmp($y->seen_at, $x->seen_at)])->values()->all();
                 $out['iSum'] = $sum;
                 $out['iDays'] = $days;
-                // serviced PCs (known before AND in NetBox) - not counted, information only
-                $service = [];
-                foreach ($periods->whereIn('id', $ids) as $p) {
-                    $from = max($p->marked_from, $r['a']->toDateTimeString());
-                    $to = min($p->marked_to ?? $now->toDateTimeString(), $r['b']->toDateTimeString());
-                    if ($from > $to) {
-                        continue;
-                    }
-                    foreach ($db->table('fdb_entries AS e')->where('e.librenms_device_id', $p->librenms_device_id)->where('e.port_key', $p->port_key)
-                        ->whereBetween('e.first_seen', [$from, $to])
-                        ->whereExists(fn ($q) => $q->selectRaw('1')->from('fdb_entries AS o')->whereColumn('o.mac_address', 'e.mac_address')->whereColumn('o.first_seen', '<', 'e.first_seen'))
-                        ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('install_cases AS c')->whereColumn('c.mac_address', 'e.mac_address')->where('c.install_port_id', $p->id))
-                        ->get(['e.mac_address', 'e.vendor', 'e.first_seen']) as $e) {
-                        $prev = $db->table('fdb_entries')->where('mac_address', $e->mac_address)->where('first_seen', '<', $e->first_seen)->orderByDesc('last_seen')->first();
-                        $nb = $db->table('netbox_macs')->where('mac_address', $e->mac_address)->whereNull('valid_to')->whereNull('deleted_at')->first(['name', 'url']);
-                        $service[] = (object) ['mac_address' => $e->mac_address, 'vendor' => $e->vendor, 'seen_at' => $e->first_seen, 'port_label' => $p->switch_name.' · '.$p->port_name,
-                            'before' => $prev ? ($prev->device_display ?: ($prev->device_sysname ?: $prev->device_hostname)).' · '.$prev->port_ifname.($prev->port_ifalias ? ' · '.$prev->port_ifalias : '') : '',
-                            'before_at' => $prev->last_seen ?? null, 'nb' => $nb->name ?? null, 'nb_url' => $nb->url ?? null];
-                    }
-                }
-                usort($service, fn ($x, $y) => strcmp($y->seen_at, $x->seen_at));
-                $out['iService'] = $service;
+                $out['iService'] = self::serviceList($db, $periods->whereIn('id', $ids), $r['a']->toDateTimeString(), $r['b']->toDateTimeString(), $now);
             }
         } catch (Throwable $e) {
             $out['dbError'] = $e->getMessage();
         }
 
         return $out;
+    }
+
+    /** PCs that appeared on a watched port but were known before (serviced / not in NetBox) - information, newest first. */
+    private static function serviceList($db, $periods, string $a, string $b, Carbon $now): array
+    {
+        $service = [];
+        foreach ($periods as $p) {
+            $from = max($p->marked_from, $a);
+            $to = min($p->marked_to ?? $now->toDateTimeString(), $b);
+            if ($from > $to) {
+                continue;
+            }
+            foreach ($db->table('fdb_entries AS e')->where('e.librenms_device_id', $p->librenms_device_id)->where('e.port_key', $p->port_key)
+                ->whereBetween('e.first_seen', [$from, $to])
+                ->whereExists(fn ($q) => $q->selectRaw('1')->from('fdb_entries AS o')->whereColumn('o.mac_address', 'e.mac_address')->whereColumn('o.first_seen', '<', 'e.first_seen'))
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('install_cases AS c')->whereColumn('c.mac_address', 'e.mac_address')->where('c.install_port_id', $p->id))
+                ->get(['e.mac_address', 'e.vendor', 'e.first_seen']) as $e) {
+                $prev = $db->table('fdb_entries')->where('mac_address', $e->mac_address)->where('first_seen', '<', $e->first_seen)->orderByDesc('last_seen')->first();
+                $nb = $db->table('netbox_macs')->where('mac_address', $e->mac_address)->whereNull('valid_to')->whereNull('deleted_at')->first(['name', 'url']);
+                $service[] = (object) ['mac_address' => $e->mac_address, 'vendor' => $e->vendor, 'seen_at' => $e->first_seen, 'port_label' => $p->switch_name.' · '.$p->port_name,
+                    'before' => $prev ? ($prev->device_display ?: ($prev->device_sysname ?: $prev->device_hostname)).' · '.$prev->port_ifname.($prev->port_ifalias ? ' · '.$prev->port_ifalias : '') : '',
+                    'before_at' => $prev->last_seen ?? null, 'nb' => $nb->name ?? null, 'nb_url' => $nb->url ?? null];
+            }
+        }
+        usort($service, fn ($x, $y) => strcmp($y->seen_at, $x->seen_at));
+
+        return $service;
     }
 
     /** Installation audit as a PDF file (download). */
