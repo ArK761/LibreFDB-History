@@ -166,7 +166,7 @@
                 if (r[4] !== r[5]) o.push(T.port_name + ': ' + (r[4] || '—') + ' → ' + (r[5] || '—'));
                 return o.length ? o : [T.port_renamed];
             }
-            // changes of one day: places that started in it, port renames, NetBox changes [[ts, text], ...]
+            // port changes of one day (new place / VLAN / port description or name) - NetBox changes are shown elsewhere [[ts, text], ...]
             function dayChanges(di) {
                 var vv = C.days[days[di]], t0 = vv.ts, t1 = t0 + 86400, out = [];
                 vv.places.forEach(function (q) {
@@ -174,11 +174,10 @@
                     if (!carriedAt(q, t0) && q.start) out.push([q.start, mm.sw + ' · ' + mm.port + ' · VLAN ' + mm.vlan]);
                     ((C.portRen || {})[q.i] || []).forEach(function (r) { if (r[0] >= t0 && r[0] < t1) renTexts(r).forEach(function (txt) { out.push([r[0], txt]); }); });
                 });
-                (C.nb || []).forEach(function (n) { if (n[0] >= t0 && n[0] < t1) out.push([n[0], n[2]]); });
                 return out.sort(function (x, y) { return y[0] - x[0]; });
             }
-            // a single day without any change shows no tree - only a link to the last change
-            if (idx >= 0 && !ev.some(function (e) { return e.k !== 0 || !carriedIn(e.pl); })) {
+            // a single day without any port change (place, VLAN, description) shows no tree - only a link to the last change
+            if (idx >= 0 && !ev.some(function (e) { return e.k === 1 || (e.k === 0 && !carriedIn(e.pl)); })) {
                 var found = null;
                 for (var di = idx - 1; di >= 0 && !found; di--) { var dc = dayChanges(di); if (dc.length) found = {di: di, c: dc[0]}; }
                 if (found) {
