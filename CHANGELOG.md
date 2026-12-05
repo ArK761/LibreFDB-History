@@ -228,3 +228,4 @@
 - 0.0.136 Circular view tree, VLAN labels on a port: "→ VLAN changed" when the only VLAN was replaced, "+ VLAN added" when another VLAN came while the previous one still ran, "↺ VLAN back" when the VLAN had already been on that port.
 - 0.0.137 Circular view tree: a VLAN that was already on the port before the shown day/period gets no "VLAN added" label (it only starts at 00:00 because the view is cut there).
 - 0.0.138 Circular view: a single day without any change (no new place, VLAN, move, port rename or NetBox change that day) shows no place tree; days with a change and the whole period show it as before.
+- 0.0.139 Circular view: on a day without change the tree is replaced by "Last change: date time · what" - clicking it jumps to that day.

@@ -34,7 +34,7 @@
 </div>
 <script>
     (function () {
-        var C = @js($clock), T = @js(['vlan_added' => $t('story.vlan_added'), 'vlan_back' => $t('story.vlan_back'), 'all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'port_renamed' => $t('story.port_renamed'), 'moved_sw' => $t('story.moved_sw'), 'moved_port' => $t('story.moved_port'), 'vlan_change' => $t('story.vlan_change'), 'seen_once' => $t('story.seen_once'), 'online' => 'online', 'offline' => 'offline']);
+        var C = @js($clock), T = @js(['last_change' => $t('story.last_change'), 'no_change' => $t('story.no_change'), 'vlan_added' => $t('story.vlan_added'), 'vlan_back' => $t('story.vlan_back'), 'all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'port_renamed' => $t('story.port_renamed'), 'moved_sw' => $t('story.moved_sw'), 'moved_port' => $t('story.moved_port'), 'vlan_change' => $t('story.vlan_change'), 'seen_once' => $t('story.seen_once'), 'online' => 'online', 'offline' => 'offline']);
         if (!C) return;
         // 0 % red ... 100 % green, one colour per 10 %
         var STEPS = ['#c0392b', '#d9534f', '#e8743b', '#f0973c', '#f5b843', '#f2d74e', '#c9d84f', '#9bcb55', '#6cbb5a', '#45a64f', '#2e8b3e'];
@@ -157,9 +157,31 @@
             });
             var curDev = null, curPk = null, curVlan = null, portSeen = {};
             // was this place already online before the shown time? (then it is not something that happened in this day)
-            function carriedIn(pl) { return C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < lo && iv[2] > lo; }); }
-            // a single day without any change (no new place, VLAN, move, port rename, NetBox change) shows no tree at all
-            if (idx >= 0 && !ev.some(function (e) { return e.k !== 0 || !carriedIn(e.pl); })) return;
+            function carriedAt(pl, t0) { return C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < t0 && iv[2] > t0; }); }
+            function carriedIn(pl) { return carriedAt(pl, lo); }
+            // changes of one day: places that started in it, port renames, NetBox changes [[ts, text], ...]
+            function dayChanges(di) {
+                var vv = C.days[days[di]], t0 = vv.ts, t1 = t0 + 86400, out = [];
+                vv.places.forEach(function (q) {
+                    var mm = M[q.i] || {};
+                    if (!carriedAt(q, t0) && q.start) out.push([q.start, mm.sw + ' · ' + mm.port + ' · VLAN ' + mm.vlan]);
+                    ((C.portRen || {})[q.i] || []).forEach(function (r) { if (r[0] >= t0 && r[0] < t1) out.push([r[0], T.port_renamed + ' → ' + (r[3] || r[5])]); });
+                });
+                (C.nb || []).forEach(function (n) { if (n[0] >= t0 && n[0] < t1) out.push([n[0], n[2]]); });
+                return out.sort(function (x, y) { return y[0] - x[0]; });
+            }
+            // a single day without any change shows no tree - only a link to the last change
+            if (idx >= 0 && !ev.some(function (e) { return e.k !== 0 || !carriedIn(e.pl); })) {
+                var found = null;
+                for (var di = idx - 1; di >= 0 && !found; di--) { var dc = dayChanges(di); if (dc.length) found = {di: di, c: dc[0]}; }
+                if (found) {
+                    var tr = row('<td class="text-muted">' + esc(T.last_change) + '</td><td colspan="3"><a href="#" id="librefdb-lastchg">' + dmy(found.c[0]) + ' ' + hm(found.c[0]) + '</a> <span class="text-muted">· ' + esc(found.c[1]) + '</span></td>');
+                    tr.querySelector('#librefdb-lastchg').addEventListener('click', function (ev2) { ev2.preventDefault(); idx = found.di; draw(); });
+                } else {
+                    row('<td class="text-muted" colspan="4">' + esc(T.no_change) + '</td>');
+                }
+                return;
+            }
             ev.forEach(function (e) {
                 if (e.k === 0) {
                     var pl = e.pl, m = M[pl.i] || {}, pkey = m.dev + '|' + m.pk; portSeen[pkey] = portSeen[pkey] || [];

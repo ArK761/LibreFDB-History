@@ -232,6 +232,8 @@ return [
         'vlan_change' => 'VLAN changed',
         'vlan_added' => 'VLAN added',
         'vlan_back' => 'VLAN back',
+        'last_change' => 'Last change',
+        'no_change' => 'No change in the shown period.',
         'port_renamed' => 'port renamed',
         'nb_choose' => 'MACs of NetBox object ":name":',
         'has_data' => 'has data',
