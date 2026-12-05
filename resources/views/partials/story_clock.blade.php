@@ -156,6 +156,10 @@
                 if (nx && pl.end && nx.start && nx.start > pl.end - 1 && nx.start - pl.end <= (C.gap || 1200)) { pl.end2 = nx.start; }
             });
             var curDev = null, curPk = null, curVlan = null, portSeen = {};
+            // was this place already online before the shown time? (then it is not something that happened in this day)
+            function carriedIn(pl) { return C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < lo && iv[2] > lo; }); }
+            // a single day without any change (no new place, VLAN, move, port rename, NetBox change) shows no tree at all
+            if (idx >= 0 && !ev.some(function (e) { return e.k !== 0 || !carriedIn(e.pl); })) return;
             ev.forEach(function (e) {
                 if (e.k === 0) {
                     var pl = e.pl, m = M[pl.i] || {}, pkey = m.dev + '|' + m.pk; portSeen[pkey] = portSeen[pkey] || [];
@@ -179,7 +183,7 @@
                         row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
                             + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + durTxt + '</td>', null, 'p' + pl.i);
                     } else { // same port, another VLAN: replaced the only one = change, came while another runs = added, seen on this port before = back
-                        var lbl = T.vlan_added, col = '#31b0d5', sym = '+', carried = C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < lo && iv[2] > lo; }); // was already there before the shown time
+                        var lbl = T.vlan_added, col = '#31b0d5', sym = '+', carried = carriedIn(pl); // was already there before the shown time
                         if (carried) { lbl = ''; }
                         else if (portSeen[pkey].some(function (o) { return o.vlan === m.vlan; })) { lbl = T.vlan_back; col = '#888'; sym = '↺'; }
                         else if (!portSeen[pkey].some(function (o) { return !o.end || o.end > pl.start; })) { lbl = T.vlan_change; col = '#337ab7'; sym = '→'; }
