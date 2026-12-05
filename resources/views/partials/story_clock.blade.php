@@ -264,26 +264,33 @@
                 r[3].forEach(function (x) { var m = M2[x[0]] || {}; items.push({off: false, from: Math.max(x[1], r[0]), to: Math.min(x[2], r[1]), key: m.dev + '|' + m.pk, sw: m.sw || '', port: m.port || '', dev: m.dev, vlan: m.vlan}); });
             });
             items.sort(function (x, y) { return x.from - y.from || (x.off ? -1 : 0) - (y.off ? -1 : 0); });
-            var TD = 'padding-left: 18px; vertical-align: top', FR = 'border-left: 3px solid #337ab7; background: rgba(51,122,183,.05)';
-            function line(it, inBox) {
-                return '<tr><td style="' + (inBox ? FR + '; padding-left: 15px' : TD) + '; vertical-align: top">' + hm(it.from) + ' – ' + hm(it.to) + '</td><td' + (inBox ? ' style="' + FR + '"' : '') + '><i class="fa fa-circle '
-                    + (it.off ? 'text-danger' : 'text-success') + '"></i> ' + (it.off ? 'offline' : 'online' + (it.vlan ? ' <span class="text-muted">· VLAN ' + esc(String(it.vlan)) + '</span>' : ''))
-                    + '</td><td class="text-right" style="vertical-align: top' + (inBox ? '; ' + FR : '') + '">' + dur(it.to - it.from) + '</td></tr>';
+            var TD = 'padding-left: 18px; vertical-align: top';
+            var G = 'display: grid; grid-template-columns: 120px 1fr 90px; gap: 6px; padding: 3px 12px; align-items: baseline';
+            function dot(it) { return '<i class="fa fa-circle ' + (it.off ? 'text-danger' : 'text-success') + '"></i> ' + (it.off ? 'offline' : 'online' + (it.vlan ? ' <span class="text-muted">· VLAN ' + esc(String(it.vlan)) + '</span>' : '')); }
+            // piece outside of any frame (offline before / after the switch)
+            function line(it) { return '<tr><td style="' + TD + '">' + hm(it.from) + ' – ' + hm(it.to) + '</td><td>' + dot(it) + '</td><td class="text-right" style="vertical-align: top">' + dur(it.to - it.from) + '</td></tr>'; }
+            // piece inside the frame of its switch
+            function inBox(it) { return '<div style="' + G + '"><span>' + hm(it.from) + ' – ' + hm(it.to) + '</span><span>' + dot(it) + '</span><span class="text-right">' + dur(it.to - it.from) + '</span></div>'; }
+            var out = '', box = '', cur = null, pend = [], lastOn = null;
+            function flush() {
+                if (box) out += '<tr><td colspan="3" style="padding: 6px 0"><div style="border: 2px solid #337ab7; border-radius: 6px; background: rgba(51,122,183,.05); overflow: hidden">' + box + '</div></td></tr>';
+                box = '';
             }
-            var out = '', cur = null, pend = [], lastOn = null;
-            function head(it) { return '<tr><td colspan="3" style="' + FR + '; padding-left: 15px; border-top: 1px solid rgba(51,122,183,.4)"><strong>' + esc(it.sw) + '</strong> <span class="text-muted">· ' + esc(it.port) + '</span></td></tr>'; }
+            function head(it) { return '<div style="padding: 4px 12px; background: rgba(51,122,183,.14); border-bottom: 1px solid rgba(51,122,183,.35)"><strong>' + esc(it.sw) + '</strong> <span class="text-muted">· ' + esc(it.port) + '</span></div>'; }
             items.forEach(function (it) {
                 if (it.off) { pend.push(it); return; }
-                if (cur && cur === it.key) { pend.forEach(function (o) { out += line(o, true); }); }
+                if (cur && cur === it.key) { pend.forEach(function (o) { box += inBox(o); }); }
                 else {
-                    pend.forEach(function (o) { out += line(o, false); });
+                    flush();
+                    pend.forEach(function (o) { out += line(o); });
                     if (lastOn) out += '<tr><td colspan="3" class="small" style="color: #337ab7; padding-left: 18px">▲ ' + esc(lastOn.dev !== it.dev ? T.moved_sw : T.moved_port) + ' ' + hm(it.from) + '</td></tr>';
-                    out += head(it);
+                    box = head(it);
                 }
                 pend = []; cur = it.key; lastOn = it;
-                out += line(it, true);
+                box += inBox(it);
             });
-            pend.forEach(function (o) { out += line(o, false); });
+            flush();
+            pend.forEach(function (o) { out += line(o); });
             return out;
         }
         // detail of a clicked hour: exact online / offline pieces inside the hour (one day, or every day of the period)
