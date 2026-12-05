@@ -256,17 +256,35 @@
         function dur(sec) { var m = Math.floor(sec / 60), x = sec % 60; return m + ' min' + (x ? ' ' + x + ' s' : ''); }
         function sums(rows) { var on = 0, off = 0; (rows || []).forEach(function (r) { if (r[2] === 'online') on += r[1] - r[0]; else off += r[1] - r[0]; }); return [on, off]; }
         function esc(v) { var x = document.createElement('div'); x.textContent = v; return x.innerHTML; }
+        // pieces of one hour grouped by switch: a heading "switch · port" and in its frame the pieces that belong to it
         function pieceRows(rows) {
-            return rows.map(function (r) {
-                // where it was detected: every switch · port · VLAN of this piece under each other (with its time when there are several)
-                var where = '', pl = r[3] || [];
-                pl.forEach(function (x) {
-                    var m = (C.meta || {})[x[0]] || {};
-                    where += '<div class="text-muted" style="font-size: 11px">' + (pl.length > 1 ? hm(x[1]) + '–' + hm(x[2]) + ' · ' : '') + esc(m.sw || '') + ' · ' + esc(m.port || '') + ' · VLAN ' + esc(String(m.vlan || '—')) + '</div>';
-                });
-                return '<tr><td style="padding-left: 18px; vertical-align: top">' + hm(r[0]) + ' – ' + hm(r[1]) + '</td><td><i class="fa fa-circle ' + (r[2] === 'online' ? 'text-success' : 'text-danger') + '"></i> ' + r[2]
-                    + where + '</td><td class="text-right" style="vertical-align: top">' + dur(r[1] - r[0]) + '</td></tr>';
-            }).join('');
+            var M2 = C.meta || {}, items = [];
+            rows.forEach(function (r) {
+                if (r[2] !== 'online' || !(r[3] || []).length) { items.push({off: r[2] !== 'online', from: r[0], to: r[1], key: ''}); return; }
+                r[3].forEach(function (x) { var m = M2[x[0]] || {}; items.push({off: false, from: Math.max(x[1], r[0]), to: Math.min(x[2], r[1]), key: m.dev + '|' + m.pk, sw: m.sw || '', port: m.port || '', dev: m.dev, vlan: m.vlan}); });
+            });
+            items.sort(function (x, y) { return x.from - y.from || (x.off ? -1 : 0) - (y.off ? -1 : 0); });
+            var TD = 'padding-left: 18px; vertical-align: top', FR = 'border-left: 3px solid #337ab7; background: rgba(51,122,183,.05)';
+            function line(it, inBox) {
+                return '<tr><td style="' + (inBox ? FR + '; padding-left: 15px' : TD) + '; vertical-align: top">' + hm(it.from) + ' – ' + hm(it.to) + '</td><td' + (inBox ? ' style="' + FR + '"' : '') + '><i class="fa fa-circle '
+                    + (it.off ? 'text-danger' : 'text-success') + '"></i> ' + (it.off ? 'offline' : 'online' + (it.vlan ? ' <span class="text-muted">· VLAN ' + esc(String(it.vlan)) + '</span>' : ''))
+                    + '</td><td class="text-right" style="vertical-align: top' + (inBox ? '; ' + FR : '') + '">' + dur(it.to - it.from) + '</td></tr>';
+            }
+            var out = '', cur = null, pend = [], lastOn = null;
+            function head(it) { return '<tr><td colspan="3" style="' + FR + '; padding-left: 15px; border-top: 1px solid rgba(51,122,183,.4)"><strong>' + esc(it.sw) + '</strong> <span class="text-muted">· ' + esc(it.port) + '</span></td></tr>'; }
+            items.forEach(function (it) {
+                if (it.off) { pend.push(it); return; }
+                if (cur && cur === it.key) { pend.forEach(function (o) { out += line(o, true); }); }
+                else {
+                    pend.forEach(function (o) { out += line(o, false); });
+                    if (lastOn) out += '<tr><td colspan="3" class="small" style="color: #337ab7; padding-left: 18px">▲ ' + esc(lastOn.dev !== it.dev ? T.moved_sw : T.moved_port) + ' ' + hm(it.from) + '</td></tr>';
+                    out += head(it);
+                }
+                pend = []; cur = it.key; lastOn = it;
+                out += line(it, true);
+            });
+            pend.forEach(function (o) { out += line(o, false); });
+            return out;
         }
         // detail of a clicked hour: exact online / offline pieces inside the hour (one day, or every day of the period)
         function hourDetail(h, path) {
