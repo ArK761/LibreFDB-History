@@ -34,7 +34,7 @@
 </div>
 <script>
     (function () {
-        var C = @js($clock), T = @js(['all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'port_renamed' => $t('story.port_renamed'), 'moved_sw' => $t('story.moved_sw'), 'moved_port' => $t('story.moved_port'), 'vlan_change' => $t('story.vlan_change'), 'seen_once' => $t('story.seen_once'), 'online' => 'online', 'offline' => 'offline']);
+        var C = @js($clock), T = @js(['vlan_added' => $t('story.vlan_added'), 'vlan_back' => $t('story.vlan_back'), 'all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'port_renamed' => $t('story.port_renamed'), 'moved_sw' => $t('story.moved_sw'), 'moved_port' => $t('story.moved_port'), 'vlan_change' => $t('story.vlan_change'), 'seen_once' => $t('story.seen_once'), 'online' => 'online', 'offline' => 'offline']);
         if (!C) return;
         // 0 % red ... 100 % green, one colour per 10 %
         var STEPS = ['#c0392b', '#d9534f', '#e8743b', '#f0973c', '#f5b843', '#f2d74e', '#c9d84f', '#9bcb55', '#6cbb5a', '#45a64f', '#2e8b3e'];
@@ -155,10 +155,10 @@
                 var nx = byStart[n + 1];
                 if (nx && pl.end && nx.start && nx.start > pl.end - 1 && nx.start - pl.end <= (C.gap || 1200)) { pl.end2 = nx.start; }
             });
-            var curDev = null, curPk = null, curVlan = null;
+            var curDev = null, curPk = null, curVlan = null, portSeen = {};
             ev.forEach(function (e) {
                 if (e.k === 0) {
-                    var pl = e.pl, m = M[pl.i] || {};
+                    var pl = e.pl, m = M[pl.i] || {}, pkey = m.dev + '|' + m.pk; portSeen[pkey] = portSeen[pkey] || [];
                     var name = (m.vname ? ' <span class="text-muted">· ' + esc(m.vname) + (m.vgroup ? ' · ' + esc(m.vgroup) : '') + '</span>' : '');
                     var endE = pl.end2 || pl.end, once = !pl.end2 && pl.end && pl.end - pl.start < 60; // seen at a single FDB read, nothing after it
                     var span = ' <span class="small text-muted">' + (once ? esc(T.seen_once) + ' ' + hm(pl.start) : hm(pl.start) + '–' + (endE && endE < hi - 60 ? hm(endE) : '…')) + '</span>';
@@ -178,10 +178,14 @@
                         row('<td></td><td>' + IND + '└ port ' + (m.pid ? '<a href="' + PORTURL.replace('_D_', m.dev).replace('_P_', m.pid) + '" target="_blank" title="LibreNMS"><strong>' + esc(m.port) + '</strong> <i class="fa fa-external-link small"></i></a>' : '<strong>' + esc(m.port) + '</strong>') + (alias ? ' <span class="text-muted">· ' + esc(alias) + '</span>' : '') + '</td><td></td><td></td>');
                         row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
                             + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + durTxt + '</td>', null, 'p' + pl.i);
-                    } else { // same port, another VLAN
-                        row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span style="color: #31b0d5">+ ' + esc(T.vlan_change) + ' →</span> <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
+                    } else { // same port, another VLAN: replaced the only one = change, came while another runs = added, seen on this port before = back
+                        var lbl = T.vlan_added, col = '#31b0d5', sym = '+';
+                        if (portSeen[pkey].some(function (o) { return o.vlan === m.vlan; })) { lbl = T.vlan_back; col = '#888'; sym = '↺'; }
+                        else if (!portSeen[pkey].some(function (o) { return !o.end || o.end > pl.start; })) { lbl = T.vlan_change; col = '#337ab7'; sym = '→'; }
+                        row('<td class="text-muted">' + hm(pl.start) + '</td><td>' + IND + IND + '├ <span style="color: ' + col + '">' + sym + ' ' + esc(lbl) + ':</span> <span class="librefdb-legend" style="background:' + pl._color + '"></span> VLAN <strong>' + esc(m.vlan) + '</strong>' + name + span + '</td>'
                             + '<td class="text-right">' + pctTxt + '</td><td class="text-muted">' + durTxt + '</td>', null, 'p' + pl.i);
                     }
+                    (portSeen[pkey] = portSeen[pkey] || []).push({vlan: m.vlan, end: endE});
                     curDev = m.dev; curPk = m.pk; curVlan = m.vlan;
                 } else if (e.k === 1) {
                     row('<td class="text-muted">' + hm(e.ts) + '</td><td class="small text-muted">' + IND + IND + '├ ✎ ' + esc(T.port_renamed) + ' → ' + esc(e.r[3] || e.r[5]) + '</td><td></td><td></td>');

@@ -230,6 +230,8 @@ return [
         'moved_sw' => 'presun na switch',
         'moved_port' => 'presun na port',
         'vlan_change' => 'zmena VLAN',
+        'vlan_added' => 'VLAN pridaná',
+        'vlan_back' => 'VLAN späť',
         'port_renamed' => 'zmena názvu portu',
         'nb_choose' => 'MAC NetBox objektu „:name“:',
         'has_data' => 'má dáta',
