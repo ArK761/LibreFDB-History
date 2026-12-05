@@ -34,7 +34,7 @@
 </div>
 <script>
     (function () {
-        var C = @js($clock), T = @js(['last_change' => $t('story.last_change'), 'no_change' => $t('story.no_change'), 'vlan_added' => $t('story.vlan_added'), 'vlan_back' => $t('story.vlan_back'), 'all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'port_renamed' => $t('story.port_renamed'), 'moved_sw' => $t('story.moved_sw'), 'moved_port' => $t('story.moved_port'), 'vlan_change' => $t('story.vlan_change'), 'seen_once' => $t('story.seen_once'), 'online' => 'online', 'offline' => 'offline']);
+        var C = @js($clock), T = @js(['port_desc' => $t('story.port_desc'), 'port_name' => $t('story.port_name'), 'last_change' => $t('story.last_change'), 'no_change' => $t('story.no_change'), 'vlan_added' => $t('story.vlan_added'), 'vlan_back' => $t('story.vlan_back'), 'all' => $t('story.whole_period'), 'nodata' => $t('story.nodata_short'), 'none' => $t('story.pie_none'), 'legend' => $t('story.clock_legend'), 'day' => $t('story.day'), 'port_renamed' => $t('story.port_renamed'), 'moved_sw' => $t('story.moved_sw'), 'moved_port' => $t('story.moved_port'), 'vlan_change' => $t('story.vlan_change'), 'seen_once' => $t('story.seen_once'), 'online' => 'online', 'offline' => 'offline']);
         if (!C) return;
         // 0 % red ... 100 % green, one colour per 10 %
         var STEPS = ['#c0392b', '#d9534f', '#e8743b', '#f0973c', '#f5b843', '#f2d74e', '#c9d84f', '#9bcb55', '#6cbb5a', '#45a64f', '#2e8b3e'];
@@ -159,13 +159,20 @@
             // was this place already online before the shown time? (then it is not something that happened in this day)
             function carriedAt(pl, t0) { return C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < t0 && iv[2] > t0; }); }
             function carriedIn(pl) { return carriedAt(pl, lo); }
+            // port rename record r = [ts, text, old description, new description, old name, new name] -> lines "description: a → b" / "name: a → b"
+            function renTexts(r) {
+                var o = [];
+                if (r[2] !== r[3]) o.push(T.port_desc + ': ' + (r[2] || '—') + ' → ' + (r[3] || '—'));
+                if (r[4] !== r[5]) o.push(T.port_name + ': ' + (r[4] || '—') + ' → ' + (r[5] || '—'));
+                return o.length ? o : [T.port_renamed];
+            }
             // changes of one day: places that started in it, port renames, NetBox changes [[ts, text], ...]
             function dayChanges(di) {
                 var vv = C.days[days[di]], t0 = vv.ts, t1 = t0 + 86400, out = [];
                 vv.places.forEach(function (q) {
                     var mm = M[q.i] || {};
                     if (!carriedAt(q, t0) && q.start) out.push([q.start, mm.sw + ' · ' + mm.port + ' · VLAN ' + mm.vlan]);
-                    ((C.portRen || {})[q.i] || []).forEach(function (r) { if (r[0] >= t0 && r[0] < t1) out.push([r[0], T.port_renamed + ' → ' + (r[3] || r[5])]); });
+                    ((C.portRen || {})[q.i] || []).forEach(function (r) { if (r[0] >= t0 && r[0] < t1) renTexts(r).forEach(function (txt) { out.push([r[0], txt]); }); });
                 });
                 (C.nb || []).forEach(function (n) { if (n[0] >= t0 && n[0] < t1) out.push([n[0], n[2]]); });
                 return out.sort(function (x, y) { return y[0] - x[0]; });
@@ -215,7 +222,7 @@
                     (portSeen[pkey] = portSeen[pkey] || []).push({vlan: m.vlan, end: endE});
                     curDev = m.dev; curPk = m.pk; curVlan = m.vlan;
                 } else if (e.k === 1) {
-                    row('<td class="text-muted">' + hm(e.ts) + '</td><td class="small text-muted">' + IND + IND + '├ ✎ ' + esc(T.port_renamed) + ' → ' + esc(e.r[3] || e.r[5]) + '</td><td></td><td></td>');
+                     renTexts(e.r).forEach(function (txt) { row('<td class="text-muted">' + hm(e.ts) + '</td><td class="small text-muted">' + IND + IND + '├ ✎ ' + esc(txt) + '</td><td></td><td></td>'); });
                 } else {
                     row('<td class="text-muted">' + hm(e.ts) + '</td><td class="small" style="color: #8e44ad">' + IND + IND + '├ ◆ ' + esc(e.n[2]) + '</td><td></td><td></td>');
                 }

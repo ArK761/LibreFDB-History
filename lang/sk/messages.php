@@ -233,6 +233,8 @@ return [
         'vlan_added' => 'VLAN pridaná',
         'vlan_back' => 'VLAN späť',
         'last_change' => 'Posledná zmena',
+        'port_desc' => 'popis portu',
+        'port_name' => 'názov portu',
         'no_change' => 'V zobrazenom období nenastala žiadna zmena.',
         'port_renamed' => 'zmena názvu portu',
         'nb_choose' => 'MAC NetBox objektu „:name“:',
