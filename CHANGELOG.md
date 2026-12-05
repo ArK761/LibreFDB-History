@@ -231,3 +231,4 @@
 - 0.0.139 Circular view: on a day without change the tree is replaced by "Last change: date time · what" - clicking it jumps to that day.
 - 0.0.140 Circular view tree: port changes are labelled properly - "port description: old → new" and "port name: old → new" (before only the new value with the label "port renamed").
 - 0.0.141 Circular view: "Last change" and the empty-day rule only count port changes (new place, VLAN, port description/name); NetBox changes no longer count (they are shown above the chart).
+- 0.0.142 Circular view, click on an hour: every online piece shows where the MAC was detected (switch · port · VLAN); several places in the hour (another switch, concurrent VLANs) are listed under each other with their times.

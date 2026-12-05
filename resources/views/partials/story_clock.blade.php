@@ -242,13 +242,15 @@
                 .map(function (v) { return [v[0], Math.max(v[1], ka), Math.min(v[2], kb)]; }).sort(function (x, y) { return x[1] - y[1]; });
             var rows = [], cur = ka;
             on.forEach(function (v) {
-                if (v[1] > cur) rows.push([cur, v[1], 'offline', '']);
+                if (v[1] > cur) rows.push([cur, v[1], 'offline', []]);
                 var last = rows[rows.length - 1];
                 if (last && last[2] === 'online' && v[1] <= last[1]) last[1] = Math.max(last[1], v[2]);
-                else rows.push([v[1], v[2], 'online', '']);
+                else rows.push([v[1], v[2], 'online', []]);
+                var pls = rows[rows.length - 1][3], same = pls.filter(function (x) { return x[0] === v[0]; })[0]; // [place, from, to] detected in this piece
+                if (same) { same[1] = Math.min(same[1], v[1]); same[2] = Math.max(same[2], v[2]); } else pls.push([v[0], v[1], v[2]]);
                 cur = Math.max(cur, v[2]);
             });
-            if (kb > cur) rows.push([cur, kb, 'offline', '']);
+            if (kb > cur) rows.push([cur, kb, 'offline', []]);
             return rows;
         }
         function dur(sec) { var m = Math.floor(sec / 60), x = sec % 60; return m + ' min' + (x ? ' ' + x + ' s' : ''); }
@@ -256,8 +258,14 @@
         function esc(v) { var x = document.createElement('div'); x.textContent = v; return x.innerHTML; }
         function pieceRows(rows) {
             return rows.map(function (r) {
-                return '<tr><td style="padding-left: 18px">' + hm(r[0]) + ' – ' + hm(r[1]) + '</td><td><i class="fa fa-circle ' + (r[2] === 'online' ? 'text-success' : 'text-danger') + '"></i> ' + r[2]
-                    + '</td><td class="text-right">' + dur(r[1] - r[0]) + '</td></tr>';
+                // where it was detected: every switch · port · VLAN of this piece under each other (with its time when there are several)
+                var where = '', pl = r[3] || [];
+                pl.forEach(function (x) {
+                    var m = (C.meta || {})[x[0]] || {};
+                    where += '<div class="text-muted" style="font-size: 11px">' + (pl.length > 1 ? hm(x[1]) + '–' + hm(x[2]) + ' · ' : '') + esc(m.sw || '') + ' · ' + esc(m.port || '') + ' · VLAN ' + esc(String(m.vlan || '—')) + '</div>';
+                });
+                return '<tr><td style="padding-left: 18px; vertical-align: top">' + hm(r[0]) + ' – ' + hm(r[1]) + '</td><td><i class="fa fa-circle ' + (r[2] === 'online' ? 'text-success' : 'text-danger') + '"></i> ' + r[2]
+                    + where + '</td><td class="text-right" style="vertical-align: top">' + dur(r[1] - r[0]) + '</td></tr>';
             }).join('');
         }
         // detail of a clicked hour: exact online / offline pieces inside the hour (one day, or every day of the period)
