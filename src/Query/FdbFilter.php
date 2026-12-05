@@ -142,6 +142,11 @@ class FdbFilter
                 $q->whereNotExists(fn ($e) => $e->selectRaw('1')->from('fdb_entries AS older')
                     ->whereColumn('older.mac_address', 'fdb_entries.mac_address')
                     ->where('older.first_seen', '<', $before));
+                // ONE row per MAC: only its very first place (not its later places in the same period)
+                $q->whereNotExists(fn ($e) => $e->selectRaw('1')->from('fdb_entries AS earlier')
+                    ->whereColumn('earlier.mac_address', 'fdb_entries.mac_address')
+                    ->where(fn ($w) => $w->whereColumn('earlier.first_seen', '<', 'fdb_entries.first_seen')
+                        ->orWhere(fn ($x) => $x->whereColumn('earlier.first_seen', 'fdb_entries.first_seen')->whereColumn('earlier.id', '<', 'fdb_entries.id'))));
             }
         }
         if ($v['older_days'] !== '' && ctype_digit($v['older_days'])) {

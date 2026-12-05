@@ -224,3 +224,4 @@
 - 0.0.132 Rankings: Top 20/50/100 buttons no longer fall back to Top 10 (a duplicate hidden field won). Circular view tree: the port name links to the port page in LibreNMS (new window).
 - 0.0.133 Installation ports page: cards show serviced / not-in-NetBox counts and a LibreNMS port link, 30-day totals bar, tooltips on the mini graph, filters by status/reason, red cases first, service list as a tree (by previous place), copy buttons, "Stop" button with text.
 - 0.0.134 LibreNMS port links use the proper URL (device=ID/tab=port/port=ID) in the circular tree and installation ports; installation port cards tidied (status chips in one row, servis chips in their own row).
+- 0.0.135 Search, mode "completely new MAC": one row per MAC (its very first place); later places of the same MAC in the period (e.g. another VLAN on the same port) are no longer listed again.
