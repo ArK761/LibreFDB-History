@@ -287,7 +287,8 @@
                         <span class="ip-step {{ $c->netbox_at ? 'ok' : (in_array($c->status, ['late', 'red'], true) ? 'bad' : '') }}">③ NetBox</span>
                     </div></td>
                     <td>@if($c->elsewhere_at){{ $c->elsewhere_place }}<br><small class="text-muted">{{ $dt($c->elsewhere_at) }}@if($c->elsewhere_mac && $c->elsewhere_mac !== $c->mac_address) · {{ $t('install.via') }} {{ $macFmt($c->elsewhere_mac) }}@endif</small>@elseif($c->moved)<span style="color: #31708f">⇄ {{ $t('install.moved_marked') }}</span>
-                        @foreach($c->moved as $mv)<br><small>{{ $c->port_label }} → <a href="{{ $selQ(['p' => $mv[0]]) }}"><b>{{ $mv[1] }}</b></a>@if($mv[4]) <a href="{{ url('device/device='.$mv[3].'/tab=port/port='.$mv[4]).'/' }}" target="_blank" rel="noopener" class="text-muted"><i class="fa fa-external-link"></i></a>@endif <span class="text-muted">{{ $dt($mv[2]) }}</span></small>@endforeach@else<span class="text-muted">—</span>@endif</td>
+                        @foreach($c->moved as $mv)<br><small>{{ $c->port_label }} → <a href="{{ $selQ(['p' => $mv[0]]) }}"><b>{{ $mv[1] }}</b></a>@if($mv[4]) <a href="{{ url('device/device='.$mv[3].'/tab=port/port='.$mv[4]).'/' }}" target="_blank" rel="noopener" class="text-muted"><i class="fa fa-external-link"></i></a>@endif <span class="text-muted">{{ $dt($mv[2]) }}</span></small>@endforeach
+                        @else<span class="text-muted">—</span>@endif</td>
                     <td>@if($c->netbox_at)@if($c->netbox_url)<a href="{{ $c->netbox_url }}" target="_blank" rel="noopener">{{ $c->netbox_name }}</a>@else{{ $c->netbox_name }}@endif<br><small class="text-muted">{{ $dt($c->netbox_at) }}</small>@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>
                         <br><small class="text-muted">{{ ! empty($c->nb_before) ? $t('install.nb_before').': '.$c->nb_before : $t('install.nb_never') }}</small>
                         @endif</td>
@@ -297,6 +298,17 @@
             @endforelse
             </tbody>
         </table>
+        @if(! empty($iMovedIn))
+            <div class="panel-heading" style="border-top: 1px solid rgba(0,0,0,.1)"><strong>⇄ {{ $t('install.moved_in') }}</strong> <span class="badge">{{ count($iMovedIn) }}</span></div>
+            <table class="table table-condensed" style="margin: 0"><tbody>
+                @foreach($iMovedIn as $m)
+                    <tr><td><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $m->mac_address }}"><code>{{ $macFmt($m->mac_address) }}</code></a> <a href="#" class="librefdb-copy" data-copy="{{ $macFmt($m->mac_address) }}"><i class="fa fa-clipboard"></i></a></td>
+                        <td>{{ $m->vendor }}</td>
+                        <td>{{ $t('install.moved_from') }} <a href="{{ $selQ(['p' => $m->from_key]) }}"><b>{{ $m->from_label }}</b></a> → {{ $t('install.moved_here') }} <span class="text-muted">{{ $dt($m->at) }}</span></td>
+                        <td>@if($m->online)<span class="label label-success">online</span>@else<span class="text-muted">offline · {{ $dt($m->last) }}</span>@endif</td></tr>
+                @endforeach
+            </tbody></table>
+        @endif
         @if($iService)
             @php
                 $svcGroups = ['svc' => collect($iService)->filter(fn ($c) => $c->nb), 'info' => collect($iService)->filter(fn ($c) => ! $c->nb)];

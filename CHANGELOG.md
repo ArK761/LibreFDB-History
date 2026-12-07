@@ -241,3 +241,4 @@
 - 0.0.149 Installation audit PDF: button only for a chosen port; PDF list of PCs in service has a "Now" column (back on the network / not yet).
 - 0.0.150 Installation ports: a move between marked (setup) ports is no deployment ("elsewhere" ignores marked ports, shown as "moved to another setup port"); setup > normal port > setup again = PC in service.
 - 0.0.151 Installation ports: "moved to another setup port" lists the target ports as links (opens that port in the plugin + LibreNMS port icon) with times; one case per MAC when it shows up on two marked ports at once (duplicates cleaned up).
+- 0.0.152 Installation ports: a port card lists MACs that arrived from another setup port (with a link back); fixed stray "@else" text in the "where it is now" cell.

@@ -816,7 +816,7 @@ class HistoryController extends Controller
     /** Tab "Installation ports": watched + previously watched ports, detail of one (or all) with cases of the period. */
     private function installData(Request $request): array
     {
-        $out = ['iPorts' => [], 'iSel' => null, 'iCases' => [], 'iService' => [], 'iSum' => null, 'iDays' => [], 'iRange' => self::installRange($request),
+        $out = ['iPorts' => [], 'iMovedIn' => [], 'iSel' => null, 'iCases' => [], 'iService' => [], 'iSum' => null, 'iDays' => [], 'iRange' => self::installRange($request),
             'iError' => session('librefdb_install_error'), 'dbError' => null];
         try {
             $db = DB::connection(P::DB_CONNECTION);
@@ -854,6 +854,25 @@ class HistoryController extends Controller
                 $portOf = $periods->keyBy('id');
                 $list = $cases->whereIn('install_port_id', $ids)->filter(fn ($c) => $c->seen_at >= $r['a']->toDateTimeString() && $c->seen_at <= $r['b']->toDateTimeString())
                     ->sortByDesc('seen_at')->values();
+                // MACs that arrived on this port from another marked (setup) port: the case lives on the first port
+                $out['iMovedIn'] = [];
+                if ($sel !== 'all') {
+                    $thisP = $out['iPorts'][$sel];
+                    foreach ($cases->whereNotIn('install_port_id', $ids) as $oc) {
+                        $op = $portOf[$oc->install_port_id] ?? null;
+                        if (! $op || $oc->seen_at > $r['b']->toDateTimeString()) {
+                            continue;
+                        }
+                        $e = $db->table('fdb_entries')->where('mac_address', $oc->mac_address)->where('librenms_device_id', $thisP['dev'])->where('port_key', $thisP['pk'])
+                            ->where('first_seen', '>=', $oc->seen_at)->whereBetween('first_seen', [$r['a']->toDateTimeString(), $r['b']->toDateTimeString()])->orderBy('first_seen')->first(['first_seen', 'is_online', 'last_seen']);
+                        if ($e) {
+                            $out['iMovedIn'][] = (object) ['mac_address' => $oc->mac_address, 'vendor' => $oc->vendor, 'at' => $e->first_seen, 'online' => (bool) $e->is_online, 'last' => $e->last_seen,
+                                'from_key' => $op->librenms_device_id.'|'.$op->port_key, 'from_label' => $op->switch_name.' · '.$op->port_name,
+                                'status' => \ArK761\LibreFdbHistory\Support\InstallPorts::status($oc, $now)];
+                        }
+                    }
+                    usort($out['iMovedIn'], fn ($x, $y) => strcmp($y->at, $x->at));
+                }
                 $sum = ['all' => 0, 'red' => 0, 'late' => 0, 'wait' => 0, 'done' => 0];
                 $days = [];
                 for ($t = $r['a']->copy(); $t->lte($r['b']) && count($days) < 400; $t->addDay()) {
