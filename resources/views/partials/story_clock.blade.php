@@ -7,6 +7,7 @@
             <button type="button" class="btn btn-default" data-clock="none" id="librefdb-clock-label" style="min-width: 150px; cursor: default"></button>
             <button type="button" class="btn btn-default" data-clock="next" title="{{ $t('story.day_next') }}"><i class="fa fa-chevron-right"></i></button>
         </div>
+        <button type="button" class="btn btn-default btn-sm" id="librefdb-clock-refresh" style="margin-left: 8px" title="{{ $t('story.refresh') }}"><i class="fa fa-refresh"></i></button>
         <span class="small text-muted" style="margin-left: 8px">{{ $t('story.day_hint') }}</span>
     </div>
     <div style="display: flex; flex-wrap: wrap; gap: 30px; align-items: flex-start">
@@ -40,6 +41,8 @@
         var STEPS = ['#c0392b', '#d9534f', '#e8743b', '#f0973c', '#f5b843', '#f2d74e', '#c9d84f', '#9bcb55', '#6cbb5a', '#45a64f', '#2e8b3e'];
         var PAL = ['#337ab7', '#5cb85c', '#f0ad4e', '#8e44ad', '#31b0d5', '#d9534f', '#16a085', '#7f8c8d'];
         var days = Object.keys(C.days || {}), idx = days.length - 1, selHour = null; // the dial is always ONE day (default: the last one)
+        var KEEP = window.__lfdbClockKeep; window.__lfdbClockKeep = null; // set by the refresh button: stay on the same day / hour
+        if (KEEP) { var ki = KEEP.day === null ? -1 : days.indexOf(KEEP.day); if (ki >= 0 || KEEP.day === null) { idx = ki; selHour = KEEP.hour; } }
         var NS = 'http://www.w3.org/2000/svg';
         function pt(r, deg) { var a = (deg - 90) * Math.PI / 180; return [130 + r * Math.cos(a), 130 + r * Math.sin(a)]; }
         function sector(r1, r2, a1, a2) {
@@ -345,5 +348,21 @@
         });
         document.getElementById('librefdb-hour-close').addEventListener('click', function (e) { e.preventDefault(); selHour = null; draw(); });
         draw();
+        // ⟳ reload the data of this card only (no F5): fetch the page again, swap this block + its script, keep day and hour
+        document.getElementById('librefdb-clock-refresh').addEventListener('click', function () {
+            var btn = this, ic = btn.querySelector('i'), old = document.getElementById('librefdb-view-clock'), oldScript = document.currentScript || null;
+            ic.classList.add('fa-spin'); btn.disabled = true;
+            fetch(location.href, {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html'), nw = doc.getElementById('librefdb-view-clock');
+                if (!nw) throw 0;
+                var sc = nw.nextElementSibling;
+                window.__lfdbClockKeep = {day: idx < 0 ? null : days[idx], hour: selHour};
+                nw.style.display = old.style.display;
+                var holder = old.parentNode, next = old.nextElementSibling;
+                if (next && next.tagName === 'SCRIPT') next.parentNode.removeChild(next);
+                holder.replaceChild(nw, old);
+                var ns = document.createElement('script'); ns.textContent = sc ? sc.textContent : ''; nw.parentNode.insertBefore(ns, nw.nextSibling);
+            }).catch(function () { ic.classList.remove('fa-spin'); btn.disabled = false; btn.title = '⚠'; });
+        });
     })();
 </script>

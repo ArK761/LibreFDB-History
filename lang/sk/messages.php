@@ -230,6 +230,7 @@ return [
         'moved_sw' => 'presun na switch',
         'moved_port' => 'presun na port',
         'vlan_change' => 'zmena VLAN',
+        'refresh' => 'Obnoviť údaje',
         'vlan_added' => 'VLAN pridaná',
         'vlan_back' => 'VLAN späť',
         'last_change' => 'Posledná zmena',

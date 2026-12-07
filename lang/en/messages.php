@@ -230,6 +230,7 @@ return [
         'moved_sw' => 'moved to switch',
         'moved_port' => 'moved to port',
         'vlan_change' => 'VLAN changed',
+        'refresh' => 'Refresh data',
         'vlan_added' => 'VLAN added',
         'vlan_back' => 'VLAN back',
         'last_change' => 'Last change',
