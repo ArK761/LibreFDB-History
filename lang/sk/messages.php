@@ -570,6 +570,7 @@ return [
         'svc_step_back' => 'Späť v sieti',
         'svc_step_off' => 'Zatiaľ mimo siete',
         'svc_now' => 'Teraz',
+        'moved_marked' => 'presun na iný nastavovací port',
         'svc_since' => 'od',
         'tree_prev' => 'predtým',
         'f_status' => 'Stav',

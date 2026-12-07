@@ -117,10 +117,16 @@ class InstallPorts
             $to = $p->marked_to ?? $now;
             $rows = $db->table('fdb_entries AS e')->where('e.librenms_device_id', $p->librenms_device_id)->where('e.port_key', $p->port_key)
                 ->whereBetween('e.first_seen', [$p->marked_from, $to])
-                ->selectRaw('e.mac_address, e.vendor, e.first_seen, EXISTS (SELECT 1 FROM fdb_entries o WHERE o.mac_address = e.mac_address AND o.first_seen < e.first_seen) AS known,
+                ->selectRaw('e.mac_address, e.vendor, e.first_seen, EXISTS (SELECT 1 FROM fdb_entries o WHERE o.mac_address = e.mac_address AND o.first_seen < e.first_seen
+                        AND NOT EXISTS (SELECT 1 FROM install_ports m WHERE m.librenms_device_id = o.librenms_device_id AND m.port_key = o.port_key)) AS known,
+                    EXISTS (SELECT 1 FROM fdb_entries o WHERE o.mac_address = e.mac_address AND o.first_seen < e.first_seen
+                        AND EXISTS (SELECT 1 FROM install_ports m WHERE m.librenms_device_id = o.librenms_device_id AND m.port_key = o.port_key)) AS from_marked,
                     EXISTS (SELECT 1 FROM netbox_macs n WHERE n.mac_address = e.mac_address AND n.valid_to IS NULL AND n.deleted_at IS NULL) AS in_nb')
                 ->get();
             foreach ($rows as $r) {
+                if (! $r->known && $r->from_marked) {
+                    continue; // moved between marked (setup) ports: the case of the first port goes on
+                }
                 $reason = ! $r->known ? 'new' : ($r->in_nb ? 'service' : 'no_netbox');
                 if ($reason !== 'new' && (string) PluginSettings::get('install_'.$reason) !== 'case') {
                     continue; // chosen as "information only" -> shown in the "PC in for repair / known MACs" list
@@ -167,11 +173,16 @@ class InstallPorts
                 $o = $objs->sortBy('first_seen')->first();
                 $set += ['netbox_at' => max((string) $o->first_seen, (string) $c->seen_at), 'netbox_name' => $o->name, 'netbox_url' => $o->url];
             }
-            if (! $c->elsewhere_at) {
+            {
+                // "elsewhere" = a place that is NOT a marked (setup) port; a move between marked ports is no deployment
                 $e = $db->table('fdb_entries')->whereIn('mac_address', array_unique($macs))->where('first_seen', '>=', $c->seen_at)
                     ->where(fn ($w) => $w->where('librenms_device_id', '<>', $p->librenms_device_id)->orWhere('port_key', '<>', $p->port_key))
+                    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('install_ports AS m')->whereColumn('m.librenms_device_id', 'fdb_entries.librenms_device_id')->whereColumn('m.port_key', 'fdb_entries.port_key'))
                     ->orderBy('first_seen')->first();
-                if ($e) {
+                if (! $e && $c->elsewhere_at) { // earlier counted a marked port as "elsewhere" -> take it back
+                    $set += ['elsewhere_at' => null, 'elsewhere_mac' => null, 'elsewhere_place' => null];
+                }
+                if ($e && ! $c->elsewhere_at) {
                     $set += ['elsewhere_at' => $e->first_seen, 'elsewhere_mac' => $e->mac_address,
                         'elsewhere_place' => mb_substr(($e->device_display ?: ($e->device_sysname ?: $e->device_hostname)).' · '.$e->port_ifname
                             .($e->port_ifalias ? ' · '.$e->port_ifalias : '').' · VLAN '.($e->vlan ?: '—'), 0, 500)];

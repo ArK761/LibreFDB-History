@@ -570,6 +570,7 @@ return [
         'svc_step_back' => 'Back on the network',
         'svc_step_off' => 'Not on the network yet',
         'svc_now' => 'Now',
+        'moved_marked' => 'moved to another setup port',
         'svc_since' => 'since',
         'tree_prev' => 'before',
         'f_status' => 'Status',

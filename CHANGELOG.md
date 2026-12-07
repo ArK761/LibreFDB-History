@@ -239,3 +239,4 @@
 - 0.0.147 Circular view: the hour that is not over yet (today) is split into four 15-minute quarters (past coloured, running dotted, future grey).
 - 0.0.148 Circular view: the running hour is split into four rings (15 min each, inner = :00) instead of thin slices.
 - 0.0.149 Installation audit PDF: button only for a chosen port; PDF list of PCs in service has a "Now" column (back on the network / not yet).
+- 0.0.150 Installation ports: a move between marked (setup) ports is no deployment ("elsewhere" ignores marked ports, shown as "moved to another setup port"); setup > normal port > setup again = PC in service.
