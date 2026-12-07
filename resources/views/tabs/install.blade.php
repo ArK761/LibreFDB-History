@@ -23,8 +23,14 @@
     .ip-tree { list-style: none; margin: 0; padding: 0 0 0 4px; } .ip-tree ul { list-style: none; margin: 0; padding-left: 22px; border-left: 1px dashed rgba(0,0,0,.25); }
     .ip-tree li { padding: 3px 0; } .ip-tree .leaf { padding-left: 6px; }
     .ip-filter { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 14px; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
-    .ip-chips4 { display: grid !important; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px !important; }
-    .ip-chips4 .ip-chip { padding: 1px 6px; font-size: 11px; white-space: nowrap; text-align: center; }
+    .ip-chips4 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px !important; }
+    .ip-chips4 .ip-chip { padding: 1px 6px; font-size: 11px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .ip-card { min-width: 0; overflow: hidden; } .ip-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } @media (max-width: 760px) { .ip-cards { grid-template-columns: minmax(0, 1fr) !important; } }
+    .ip-svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } @media (max-width: 900px) { .ip-svc-grid { grid-template-columns: minmax(0, 1fr); } }
+    .ip-svc-frame { border: 2px solid #8e44ad; border-radius: 8px; background: rgba(142,68,173,.04); overflow: hidden; min-width: 0; }
+    .ip-svc-head { padding: 6px 10px; background: rgba(142,68,173,.14); border-bottom: 1px solid rgba(142,68,173,.3); word-break: break-word; }
+    .ip-svc-step { padding: 6px 10px; word-break: break-word; } .ip-svc-arrow { padding: 0 10px; color: #8e44ad; line-height: 1; }
+    .ip-svc-back { background: rgba(92,184,92,.15); color: #2e7d32; } .ip-svc-off { background: rgba(0,0,0,.05); }
     .ip-card h4 { padding-right: 120px; }
     .ip-chip.zero { background: rgba(0,0,0,.08); color: #999; }
     .ip-spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; margin-top: 6px; }
@@ -297,28 +303,28 @@
             <div class="panel-heading" style="border-top: 1px solid rgba(0,0,0,.1)"><strong><i class="fa fa-wrench"></i> {{ $t('install.service') }}</strong> <span class="badge">{{ count($iService) }}</span>
                 <small class="text-muted">{{ $t('install.service_help') }}</small></div>
             <div class="panel-body">
-                <ul class="ip-tree">
-                    @foreach($svcGroups as $gk => $items)
-                        @if($items->isEmpty()) @continue @endif
-                        <li><span class="ip-chip ip-{{ $gk }}">{{ $gk === 'svc' ? '🔧 '.$t('install.tree_svc') : 'ℹ '.$t('install.tree_info') }}</span> <span class="badge">{{ $items->count() }}</span>
-                            <ul>
-                                @foreach($items->groupBy(fn ($c) => ($iSel === 'all' ? $c->port_label.' ← ' : '').($c->before ?: '—')) as $place => $rows)
-                                    <li><i class="fa fa-map-marker text-muted"></i> <span class="text-muted">{{ $t('install.tree_prev') }}:</span> <strong>{{ $place }}</strong>
-                                        <ul>
-                                            @foreach($rows as $c)
-                                                <li class="leaf"><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c->mac_address }}"><code>{{ $macFmt($c->mac_address) }}</code></a>
-                                                    <a href="#" class="librefdb-copy" data-copy="{{ $macFmt($c->mac_address) }}"><i class="fa fa-clipboard"></i></a>
-                                                    · {{ $c->vendor }} · {{ $t('install.on_port') }} {{ $dt($c->seen_at) }}@if($c->before_at) <span class="text-muted">· {{ $t('install.last_there') }} {{ $dt($c->before_at) }}</span>@endif
-                                                    · @if($c->nb_url)<a href="{{ $c->nb_url }}" target="_blank" rel="noopener">{{ $c->nb }}</a>@elseif($c->nb){{ $c->nb }}@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>@endif
-                                                </li>
-                                            @endforeach
-                                        </ul>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </li>
+                <div class="ip-svc-grid">
+                    @foreach($iService as $c)
+                        <div class="ip-svc-frame">
+                            <div class="ip-svc-head">
+                                <span class="ip-chip ip-{{ $c->nb ? 'svc' : 'info' }}">{{ $c->nb ? '🔧' : 'ℹ' }}</span>
+                                @if($c->nb_url)<a href="{{ $c->nb_url }}" target="_blank" rel="noopener"><strong>{{ $c->nb }}</strong></a>@elseif($c->nb)<strong>{{ $c->nb }}</strong>@else<span class="text-danger">{{ $t('netbox.not_in') }}</span>@endif
+                                · <a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $c->mac_address }}"><code>{{ $macFmt($c->mac_address) }}</code></a>
+                                <a href="#" class="librefdb-copy" data-copy="{{ $macFmt($c->mac_address) }}"><i class="fa fa-clipboard"></i></a>
+                                <span class="text-muted">· {{ $c->vendor }}</span>
+                            </div>
+                            <div class="ip-svc-step"><i class="fa fa-wrench text-muted"></i> <b>{{ $t('install.svc_step_service') }}</b><br>
+                                <span class="text-muted">{{ $t('install.tree_prev') }}:</span> {{ ($iSel === 'all' ? $c->port_label.' ← ' : '').($c->before ?: '—') }}@if($c->before_at) <span class="text-muted">({{ $t('install.last_there') }} {{ $dt($c->before_at) }})</span>@endif<br>
+                                <span class="text-muted">{{ $t('install.on_port') }}</span> {{ $dt($c->seen_at) }}</div>
+                            <div class="ip-svc-arrow">│</div>
+                            @if($c->cur_online)
+                                <div class="ip-svc-step ip-svc-back"><i class="fa fa-check-circle"></i> <b>{{ $t('install.svc_step_back') }}</b><br>{{ $c->cur_place }} <span class="text-muted">· {{ $t('install.svc_since') }} {{ $dt($c->cur_at) }}</span></div>
+                            @else
+                                <div class="ip-svc-step ip-svc-off"><i class="fa fa-pause-circle"></i> <b>{{ $t('install.svc_step_off') }}</b>@if($c->cur_at)<br><span class="text-muted">{{ $t('install.svc_since') }} {{ $dt($c->cur_at) }}@if($c->cur_place) · {{ $c->cur_place }}@endif</span>@endif</div>
+                            @endif
+                        </div>
                     @endforeach
-                </ul>
+                </div>
             </div>
         @endif
     </div>

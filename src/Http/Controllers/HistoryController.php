@@ -899,10 +899,13 @@ class HistoryController extends Controller
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('install_cases AS c')->whereColumn('c.mac_address', 'e.mac_address')->where('c.install_port_id', $p->id))
                 ->get(['e.mac_address', 'e.vendor', 'e.first_seen']) as $e) {
                 $prev = $db->table('fdb_entries')->where('mac_address', $e->mac_address)->where('first_seen', '<', $e->first_seen)->orderByDesc('last_seen')->first();
+                $cur = $db->table('fdb_entries')->where('mac_address', $e->mac_address)->orderByDesc('is_online')->orderByDesc('last_seen')->first();
+                $curPlace = $cur ? ($cur->device_display ?: ($cur->device_sysname ?: $cur->device_hostname)).' · '.$cur->port_ifname.($cur->port_ifalias ? ' · '.$cur->port_ifalias : '') : null;
                 $nb = $db->table('netbox_macs')->where('mac_address', $e->mac_address)->whereNull('valid_to')->whereNull('deleted_at')->first(['name', 'url']);
                 $service[] = (object) ['mac_address' => $e->mac_address, 'vendor' => $e->vendor, 'seen_at' => $e->first_seen, 'port_label' => $p->switch_name.' · '.$p->port_name,
                     'before' => $prev ? ($prev->device_display ?: ($prev->device_sysname ?: $prev->device_hostname)).' · '.$prev->port_ifname.($prev->port_ifalias ? ' · '.$prev->port_ifalias : '') : '',
-                    'before_at' => $prev->last_seen ?? null, 'nb' => $nb->name ?? null, 'nb_url' => $nb->url ?? null];
+                    'before_at' => $prev->last_seen ?? null, 'nb' => $nb->name ?? null, 'nb_url' => $nb->url ?? null,
+                    'cur_online' => (bool) ($cur->is_online ?? false), 'cur_place' => $curPlace, 'cur_at' => $cur ? ($cur->is_online ? $cur->first_seen : $cur->last_seen) : null];
             }
         }
         usort($service, fn ($x, $y) => strcmp($y->seen_at, $x->seen_at));

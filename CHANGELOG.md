@@ -235,3 +235,4 @@
 - 0.0.143 Circular view, click on an hour: pieces grouped by switch - heading "switch · port" with its online/offline pieces and VLANs in a frame; several switches/ports under each other separated by "moved to switch/port".
 - 0.0.144 Hour detail: each switch is one closed frame (2 px line, rounded corners, header strip with "switch · port", pieces in aligned columns inside).
 - 0.0.145 Circular view: refresh button reloads just that block without F5 and keeps the chosen day and hour.
+- 0.0.146 Installation ports: cards in 2 columns with chips that no longer overflow; PC in service is one frame per PC (in service → back on the network / not on the network yet).
