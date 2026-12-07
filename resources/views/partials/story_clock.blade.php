@@ -63,7 +63,7 @@
             var keep = selHour; // moving to another day keeps the chosen hour open
             if (keep !== null) setTimeout(function () { var x = document.querySelector('#librefdb-dial path[data-h="' + keep + '"]'); if (x) hourDetail(keep, x); }, 0);
             var dial = document.getElementById('librefdb-dial'); dial.innerHTML = '';
-            // the hour that is not over yet (today) is split into 4 quarters of 15 min: past = coloured, running = dotted, future = grey
+            // the hour that is not over yet (today) is split into 4 rings (inner = :00 ... outer = :45) of 15 min: past = coloured, running = dotted, future = grey
             var nowTs = C.known[1], curH = -1;
             if (idx >= 0) { var dd = C.days[days[idx]].ts; if (nowTs >= dd && nowTs < dd + 86400) curH = Math.floor((nowTs - dd) / 3600); }
             function quarterPct(from, to) { // share of [from, min(to, now)] online (union of all places)
@@ -79,7 +79,7 @@
                     var h0 = C.days[days[idx]].ts + h * 3600;
                     for (var qi = 0; qi < 4; qi++) {
                         var qf = h0 + qi * 900, qp = quarterPct(qf, qf + 900), run = qp !== null && nowTs < qf + 900;
-                        var qpath = el('path', {d: sector(62, 108, h * 15 + qi * 3.75 + 0.5, h * 15 + (qi + 1) * 3.75 - 0.5), fill: qp === null ? 'rgba(0,0,0,.07)' : STEPS[Math.round(qp / 10)], 'data-h': h},
+                        var qpath = el('path', {d: sector(62 + qi * 11.5, 62 + (qi + 1) * 11.5 - 1, h * 15 + 0.6, (h + 1) * 15 - 0.6), fill: qp === null ? 'rgba(0,0,0,.07)' : STEPS[Math.round(qp / 10)], 'data-h': h},
                             pad(h) + ':' + pad(qi * 15) + ' – ' + (qi === 3 ? pad((h + 1) % 24) + ':00' : pad(h) + ':' + pad(qi * 15 + 15)) + ': ' + (qp === null ? T.nodata : qp + ' % online' + (run ? ' …' : '')));
                         if (run) { qpath.setAttribute('stroke', '#555'); qpath.setAttribute('stroke-dasharray', '3 2'); qpath.setAttribute('stroke-width', '1.2'); }
                         qpath.addEventListener('click', function () { hourDetail(+this.dataset.h, this); });
