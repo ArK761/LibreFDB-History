@@ -231,7 +231,7 @@
                     <button class="btn btn-default btn-sm">{{ $t('stats.apply') }}</button>
                 </form>
             @endif
-            <a class="btn btn-success btn-sm" style="margin-left: auto" href="{{ $selQ(['pdf' => 1]) }}"><i class="fa fa-file-pdf-o"></i> {{ $t('install.pdf') }}</a>
+            @if($iSel !== 'all')<a class="btn btn-success btn-sm" style="margin-left: auto" href="{{ $selQ(['pdf' => 1]) }}"><i class="fa fa-file-pdf-o"></i> {{ $t('install.pdf') }}</a>@endif
         </div>
         <div class="panel-body">
             <div class="ip-sum">

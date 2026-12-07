@@ -58,10 +58,11 @@
 @if($iService)
     <h3 style="font-size: 11pt; margin: 14px 0 4px">{{ $t('install.service') }} ({{ count($iService) }})</h3>
     <div class="muted" style="margin-bottom: 4px">{{ $t('install.service_help') }}</div>
-    <table class="list"><thead><tr><th>MAC</th>@if(! $port)<th>{{ $t('col.port') }}</th>@endif<th>{{ $t('col.vendor') }}</th><th>{{ $t('install.on_port') }}</th><th>{{ $t('install.before') }}</th><th>NetBox</th></tr></thead><tbody>
+    <table class="list"><thead><tr><th>MAC</th>@if(! $port)<th>{{ $t('col.port') }}</th>@endif<th>{{ $t('col.vendor') }}</th><th>{{ $t('install.on_port') }}</th><th>{{ $t('install.before') }}</th><th>{{ $t('install.svc_now') }}</th><th>NetBox</th></tr></thead><tbody>
     @foreach($iService as $c)
         <tr><td>{{ $mac($c->mac_address) }}</td>@if(! $port)<td>{{ $c->port_label }}</td>@endif<td>{{ $c->vendor }}</td><td>{{ $dt($c->seen_at) }}</td>
-            <td>{{ $c->before }}@if($c->before_at)<br><span class="muted">{{ $t('install.last_there') }} {{ $dt($c->before_at) }}</span>@endif</td><td>{{ $c->nb ?: $t('netbox.not_in') }}</td></tr>
+            <td>{{ $c->before }}@if($c->before_at)<br><span class="muted">{{ $t('install.last_there') }} {{ $dt($c->before_at) }}</span>@endif</td><td>@if($c->cur_online)<b style="color: #2e7d32">{{ $t('install.svc_step_back') }}</b><br>{{ $c->cur_place }}<br><span class="muted">{{ $t('install.svc_since') }} {{ $dt($c->cur_at) }}</span>@else{{ $t('install.svc_step_off') }}@if($c->cur_at)<br><span class="muted">{{ $t('install.svc_since') }} {{ $dt($c->cur_at) }}</span>@endif @endif</td>
+            <td>{{ $c->nb ?: $t('netbox.not_in') }}</td></tr>
     @endforeach
     </tbody></table>
 @endif
