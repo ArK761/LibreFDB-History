@@ -184,6 +184,12 @@
                             <span class="ip-chip {{ $p['cnt'][$st] ? 'ip-'.$st : 'zero' }}" title="{{ $stLabel[$st] }}"><b>{{ $p['cnt'][$st] }}</b> {{ $stLabel[$st] }}</span>
                         @endforeach
                     </div>
+                    @if($p['mv_in'] || $p['mv_out'])
+                    <div class="ip-chips ip-chips2" style="margin-top: 0">
+                        @if($p['mv_in'])<span class="ip-chip" style="background: #31708f" title="{{ implode("\n", $p['mv_in_tip']) }}">⇄ <b>{{ $p['mv_in'] }}</b> {{ $t('install.mv_in_chip') }}</span>@endif
+                        @if($p['mv_out'])<span class="ip-chip" style="background: #777" title="{{ implode("\n", $p['mv_out_tip']) }}">⇄ <b>{{ $p['mv_out'] }}</b> {{ $t('install.mv_out_chip') }}</span>@endif
+                    </div>
+                    @endif
                     @if($p['svc'] || $p['info'])
                     <div class="ip-chips ip-chips2" style="margin-top: 0">
                         @if($p['svc'])<span class="ip-chip ip-svc" title="{{ $t('install.service_help') }}">🔧 <b>{{ $p['svc'] }}</b> {{ $t('install.svc_chip') }}</span>@endif

@@ -845,6 +845,34 @@ class HistoryController extends Controller
                     $out['iPorts'][$key][$sv->nb ? 'svc' : 'info']++;
                 }
             }
+            // moves between marked (setup) ports in the last 30 days -> chips on the cards (in = arrived from another setup port, out = went to one)
+            foreach ($out['iPorts'] as $k => $_) {
+                $out['iPorts'][$k] += ['mv_in' => 0, 'mv_out' => 0, 'mv_in_tip' => [], 'mv_out_tip' => []];
+            }
+            $since30 = $now->copy()->subDays(29)->startOfDay()->toDateTimeString();
+            $portByKey = $periods->groupBy(fn ($p) => $p->librenms_device_id.'|'.$p->port_key);
+            foreach ($cases->where('seen_at', '>=', $since30) as $oc) {
+                $op = $periods->firstWhere('id', $oc->install_port_id);
+                if (! $op) {
+                    continue;
+                }
+                $fromKey = $op->librenms_device_id.'|'.$op->port_key;
+                $seenTo = [];
+                foreach ($db->table('fdb_entries')->where('mac_address', $oc->mac_address)->where('first_seen', '>=', $oc->seen_at)
+                    ->where(fn ($w) => $w->where('librenms_device_id', '<>', $op->librenms_device_id)->orWhere('port_key', '<>', $op->port_key))
+                    ->orderBy('first_seen')->get(['librenms_device_id', 'port_key', 'first_seen']) as $e) {
+                    $toKey = $e->librenms_device_id.'|'.$e->port_key;
+                    if (! isset($portByKey[$toKey]) || isset($seenTo[$toKey]) || ! isset($out['iPorts'][$toKey]) || ! isset($out['iPorts'][$fromKey])) {
+                        continue;
+                    }
+                    $seenTo[$toKey] = true;
+                    $mac = strtoupper(implode(':', str_split($oc->mac_address, 2)));
+                    $out['iPorts'][$fromKey]['mv_out']++;
+                    $out['iPorts'][$fromKey]['mv_out_tip'][] = $mac.' → '.$out['iPorts'][$toKey]['switch'].' · '.$out['iPorts'][$toKey]['port'];
+                    $out['iPorts'][$toKey]['mv_in']++;
+                    $out['iPorts'][$toKey]['mv_in_tip'][] = $mac.' ← '.$out['iPorts'][$fromKey]['switch'].' · '.$out['iPorts'][$fromKey]['port'];
+                }
+            }
             // detail: one port or all ports, cases first seen in the chosen period
             $sel = (string) $request->query('p', '');
             if ($sel !== '' && ($sel === 'all' || isset($out['iPorts'][$sel]))) {
