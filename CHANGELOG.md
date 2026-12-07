@@ -240,3 +240,4 @@
 - 0.0.148 Circular view: the running hour is split into four rings (15 min each, inner = :00) instead of thin slices.
 - 0.0.149 Installation audit PDF: button only for a chosen port; PDF list of PCs in service has a "Now" column (back on the network / not yet).
 - 0.0.150 Installation ports: a move between marked (setup) ports is no deployment ("elsewhere" ignores marked ports, shown as "moved to another setup port"); setup > normal port > setup again = PC in service.
+- 0.0.151 Installation ports: "moved to another setup port" lists the target ports as links (opens that port in the plugin + LibreNMS port icon) with times; one case per MAC when it shows up on two marked ports at once (duplicates cleaned up).

@@ -119,9 +119,10 @@ class InstallPorts
                 ->whereBetween('e.first_seen', [$p->marked_from, $to])
                 ->selectRaw('e.mac_address, e.vendor, e.first_seen, EXISTS (SELECT 1 FROM fdb_entries o WHERE o.mac_address = e.mac_address AND o.first_seen < e.first_seen
                         AND NOT EXISTS (SELECT 1 FROM install_ports m WHERE m.librenms_device_id = o.librenms_device_id AND m.port_key = o.port_key)) AS known,
-                    EXISTS (SELECT 1 FROM fdb_entries o WHERE o.mac_address = e.mac_address AND o.first_seen < e.first_seen
-                        AND EXISTS (SELECT 1 FROM install_ports m WHERE m.librenms_device_id = o.librenms_device_id AND m.port_key = o.port_key)) AS from_marked,
-                    EXISTS (SELECT 1 FROM netbox_macs n WHERE n.mac_address = e.mac_address AND n.valid_to IS NULL AND n.deleted_at IS NULL) AS in_nb')
+                    EXISTS (SELECT 1 FROM fdb_entries o JOIN install_ports m ON m.librenms_device_id = o.librenms_device_id AND m.port_key = o.port_key
+                        WHERE o.mac_address = e.mac_address AND NOT (o.librenms_device_id = e.librenms_device_id AND o.port_key = e.port_key)
+                        AND (o.first_seen < e.first_seen OR (o.first_seen = e.first_seen AND m.id < ?))) AS from_marked,
+                    EXISTS (SELECT 1 FROM netbox_macs n WHERE n.mac_address = e.mac_address AND n.valid_to IS NULL AND n.deleted_at IS NULL) AS in_nb', [$p->id])
                 ->get();
             foreach ($rows as $r) {
                 if (! $r->known && $r->from_marked) {
@@ -134,6 +135,14 @@ class InstallPorts
                 $db->table('install_cases')->insertOrIgnore(['install_port_id' => $p->id, 'mac_address' => $r->mac_address, 'vendor' => $r->vendor,
                     'seen_at' => $r->first_seen, 'deadline' => Carbon::parse($r->first_seen)->addDays($days), 'reason' => $reason]);
             }
+        }
+
+        // 1b) clean up duplicates: the same MAC appearing on two marked ports at once keeps only the case of the first one
+        foreach ($db->table('install_cases AS c')->whereNull('c.elsewhere_at')->whereNull('c.netbox_at')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('install_cases AS c2')->whereColumn('c2.mac_address', 'c.mac_address')->whereColumn('c2.install_port_id', '<>', 'c.install_port_id')
+                ->whereColumn('c2.seen_at', '<=', 'c.seen_at')->where(fn ($w) => $w->whereColumn('c2.seen_at', '<', 'c.seen_at')->orWhereColumn('c2.install_port_id', '<', 'c.install_port_id')))
+            ->pluck('c.id') as $dupId) {
+            $db->table('install_cases')->where('id', $dupId)->delete();
         }
 
         // 2a) NetBox record of a case disappeared (tenant deleted / MAC removed) -> step 3 is not done any more

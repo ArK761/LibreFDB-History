@@ -863,14 +863,14 @@ class HistoryController extends Controller
                     $c->status = \ArK761\LibreFdbHistory\Support\InstallPorts::status($c, $now);
                     $p = $portOf[$c->install_port_id];
                     $c->port_label = $p->switch_name.' · '.$p->port_name;
-                    $c->moved_place = null; // moved to another marked (setup) port, not deployed yet
+                    $c->moved = []; // moved to other marked (setup) ports, not deployed yet: [key, label, at, device, port id]
                     if (! $c->elsewhere_at) {
-                        $mv = $db->table('fdb_entries AS e')->where('e.mac_address', $c->mac_address)->where('e.first_seen', '>=', $c->seen_at)
+                        foreach ($db->table('fdb_entries AS e')->where('e.mac_address', $c->mac_address)->where('e.first_seen', '>=', $c->seen_at)
                             ->where(fn ($w) => $w->where('e.librenms_device_id', '<>', $p->librenms_device_id)->orWhere('e.port_key', '<>', $p->port_key))
                             ->whereExists(fn ($q) => $q->selectRaw('1')->from('install_ports AS m')->whereColumn('m.librenms_device_id', 'e.librenms_device_id')->whereColumn('m.port_key', 'e.port_key'))
-                            ->orderByDesc('e.is_online')->orderByDesc('e.last_seen')->first();
-                        if ($mv) {
-                            $c->moved_place = ($mv->device_display ?: ($mv->device_sysname ?: $mv->device_hostname)).' · '.$mv->port_ifname.($mv->port_ifalias ? ' · '.$mv->port_ifalias : '').' · '.$mv->first_seen;
+                            ->orderBy('e.first_seen')->get(['e.librenms_device_id', 'e.port_key', 'e.librenms_port_id', 'e.device_display', 'e.device_sysname', 'e.device_hostname', 'e.port_ifname', 'e.first_seen']) as $mv) {
+                            $c->moved[] = [$mv->librenms_device_id.'|'.$mv->port_key, ($mv->device_display ?: ($mv->device_sysname ?: $mv->device_hostname)).' · '.$mv->port_ifname,
+                                $mv->first_seen, (int) $mv->librenms_device_id, (int) $mv->librenms_port_id];
                         }
                     }
                     $sum['all']++;
