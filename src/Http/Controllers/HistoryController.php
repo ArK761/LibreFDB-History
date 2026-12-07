@@ -809,7 +809,7 @@ class HistoryController extends Controller
             default => $d,
         };
 
-        return ['per' => $per, 'd' => $d->toDateString(), 'a' => $a, 'b' => $b, 'prev' => $step(-1)->toDateString(), 'next' => $step(1)->toDateString(),
+        return ['per' => $per, 'd' => $d->toDateString(), 'a' => $a, 'b' => $b, 'prev' => $step(-1)->toDateString(), 'next' => $step(1)->toDateString(), 'hasNext' => $b->lt(Carbon::today()),
             'from' => $a->toDateString(), 'to' => $b->toDateString()];
     }
 
@@ -1758,7 +1758,9 @@ class HistoryController extends Controller
             return null;
         }
         try {
-            return Carbon::createFromFormat('Y-m-d', $value);
+            $d = Carbon::createFromFormat('Y-m-d', $value)->startOfDay();
+
+            return $d->gt(Carbon::today()) ? Carbon::today() : $d; // a day that has not come yet cannot be chosen
         } catch (Throwable) {
             return null;
         }

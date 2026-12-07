@@ -223,11 +223,11 @@
             @if($r['per'] !== 'custom')
                 <a class="btn btn-default btn-sm" href="{{ $selQ(['d' => $r['prev']]) }}"><i class="fa fa-chevron-left"></i></a>
                 <strong>{{ $r['a']->format('d.m.Y') }}@if($r['per'] !== 'day') – {{ $r['b']->format('d.m.Y') }}@endif</strong>
-                <a class="btn btn-default btn-sm" href="{{ $selQ(['d' => $r['next']]) }}"><i class="fa fa-chevron-right"></i></a>
+                @if($r['hasNext'])<a class="btn btn-default btn-sm" href="{{ $selQ(['d' => $r['next']]) }}"><i class="fa fa-chevron-right"></i></a>@else<span class="btn btn-default btn-sm disabled"><i class="fa fa-chevron-right"></i></span>@endif
             @else
                 <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline" style="display: inline">
                     <input type="hidden" name="tab" value="install"><input type="hidden" name="p" value="{{ $iSel }}"><input type="hidden" name="per" value="custom">
-                    <input type="date" name="from" value="{{ $r['from'] }}" class="form-control input-sm"> – <input type="date" name="to" value="{{ $r['to'] }}" class="form-control input-sm">
+                    <input type="date" max="{{ date('Y-m-d') }}" name="from" value="{{ $r['from'] }}" class="form-control input-sm"> – <input type="date" max="{{ date('Y-m-d') }}" name="to" value="{{ $r['to'] }}" class="form-control input-sm">
                     <button class="btn btn-default btn-sm">{{ $t('stats.apply') }}</button>
                 </form>
             @endif
@@ -298,8 +298,9 @@
             @endforelse
             </tbody>
         </table>
-        @if(! empty($iMovedIn))
+        @if($iSel !== 'all')
             <div class="panel-heading" style="border-top: 1px solid rgba(0,0,0,.1)"><strong>⇄ {{ $t('install.moved_in') }}</strong> <span class="badge">{{ count($iMovedIn) }}</span></div>
+            @if(empty($iMovedIn))<div class="panel-body text-muted small">{{ $t('install.moved_none') }}</div>@endif
             <table class="table table-condensed" style="margin: 0"><tbody>
                 @foreach($iMovedIn as $m)
                     <tr><td><a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $m->mac_address }}"><code>{{ $macFmt($m->mac_address) }}</code></a> <a href="#" class="librefdb-copy" data-copy="{{ $macFmt($m->mac_address) }}"><i class="fa fa-clipboard"></i></a></td>

@@ -574,6 +574,7 @@ return [
         'moved_in' => 'Moves from other setup ports',
         'moved_from' => 'from port',
         'moved_here' => 'here',
+        'moved_none' => 'No PC arrived on this port from another setup port in this period.',
         'svc_since' => 'since',
         'tree_prev' => 'before',
         'f_status' => 'Status',

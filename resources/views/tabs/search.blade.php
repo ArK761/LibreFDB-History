@@ -61,8 +61,8 @@
                             $fresh = count(array_diff(array_keys(request()->query()), ['tab'])) === 0;
                             $today = \Illuminate\Support\Carbon::now()->toDateString();
                         @endphp
-                        <input type="date" name="new_from" value="{{ ($f['new_from'] ?? '') !== '' ? $f['new_from'] : ($fresh ? $today : '') }}" class="form-control" title="{{ $t('stats.from') }}">
-                        <input type="date" name="new_to" value="{{ ($f['new_to'] ?? '') !== '' ? $f['new_to'] : ($fresh ? $today : '') }}" class="form-control" title="{{ $t('stats.to') }}">
+                        <input type="date" max="{{ date('Y-m-d') }}" name="new_from" value="{{ ($f['new_from'] ?? '') !== '' ? $f['new_from'] : ($fresh ? $today : '') }}" class="form-control" title="{{ $t('stats.from') }}">
+                        <input type="date" max="{{ date('Y-m-d') }}" name="new_to" value="{{ ($f['new_to'] ?? '') !== '' ? $f['new_to'] : ($fresh ? $today : '') }}" class="form-control" title="{{ $t('stats.to') }}">
                         <button type="button" class="btn btn-default btn-sm librefdb-newshift" data-dir="1" title="{{ $t('search.shift_next') }}"><i class="fa fa-chevron-right"></i></button>
                     </div>
                     <div style="display: flex; gap: 4px; margin-top: 3px; align-items: center">
@@ -165,6 +165,7 @@
                 var a = f.value ? parse(f.value) : (t.value ? parse(t.value) : today), z = t.value ? parse(t.value) : a;
                 if (!f.value && !t.value) return go(today, today);
                 var len = Math.round((z - a) / 86400000) + 1, dir = +b.dataset.dir;
+                if (dir > 0 && z >= today) return; // a day that has not come yet cannot be chosen
                 go(day(a.getFullYear(), a.getMonth(), a.getDate() + dir * len), day(z.getFullYear(), z.getMonth(), z.getDate() + dir * len));
             });
         });

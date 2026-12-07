@@ -174,9 +174,9 @@
                     @endforeach
                 </span>
                 <span style="margin-left: 10px"><i class="fa fa-calendar"></i> {{ $t('story.period') }}</span>
-                <input type="date" name="date_from" value="{{ $dateFrom ?? $from->toDateString() }}" class="form-control input-sm">
+                <input type="date" max="{{ date('Y-m-d') }}" name="date_from" value="{{ $dateFrom ?? $from->toDateString() }}" class="form-control input-sm">
                 –
-                <input type="date" name="date_to" value="{{ $dateTo ?? $to->toDateString() }}" class="form-control input-sm">
+                <input type="date" max="{{ date('Y-m-d') }}" name="date_to" value="{{ $dateTo ?? $to->toDateString() }}" class="form-control input-sm">
                 <button type="submit" class="btn btn-default btn-sm">{{ $t('stats.apply') }}</button>
                 <span class="small text-muted" style="margin-left: 8px">
                     <span class="librefdb-legend on"></span> online <span class="librefdb-legend off"></span> offline <span class="librefdb-legend else"></span> {{ $t('story.elsewhere') }} <span class="librefdb-legend none"></span> {{ $t('story.not_there') }}

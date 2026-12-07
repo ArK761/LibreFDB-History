@@ -118,7 +118,7 @@
             <input type="hidden" name="tab" value="watch">
             <strong>{{ $t('watch.log') }}</strong>
             <a class="btn btn-default btn-xs" href="{{ $dayLink($d->copy()->subDay()) }}"><i class="fa fa-chevron-left"></i></a>
-            <input type="date" name="day" value="{{ $wDay }}" class="form-control input-sm" onchange="this.form.submit()" style="width: 150px">
+            <input type="date" max="{{ date('Y-m-d') }}" name="day" value="{{ $wDay }}" class="form-control input-sm" onchange="this.form.submit()" style="width: 150px">
             @if($d->lt(\Illuminate\Support\Carbon::today()))<a class="btn btn-default btn-xs" href="{{ $dayLink($d->copy()->addDay()) }}"><i class="fa fa-chevron-right"></i></a>@endif
             <span class="text-muted small">{{ $t('watch.checks', ['count' => count($wLog)]) }} · {{ count($wEvents) }} {{ $t('watch.rows') }}</span>
         </form>

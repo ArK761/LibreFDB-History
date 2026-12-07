@@ -41,8 +41,8 @@
                             @endforeach
                         </select>
                         {{-- show the dates of the chosen period; sent only when the user changes them --}}
-                        <input type="date" name="date_from" value="{{ $showFrom }}" data-orig="{{ $dateFrom ? '' : $showFrom }}" class="form-control librefdb-date" style="flex: 1">
-                        <input type="date" name="date_to" value="{{ $showTo }}" data-orig="{{ $dateTo ? '' : $showTo }}" class="form-control librefdb-date" style="flex: 1">
+                        <input type="date" max="{{ date('Y-m-d') }}" name="date_from" value="{{ $showFrom }}" data-orig="{{ $dateFrom ? '' : $showFrom }}" class="form-control librefdb-date" style="flex: 1">
+                        <input type="date" max="{{ date('Y-m-d') }}" name="date_to" value="{{ $showTo }}" data-orig="{{ $dateTo ? '' : $showTo }}" class="form-control librefdb-date" style="flex: 1">
                     </div>
                 </div>
             </div>

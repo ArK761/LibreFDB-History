@@ -574,6 +574,7 @@ return [
         'moved_in' => 'Presuny z iných nastavovacích portov',
         'moved_from' => 'z portu',
         'moved_here' => 'sem',
+        'moved_none' => 'V tomto období neprišlo na tento port žiadne PC z iného nastavovacieho portu.',
         'svc_since' => 'od',
         'tree_prev' => 'predtým',
         'f_status' => 'Stav',
