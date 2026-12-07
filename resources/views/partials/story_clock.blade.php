@@ -63,7 +63,30 @@
             var keep = selHour; // moving to another day keeps the chosen hour open
             if (keep !== null) setTimeout(function () { var x = document.querySelector('#librefdb-dial path[data-h="' + keep + '"]'); if (x) hourDetail(keep, x); }, 0);
             var dial = document.getElementById('librefdb-dial'); dial.innerHTML = '';
+            // the hour that is not over yet (today) is split into 4 quarters of 15 min: past = coloured, running = dotted, future = grey
+            var nowTs = C.known[1], curH = -1;
+            if (idx >= 0) { var dd = C.days[days[idx]].ts; if (nowTs >= dd && nowTs < dd + 86400) curH = Math.floor((nowTs - dd) / 3600); }
+            function quarterPct(from, to) { // share of [from, min(to, now)] online (union of all places)
+                var end = Math.min(to, nowTs), len = end - from; if (len <= 0) return null;
+                var iv = (C.ivs || []).map(function (x) { return [Math.max(x[1], from), Math.min(x[2], end)]; }).filter(function (x) { return x[1] > x[0]; }).sort(function (a, b) { return a[0] - b[0]; });
+                var on = 0, cur = null;
+                iv.forEach(function (x) { if (!cur || x[0] > cur[1]) { if (cur) on += cur[1] - cur[0]; cur = [x[0], x[1]]; } else if (x[1] > cur[1]) cur[1] = x[1]; });
+                if (cur) on += cur[1] - cur[0];
+                return Math.round(on / len * 100);
+            }
             for (var h = 0; h < 24; h++) {
+                if (h === curH) {
+                    var h0 = C.days[days[idx]].ts + h * 3600;
+                    for (var qi = 0; qi < 4; qi++) {
+                        var qf = h0 + qi * 900, qp = quarterPct(qf, qf + 900), run = qp !== null && nowTs < qf + 900;
+                        var qpath = el('path', {d: sector(62, 108, h * 15 + qi * 3.75 + 0.5, h * 15 + (qi + 1) * 3.75 - 0.5), fill: qp === null ? 'rgba(0,0,0,.07)' : STEPS[Math.round(qp / 10)], 'data-h': h},
+                            pad(h) + ':' + pad(qi * 15) + ' – ' + (qi === 3 ? pad((h + 1) % 24) + ':00' : pad(h) + ':' + pad(qi * 15 + 15)) + ': ' + (qp === null ? T.nodata : qp + ' % online' + (run ? ' …' : '')));
+                        if (run) { qpath.setAttribute('stroke', '#555'); qpath.setAttribute('stroke-dasharray', '3 2'); qpath.setAttribute('stroke-width', '1.2'); }
+                        qpath.addEventListener('click', function () { hourDetail(+this.dataset.h, this); });
+                        dial.appendChild(qpath);
+                    }
+                    continue;
+                }
                 var p = v.hours[h];
                 var path = el('path', {d: sector(62, 108, h * 15 + 0.6, (h + 1) * 15 - 0.6), fill: p === null ? 'rgba(0,0,0,.07)' : STEPS[Math.round(p / 10)], 'data-h': h},
                     pad(h) + ':00 – ' + pad((h + 1) % 24) + ':00: ' + (p === null ? T.nodata : p + ' % online'));
