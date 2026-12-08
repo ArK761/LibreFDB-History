@@ -41,13 +41,13 @@ class HotspotCleanup
     /**
      * What would be deleted. Read only.
      *
-     * @return array{error:?string, vlans:int[], days:int, cutoff:string, macs:string[], protected:int, entries:int, segments:int, samples:array}
+     * @return array{error:?string, vlans:int[], days:int, cutoff:string, macs:string[], gone:int, protected:int, entries:int, segments:int, samples:array}
      */
     public static function plan(ConnectionInterface $db, array $vlans, int $days, ?Carbon $now = null): array
     {
         $now ??= Carbon::now();
         $out = ['error' => null, 'vlans' => $vlans, 'days' => $days, 'cutoff' => $now->copy()->subDays(max(1, $days))->toDateTimeString(),
-            'macs' => [], 'protected' => 0, 'entries' => 0, 'segments' => 0, 'samples' => []];
+            'macs' => [], 'gone' => 0, 'protected' => 0, 'entries' => 0, 'segments' => 0, 'samples' => []];
         if (! $vlans) {
             $out['error'] = 'no_vlans';
 
@@ -84,6 +84,10 @@ class HotspotCleanup
         foreach (array_chunk($keep, 500) as $chunk) {
             $ids = $db->table('fdb_entries')->whereIn('mac_address', $chunk)->where('is_online', 0)->where('last_seen', '<', $out['cutoff'])->pluck('id')->all();
             $out['entries'] += count($ids);
+            // MACs that keep at least one entry (online, or newer than the cutoff) do not disappear
+            $stay = $db->table('fdb_entries')->whereIn('mac_address', $chunk)->where(fn ($w) => $w->where('is_online', 1)->orWhere('last_seen', '>=', $out['cutoff']))
+                ->distinct()->pluck('mac_address')->all();
+            $out['gone'] += count($chunk) - count($stay);
             foreach (array_chunk($ids, 500) as $idc) {
                 $out['segments'] += $db->table('fdb_segments')->whereIn('fdb_entry_id', $idc)->count();
             }

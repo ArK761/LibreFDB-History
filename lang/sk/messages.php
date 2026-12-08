@@ -408,7 +408,7 @@ return [
         'hs_confirm' => 'Naozaj zmazať? Nedá sa vrátiť späť. Maže sa len databáza pluginu.',
         'hs_preview' => 'Náhľad (nič sa nezmazalo)',
         'hs_older' => 'záznamy staršie ako',
-        'hs_counts' => 'Zmazalo by sa :entries záznamov a :segments úsekov online/offline, z toho :macs MAC úplne zmizne. Preskočených (inštalačné porty / sledované): :protected MAC.',
+        'hs_counts' => 'Zmazalo by sa :entries záznamov a :segments úsekov online/offline. MAC len z hotspotu je :macs, z toho :gone úplne zmizne (nemá nový záznam), ostatné majú aj novšie záznamy a tie ostanú. Preskočených (inštalačné porty / sledované): :protected MAC.',
         'hs_done' => 'Zmazané: :macs MAC úplne, :entries záznamov, :segments úsekov, :netbox záznamov z NetBoxu.',
         'hs_err_no_vlans' => 'Zadaj aspoň jednu hotspot VLAN.',
         'hs_err_bad_days' => 'Počet dní musí byť aspoň 1.',

@@ -285,7 +285,7 @@ class HistoryController extends Controller
                 $plan = \ArK761\LibreFdbHistory\Support\HotspotCleanup::plan($db, $vlans, $days);
 
                 return $back->with('librefdb_hotspot', $plan['error'] ? ['mode' => 'error', 'error' => $plan['error']] : ['mode' => 'preview', 'vlans' => implode(', ', $vlans), 'days' => $days,
-                    'cutoff' => $plan['cutoff'], 'macs' => count($plan['macs']), 'protected' => $plan['protected'], 'entries' => $plan['entries'], 'segments' => $plan['segments'],
+                    'cutoff' => $plan['cutoff'], 'macs' => count($plan['macs']), 'gone' => $plan['gone'], 'protected' => $plan['protected'], 'entries' => $plan['entries'], 'segments' => $plan['segments'],
                     'samples' => array_map(fn ($r) => (array) $r, $plan['samples'])]);
             }
             if (! $vlans || trim((string) $request->input('confirm')) !== (string) $vlans[0]) {

@@ -449,7 +449,7 @@
                 @else
                     <div class="alert alert-info">
                         <b>{{ $t('settings.hs_preview') }}</b> (VLAN {{ $hotspot['vlans'] }}, {{ $t('settings.hs_older') }} {{ $hotspot['cutoff'] }}):<br>
-                        {{ $t('settings.hs_counts', ['entries' => $hotspot['entries'], 'segments' => $hotspot['segments'], 'macs' => $hotspot['macs'], 'protected' => $hotspot['protected']]) }}
+                        {{ $t('settings.hs_counts', ['entries' => $hotspot['entries'], 'segments' => $hotspot['segments'], 'macs' => $hotspot['macs'], 'gone' => $hotspot['gone'], 'protected' => $hotspot['protected']]) }}
                         @if($hotspot['samples'])
                             <table class="table table-condensed small" style="margin: 6px 0 0; background: transparent"><tbody>
                                 @foreach($hotspot['samples'] as $sm)<tr><td><code>{{ strtoupper(implode(':', str_split($sm['mac_address'], 2))) }}</code></td><td>{{ $sm['vendor'] }}</td><td>{{ $sm['device_hostname'] }} · {{ $sm['port_ifname'] }} · VLAN {{ $sm['vlan'] }}</td><td>{{ $sm['last_seen'] }}</td></tr>@endforeach

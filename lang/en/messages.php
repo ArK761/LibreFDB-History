@@ -408,7 +408,7 @@ return [
         'hs_confirm' => 'Really delete? It cannot be undone. Only the plugin database is changed.',
         'hs_preview' => 'Preview (nothing deleted)',
         'hs_older' => 'records older than',
-        'hs_counts' => ':entries records and :segments online/offline segments would be deleted; :macs MACs disappear completely. Skipped (installation ports / watched): :protected MACs.',
+        'hs_counts' => ':entries records and :segments online/offline segments would be deleted. MACs only on the hotspot: :macs, of which :gone disappear completely (no newer record), the others also have newer records that stay. Skipped (installation ports / watched): :protected MACs.',
         'hs_done' => 'Deleted: :macs MACs completely, :entries records, :segments segments, :netbox NetBox records.',
         'hs_err_no_vlans' => 'Enter at least one hotspot VLAN.',
         'hs_err_bad_days' => 'Days must be at least 1.',
