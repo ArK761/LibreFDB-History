@@ -466,7 +466,6 @@
                     <input type="number" min="1" max="3650" name="hotspot_keep_days" value="{{ $settings['hotspot_keep_days'] }}" class="form-control input-sm" style="width: 90px"></div>
                 <button type="submit" name="action" value="hotspot_preview" class="btn btn-default btn-sm" style="margin-left: 10px"><i class="fa fa-search"></i> {{ $t('settings.hs_preview_btn') }}</button>
                 <div style="margin-top: 8px">
-                    <input name="confirm" class="form-control input-sm" placeholder="{{ $t('settings.hs_confirm_ph') }}" autocomplete="off" style="width: 220px">
                     <button type="submit" name="action" value="hotspot_purge" class="btn btn-danger btn-sm" onclick="return confirm(@js($t('settings.hs_confirm')))"><i class="fa fa-trash"></i> {{ $t('settings.hs_purge_btn') }}</button>
                 </div>
             </form>

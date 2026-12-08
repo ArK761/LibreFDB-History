@@ -247,3 +247,4 @@
 - 0.0.155 Installation ports: day picker above the cards (default today); a port with completely new MACs on that day gets a red border and a red "NEW: N MAC" chip, plus a "NEW: N MAC" total next to the picker.
 - 0.0.156 Settings: hotspot VLAN cleanup (preview first, then delete after typing the first VLAN): removes old records of MACs that were only ever on the chosen VLANs; MACs seen elsewhere, in installation cases or watched in NetBox are never touched; plugin DB only.
 - 0.0.157 Hotspot cleanup preview: shows how many hotspot-only MACs disappear completely (before it wrongly showed all hotspot-only MACs).
+- 0.0.158 Hotspot cleanup: the Delete button only asks "Really delete?" (no VLAN number to type).

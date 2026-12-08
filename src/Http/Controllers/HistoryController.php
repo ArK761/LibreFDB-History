@@ -288,9 +288,6 @@ class HistoryController extends Controller
                     'cutoff' => $plan['cutoff'], 'macs' => count($plan['macs']), 'gone' => $plan['gone'], 'protected' => $plan['protected'], 'entries' => $plan['entries'], 'segments' => $plan['segments'],
                     'samples' => array_map(fn ($r) => (array) $r, $plan['samples'])]);
             }
-            if (! $vlans || trim((string) $request->input('confirm')) !== (string) $vlans[0]) {
-                return $back->with('librefdb_hotspot', ['mode' => 'error', 'error' => 'confirm']);
-            }
             if (self::syncStatus()['running']) {
                 return $back->with('librefdb_hotspot', ['mode' => 'error', 'error' => 'sync_running']);
             }
