@@ -183,7 +183,14 @@
             });
             var curDev = null, curPk = null, curVlan = null, portSeen = {};
             // was this place already online before the shown time? (then it is not something that happened in this day)
-            function carriedAt(pl, t0) { return C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < t0 && iv[2] > t0; }); }
+            // "carried" = this place is no change at t0: it was online at t0, or it is the LAST place the MAC was on before t0
+            // (coming back online on the same switch + port + VLAN after being offline is not a move)
+            function carriedAt(pl, t0) {
+                if (C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < t0 && iv[2] > t0; })) return true;
+                var end = 0;
+                C.ivs.forEach(function (iv) { if (iv[1] < t0 && iv[2] > end) end = iv[2]; });
+                return end > 0 && C.ivs.some(function (iv) { return iv[0] === pl.i && iv[1] < t0 && iv[2] >= end - 120; });
+            }
             function carriedIn(pl) { return carriedAt(pl, lo); }
             // port rename record r = [ts, text, old description, new description, old name, new name] -> lines "description: a → b" / "name: a → b"
             function renTexts(r) {

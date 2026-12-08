@@ -248,3 +248,4 @@
 - 0.0.156 Settings: hotspot VLAN cleanup (preview first, then delete after typing the first VLAN): removes old records of MACs that were only ever on the chosen VLANs; MACs seen elsewhere, in installation cases or watched in NetBox are never touched; plugin DB only.
 - 0.0.157 Hotspot cleanup preview: shows how many hotspot-only MACs disappear completely (before it wrongly showed all hotspot-only MACs).
 - 0.0.158 Hotspot cleanup: the Delete button only asks "Really delete?" (no VLAN number to type).
+- 0.0.159 Circular view: coming back online on the same switch + port + VLAN as the last place before the day is no change (no tree, "Last change" link instead).
