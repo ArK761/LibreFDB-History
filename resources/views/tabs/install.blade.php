@@ -2,8 +2,11 @@
 @php
     $base = url('plugin/librefdb-history').'?tab=install';
     $r = $iRange;
+    $ndToday = $iNewDay === date('Y-m-d');
+    $ndPrev = \Illuminate\Support\Carbon::parse($iNewDay)->subDay()->toDateString();
+    $ndNext = \Illuminate\Support\Carbon::parse($iNewDay)->addDay()->toDateString();
     $link = fn (array $q) => $base.'&'.http_build_query($q);
-    $selQ = fn (array $q = []) => $link(array_merge(['p' => $iSel, 'per' => $r['per'], 'd' => $r['d']] + ($r['per'] === 'custom' ? ['from' => $r['from'], 'to' => $r['to']] : []), $q));
+    $selQ = fn (array $q = []) => $link(array_merge(['nd' => $iNewDay, 'p' => $iSel, 'per' => $r['per'], 'd' => $r['d']] + ($r['per'] === 'custom' ? ['from' => $r['from'], 'to' => $r['to']] : []), $q));
     $stLabel = ['red' => $t('install.s_red'), 'late' => $t('install.s_late'), 'wait' => $t('install.s_wait'), 'done' => $t('install.s_done')];
     $macFmt = fn ($h) => strtoupper(implode(':', str_split($h, 2)));
     $dt = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d.m.Y H:i') : '';
@@ -23,6 +26,8 @@
     .ip-tree { list-style: none; margin: 0; padding: 0 0 0 4px; } .ip-tree ul { list-style: none; margin: 0; padding-left: 22px; border-left: 1px dashed rgba(0,0,0,.25); }
     .ip-tree li { padding: 3px 0; } .ip-tree .leaf { padding-left: 6px; }
     .ip-filter { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 14px; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
+    .ip-newbar { margin-left: 8px; padding: 2px 10px; border-radius: 12px; background: rgba(0,0,0,.08); color: #888; font-weight: 600; } .ip-newbar.has { background: #d9534f; color: #fff; }
+    .ip-card.hasnew { border: 2px solid #d9534f; box-shadow: 0 0 0 3px rgba(217,83,79,.2); } .ip-newchip { background: #d9534f; color: #fff; font-weight: 700; display: inline-block; margin: 6px 0 0; }
     .ip-chips4 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px !important; }
     .ip-chips4 .ip-chip { padding: 1px 6px; font-size: 11px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .ip-card { min-width: 0; overflow: hidden; } .ip-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } @media (max-width: 760px) { .ip-cards { grid-template-columns: minmax(0, 1fr) !important; } }
@@ -159,6 +164,14 @@
         $tot = ['red' => 0, 'late' => 0, 'wait' => 0, 'done' => 0, 'svc' => 0, 'info' => 0];
         foreach ($iPorts as $pp) { foreach (['red', 'late', 'wait', 'done'] as $k) { $tot[$k] += $pp['cnt'][$k]; } $tot['svc'] += $pp['svc']; $tot['info'] += $pp['info']; }
     @endphp
+    <form method="get" action="{{ url('plugin/librefdb-history') }}" class="form-inline" style="margin: 0 0 10px">
+        <input type="hidden" name="tab" value="install">
+        <a class="btn btn-default btn-sm" href="{{ $link(['nd' => $ndPrev]) }}"><i class="fa fa-chevron-left"></i></a>
+        <input type="date" max="{{ date('Y-m-d') }}" name="nd" value="{{ $iNewDay }}" class="form-control input-sm" onchange="this.form.submit()" style="width: 150px">
+        @if(! $ndToday)<a class="btn btn-default btn-sm" href="{{ $link(['nd' => $ndNext]) }}"><i class="fa fa-chevron-right"></i></a>@else<span class="btn btn-default btn-sm disabled"><i class="fa fa-chevron-right"></i></span>@endif
+        @if(! $ndToday)<a class="btn btn-default btn-sm" href="{{ $link([]) }}">{{ $t('install.today') }}</a>@endif
+        <span class="ip-newbar @if($iNewTotal) has @endif">NEW: <b>{{ $iNewTotal }}</b> MAC</span>
+    </form>
     <div class="ip-chips" style="margin: 0 0 12px; align-items: center"><strong style="margin-right: 4px">{{ $t('install.total') }}:</strong>
         @foreach(['red', 'late', 'wait', 'done'] as $st)<span class="ip-chip {{ $tot[$st] ? 'ip-'.$st : 'zero' }}">{{ $tot[$st] }} {{ $stLabel[$st] }}</span>@endforeach
         <span class="ip-chip {{ $tot['svc'] ? 'ip-svc' : 'zero' }}">🔧 {{ $tot['svc'] }} {{ $t('install.svc_chip') }}</span>
@@ -175,10 +188,11 @@
     <div class="ip-cards">
         @foreach($list as $p)
             @php $mx = max(1, max($p['spark'])); @endphp
-            <div class="ip-card {{ $active ? '' : 'off' }} {{ $iSel === $p['key'] ? 'sel' : '' }}">
+            <div class="ip-card {{ $p['new_day'] ? 'hasnew' : '' }} {{ $active ? '' : 'off' }} {{ $iSel === $p['key'] ? 'sel' : '' }}">
                 <a href="{{ $link(['p' => $p['key'], 'per' => $r['per'], 'd' => $r['d']]) }}" style="color: inherit; text-decoration: none; display: block">
                     <h4><i class="fa {{ $active ? 'fa-dot-circle-o text-success' : 'fa-circle-o text-muted' }}"></i> {{ $p['switch'] }} · {{ $p['port'] }}</h4>
                     <div class="alias">{{ $p['alias'] }}</div>
+                    @if($p['new_day'])<span class="ip-chip ip-newchip" title="{{ $iNewDay }} {{ substr($p['new_last'], 11, 5) }}">NEW: {{ $p['new_day'] }} MAC</span>@endif
                     <div class="ip-chips ip-chips4">
                         @foreach(['red', 'late', 'wait', 'done'] as $st)
                             <span class="ip-chip {{ $p['cnt'][$st] ? 'ip-'.$st : 'zero' }}" title="{{ $stLabel[$st] }}"><b>{{ $p['cnt'][$st] }}</b> {{ $stLabel[$st] }}</span>

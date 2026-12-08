@@ -816,7 +816,7 @@ class HistoryController extends Controller
     /** Tab "Installation ports": watched + previously watched ports, detail of one (or all) with cases of the period. */
     private function installData(Request $request): array
     {
-        $out = ['iPorts' => [], 'iMovedIn' => [], 'iSel' => null, 'iCases' => [], 'iService' => [], 'iSum' => null, 'iDays' => [], 'iRange' => self::installRange($request),
+        $out = ['iPorts' => [], 'iNewDay' => Carbon::today()->toDateString(), 'iNewTotal' => 0, 'iMovedIn' => [], 'iSel' => null, 'iCases' => [], 'iService' => [], 'iSum' => null, 'iDays' => [], 'iRange' => self::installRange($request),
             'iError' => session('librefdb_install_error'), 'dbError' => null];
         try {
             $db = DB::connection(P::DB_CONNECTION);
@@ -871,6 +871,25 @@ class HistoryController extends Controller
                     $out['iPorts'][$fromKey]['mv_out_tip'][] = $mac.' → '.$out['iPorts'][$toKey]['switch'].' · '.$out['iPorts'][$toKey]['port'];
                     $out['iPorts'][$toKey]['mv_in']++;
                     $out['iPorts'][$toKey]['mv_in_tip'][] = $mac.' ← '.$out['iPorts'][$fromKey]['switch'].' · '.$out['iPorts'][$fromKey]['port'];
+                }
+            }
+            // red "NEW" signal: completely new MACs that showed up on a port on the chosen day (default today)
+            $nd = self::date($request->query('nd')) ?? Carbon::today();
+            $out['iNewDay'] = $nd->toDateString();
+            $out['iNewTotal'] = 0;
+            foreach ($out['iPorts'] as $k => $_) {
+                $out['iPorts'][$k]['new_day'] = 0;
+                $out['iPorts'][$k]['new_last'] = null;
+            }
+            foreach ($cases->where('reason', 'new')->whereBetween('seen_at', [$nd->copy()->startOfDay()->toDateTimeString(), $nd->copy()->endOfDay()->toDateTimeString()]) as $oc) {
+                $np = $periods->firstWhere('id', $oc->install_port_id);
+                $nk = $np ? $np->librenms_device_id.'|'.$np->port_key : null;
+                if ($nk && isset($out['iPorts'][$nk])) {
+                    $out['iPorts'][$nk]['new_day']++;
+                    $out['iNewTotal']++;
+                    if (! $out['iPorts'][$nk]['new_last'] || $oc->seen_at > $out['iPorts'][$nk]['new_last']) {
+                        $out['iPorts'][$nk]['new_last'] = $oc->seen_at;
+                    }
                 }
             }
             // detail: one port or all ports, cases first seen in the chosen period

@@ -244,3 +244,4 @@
 - 0.0.152 Installation ports: a port card lists MACs that arrived from another setup port (with a link back); fixed stray "@else" text in the "where it is now" cell.
 - 0.0.153 A day that has not come yet cannot be chosen anywhere (dates are clamped to today, date pickers have max, ▶ is disabled); a port card always shows the "moves from other setup ports" section.
 - 0.0.154 Installation ports: cards show chips "⇄ N came from another setup port" / "went to another setup port" (last 30 days, tooltip lists MAC and ports).
+- 0.0.155 Installation ports: day picker above the cards (default today); a port with completely new MACs on that day gets a red border and a red "NEW: N MAC" chip, plus a "NEW: N MAC" total next to the picker.
