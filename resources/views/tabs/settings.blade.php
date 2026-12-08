@@ -438,6 +438,38 @@
                 </button>
                 <span class="help-block">{{ $t('settings.delete_own_macs_help') }}</span>
             </form>
+            <hr>
+            <h4><i class="fa fa-wifi"></i> {{ $t('settings.hs_title') }}</h4>
+            <p class="text-muted small">{{ $t('settings.hs_help') }}</p>
+            @if(! empty($hotspot))
+                @if($hotspot['mode'] === 'error')
+                    <div class="alert alert-danger">{{ $t('settings.hs_err_'.$hotspot['error']) }}</div>
+                @elseif($hotspot['mode'] === 'done')
+                    <div class="alert alert-success">{{ $t('settings.hs_done', ['macs' => $hotspot['macs'], 'entries' => $hotspot['entries'], 'segments' => $hotspot['segments'], 'netbox' => $hotspot['netbox']]) }}</div>
+                @else
+                    <div class="alert alert-info">
+                        <b>{{ $t('settings.hs_preview') }}</b> (VLAN {{ $hotspot['vlans'] }}, {{ $t('settings.hs_older') }} {{ $hotspot['cutoff'] }}):<br>
+                        {{ $t('settings.hs_counts', ['entries' => $hotspot['entries'], 'segments' => $hotspot['segments'], 'macs' => $hotspot['macs'], 'protected' => $hotspot['protected']]) }}
+                        @if($hotspot['samples'])
+                            <table class="table table-condensed small" style="margin: 6px 0 0; background: transparent"><tbody>
+                                @foreach($hotspot['samples'] as $sm)<tr><td><code>{{ strtoupper(implode(':', str_split($sm['mac_address'], 2))) }}</code></td><td>{{ $sm['vendor'] }}</td><td>{{ $sm['device_hostname'] }} · {{ $sm['port_ifname'] }} · VLAN {{ $sm['vlan'] }}</td><td>{{ $sm['last_seen'] }}</td></tr>@endforeach
+                            </tbody></table>
+                        @endif
+                    </div>
+                @endif
+            @endif
+            <form method="post" action="{{ url('plugin/librefdb-history') }}?tab=settings" class="form-inline">
+                @csrf
+                <div class="form-group"><label>{{ $t('settings.hs_vlans') }}</label>
+                    <input name="hotspot_vlans" value="{{ $settings['hotspot_vlans'] }}" class="form-control input-sm" placeholder="422, 900-910" style="width: 180px"></div>
+                <div class="form-group" style="margin-left: 10px"><label>{{ $t('settings.hs_days') }}</label>
+                    <input type="number" min="1" max="3650" name="hotspot_keep_days" value="{{ $settings['hotspot_keep_days'] }}" class="form-control input-sm" style="width: 90px"></div>
+                <button type="submit" name="action" value="hotspot_preview" class="btn btn-default btn-sm" style="margin-left: 10px"><i class="fa fa-search"></i> {{ $t('settings.hs_preview_btn') }}</button>
+                <div style="margin-top: 8px">
+                    <input name="confirm" class="form-control input-sm" placeholder="{{ $t('settings.hs_confirm_ph') }}" autocomplete="off" style="width: 220px">
+                    <button type="submit" name="action" value="hotspot_purge" class="btn btn-danger btn-sm" onclick="return confirm(@js($t('settings.hs_confirm')))"><i class="fa fa-trash"></i> {{ $t('settings.hs_purge_btn') }}</button>
+                </div>
+            </form>
         @endif
         <p class="text-muted small"><i class="fa fa-database"></i> {{ $t('settings.stored_in') }}: <code>{{ config('librefdb-history.connection.database') }}.settings</code></p>
     </div>

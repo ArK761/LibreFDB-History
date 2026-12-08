@@ -180,6 +180,7 @@ class HistoryController extends Controller
             $data['noVlanCount'] = null;
             $data['ownMacCount'] = null;
             $data['deletedCount'] = session('librefdb_count');
+            $data['hotspot'] = session('librefdb_hotspot');
         }
 
         if ($tab === 'sync') {
@@ -269,6 +270,36 @@ class HistoryController extends Controller
             $deleted = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->delete(); // segments: ON DELETE CASCADE
 
             return $back->with('librefdb_status', 'deleted_no_vlan')->with('librefdb_count', $deleted);
+        }
+
+        if ($tab === 'settings' && in_array($request->input('action'), ['hotspot_preview', 'hotspot_purge'], true)) {
+            // hotspot cleanup: ONLY the plugin database. Preview reads only; the purge re-plans and needs the first VLAN typed.
+            $rejected = PluginSettings::save($request->only(['hotspot_vlans', 'hotspot_keep_days']));
+            $vlans = \ArK761\LibreFdbHistory\Support\HotspotCleanup::vlans((string) PluginSettings::get('hotspot_vlans'));
+            $days = (int) PluginSettings::get('hotspot_keep_days');
+            $db = DB::connection(P::DB_CONNECTION);
+            if ($rejected) {
+                return $back->with('librefdb_hotspot', ['mode' => 'error', 'error' => 'invalid']);
+            }
+            if ($request->input('action') === 'hotspot_preview') {
+                $plan = \ArK761\LibreFdbHistory\Support\HotspotCleanup::plan($db, $vlans, $days);
+
+                return $back->with('librefdb_hotspot', $plan['error'] ? ['mode' => 'error', 'error' => $plan['error']] : ['mode' => 'preview', 'vlans' => implode(', ', $vlans), 'days' => $days,
+                    'cutoff' => $plan['cutoff'], 'macs' => count($plan['macs']), 'protected' => $plan['protected'], 'entries' => $plan['entries'], 'segments' => $plan['segments'],
+                    'samples' => array_map(fn ($r) => (array) $r, $plan['samples'])]);
+            }
+            if (! $vlans || trim((string) $request->input('confirm')) !== (string) $vlans[0]) {
+                return $back->with('librefdb_hotspot', ['mode' => 'error', 'error' => 'confirm']);
+            }
+            if (self::syncStatus()['running']) {
+                return $back->with('librefdb_hotspot', ['mode' => 'error', 'error' => 'sync_running']);
+            }
+            $res = \ArK761\LibreFdbHistory\Support\HotspotCleanup::purge($db, $vlans, $days);
+            \Illuminate\Support\Facades\Log::warning('LibreFDB-History hotspot cleanup', ['user' => $request->user()?->username, 'vlans' => $vlans, 'days' => $days,
+                'cutoff' => $res['plan']['cutoff'], 'macs' => $res['macs'], 'entries' => $res['entries'], 'segments' => $res['segments'], 'netbox' => $res['netbox']]);
+
+            return $back->with('librefdb_hotspot', $res['error'] ? ['mode' => 'error', 'error' => $res['error']]
+                : ['mode' => 'done', 'macs' => $res['macs'], 'entries' => $res['entries'], 'segments' => $res['segments'], 'netbox' => $res['netbox'], 'cutoff' => $res['plan']['cutoff']]);
         }
 
         if ($tab === 'settings') {
