@@ -253,3 +253,4 @@
 - 0.0.161 SOHO tab: "do not watch ports with description" (several words, e.g. Wi-Fi), summary tiles (click filters: only MultiPort, only warnings), MAC addresses hidden behind an expand arrow.
 - 0.0.162 SOHO tab: removed the "in order" button and the hiding of ports (ports are always reported).
 - 0.0.163 SOHO tab: "link up, no MAC" now reads the FDB of LibreNMS itself (the plugin skips own MACs of switches / routers and ignored ports, so a port with a MAC could wrongly look empty).
+- 0.0.164 SOHO tab: a port counts as having a MAC when LibreNMS has any FDB row on it (updated_at of unchanged rows is not refreshed, so the 20-minute age test wrongly flagged static MACs).

@@ -93,7 +93,8 @@ class SohoDetect
         $fdbDevices = [];
         foreach ($libre->table('ports_fdb')->selectRaw('device_id, port_id, MAX(COALESCE(updated_at, created_at)) AS last, COUNT(*) AS n')->groupBy('device_id', 'port_id')->get() as $f) {
             $fdbDevices[$f->device_id] = true;
-            if ($f->last !== null && $f->last >= $since) {
+            // LibreNMS drops FDB rows that vanish, but does not touch updated_at of unchanged rows: any row = port has a MAC
+            if ((int) $f->n > 0) {
                 $online[$f->device_id.'|p'.$f->port_id] = (int) $f->n;
             }
         }
