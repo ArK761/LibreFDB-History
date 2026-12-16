@@ -14,6 +14,9 @@ return [
         'install' => 'Installation ports',
     ],
     'soho' => [
+        'warnings' => 'Warnings',
+        'ignore' => 'Do not watch ports with description',
+        'ignore_help' => 'One word per line (at least 3 characters). Ports whose description contains one of them (e.g. Wi-Fi / UniFi) are not watched in this tab.',
         'attention' => 'Ports to check',
         'settings' => 'Detection settings',
         'keyword' => 'MultiPort ports (word in the description)',

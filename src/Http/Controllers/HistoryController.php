@@ -284,7 +284,7 @@ class HistoryController extends Controller
         }
 
         if ($tab === 'soho' && $request->input('action') === 'soho_save') {
-            $input = $request->only(['soho_keyword', 'soho_nomac_minutes', 'soho_min_macs', 'soho_days']);
+            $input = $request->only(['soho_keyword', 'soho_ignore', 'soho_nomac_minutes', 'soho_min_macs', 'soho_days']);
             $input['soho_speeds'] = implode(',', \ArK761\LibreFdbHistory\Support\SohoDetect::speeds(implode(',', (array) $request->input('soho_speeds', []))));
             $rejected = PluginSettings::save($input);
             \Illuminate\Support\Facades\Cache::forget('librefdb_soho_attn');
@@ -1077,6 +1077,7 @@ class HistoryController extends Controller
     {
         return ['keyword' => (string) PluginSettings::get('soho_keyword'), 'minutes' => (int) PluginSettings::get('soho_nomac_minutes'), 'min_macs' => max(2, (int) PluginSettings::get('soho_min_macs')),
             'days' => max(1, (int) PluginSettings::get('soho_days')), 'skip' => PluginSettings::portAliasKeywords(),
+            'ignore' => \ArK761\LibreFdbHistory\Support\SohoDetect::keywords((string) PluginSettings::get('soho_ignore')),
             'speeds' => \ArK761\LibreFdbHistory\Support\SohoDetect::speeds((string) PluginSettings::get('soho_speeds'))];
     }
 
@@ -1088,9 +1089,9 @@ class HistoryController extends Controller
         try {
             $db = DB::connection(P::DB_CONNECTION);
             $libre = DB::connection();
-            $out['sNomac'] = \ArK761\LibreFdbHistory\Support\SohoDetect::nomac($db, $cfg['minutes']);
-            $out['sMulti'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiMac($libre, $db, $cfg['days'], $cfg['min_macs'], $cfg['keyword'], $cfg['skip']);
-            $out['sPorts'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiPorts($db);
+            $out['sNomac'] = \ArK761\LibreFdbHistory\Support\SohoDetect::nomac($db, $cfg['minutes'], null, $cfg['ignore']);
+            $out['sMulti'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiMac($libre, $db, $cfg['days'], $cfg['min_macs'], $cfg['keyword'], array_merge($cfg['skip'], $cfg['ignore']));
+            $out['sPorts'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiPorts($db, $cfg['ignore']);
             $out['sOk'] = $db->table('soho_ok')->orderBy('created_at')->get()->all();
         } catch (Throwable $e) {
             $out['sError'] = $e->getMessage();

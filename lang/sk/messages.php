@@ -14,6 +14,9 @@ return [
         'install' => 'Inštalačné porty',
     ],
     'soho' => [
+        'warnings' => 'Upozornenia',
+        'ignore' => 'Nesledovať porty s popisom',
+        'ignore_help' => 'Jedno slovo na riadok (aspoň 3 znaky). Porty, ktorých popis obsahuje niektoré z nich (napríklad Wi-Fi / UniFi), sa v tejto záložke nesledujú.',
         'attention' => 'Porty na kontrolu',
         'settings' => 'Nastavenia detekcie',
         'keyword' => 'Porty MultiPort (slovo v popise)',

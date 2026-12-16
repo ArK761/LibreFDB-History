@@ -92,7 +92,7 @@ class SohoDetect
      * @param  string[]  $speedsMb  chosen speeds
      * @param  string[]  $skipKw  ports ignored by description (never reported)
      */
-    public static function refresh(ConnectionInterface $libre, ConnectionInterface $db, string $multiKeyword, array $speedsMb, array $skipKw, ?Carbon $now = null): void
+    public static function refresh(ConnectionInterface $libre, ConnectionInterface $db, string $multiKeyword, array $speedsMb, array $skipKw, ?Carbon $now = null, array $ignoreKw = []): void
     {
         $now ??= Carbon::now();
         $at = $now->toDateTimeString();
@@ -119,6 +119,9 @@ class SohoDetect
                 continue; // not a device with a FDB
             }
             $key = $p->device_id.'|p'.$p->port_id;
+            if ($ignoreKw && self::hasKeyword($p->ifAlias, $ignoreKw)) {
+                continue; // chosen not to be watched in this tab (e.g. Wi-Fi ports)
+            }
             $row = ['librenms_device_id' => $p->device_id, 'port_key' => 'p'.$p->port_id, 'librenms_port_id' => $p->port_id, 'switch_name' => $names[$p->device_id] ?? null,
                 'port_name' => $p->ifName ?: $p->ifDescr, 'alias' => $p->ifAlias, 'checked_at' => $at];
             if ($multiKw && self::hasKeyword($p->ifAlias, $multiKw)) {
@@ -154,13 +157,13 @@ class SohoDetect
     }
 
     /** Ports with link up and no MAC for at least $minutes. */
-    public static function nomac(ConnectionInterface $db, int $minutes, ?Carbon $now = null): array
+    public static function nomac(ConnectionInterface $db, int $minutes, ?Carbon $now = null, array $ignoreKw = []): array
     {
         $now ??= Carbon::now();
         $ok = self::ok($db, 'nomac');
         $out = [];
         foreach ($db->table('soho_nomac')->orderBy('since')->get() as $r) {
-            if (isset($ok[$r->librenms_device_id.'|'.$r->port_key])) {
+            if (isset($ok[$r->librenms_device_id.'|'.$r->port_key]) || ($ignoreKw && self::hasKeyword($r->alias, $ignoreKw))) {
                 continue;
             }
             $r->minutes = (int) Carbon::parse($r->since)->diffInMinutes($now);
@@ -260,12 +263,12 @@ class SohoDetect
     }
 
     /** MultiPort ports: MACs that first appeared on the port after the watching of it started. */
-    public static function multiPorts(ConnectionInterface $db): array
+    public static function multiPorts(ConnectionInterface $db, array $ignoreKw = []): array
     {
         $ok = self::ok($db, 'multi');
         $out = [];
         foreach ($db->table('soho_multiport')->orderBy('switch_name')->orderBy('port_name')->get() as $r) {
-            if (isset($ok[$r->librenms_device_id.'|'.$r->port_key])) {
+            if (isset($ok[$r->librenms_device_id.'|'.$r->port_key]) || ($ignoreKw && self::hasKeyword($r->alias, $ignoreKw))) {
                 continue;
             }
             $q = fn () => $db->table('fdb_entries')->where('librenms_device_id', $r->librenms_device_id)->where('port_key', $r->port_key);
@@ -288,9 +291,10 @@ class SohoDetect
     public static function attention(ConnectionInterface $libre, ConnectionInterface $db, array $cfg): int
     {
         try {
-            $n = count(array_filter(self::nomac($db, (int) $cfg['minutes']), fn ($r) => $r->long));
-            $n += count(self::multiMac($libre, $db, (int) $cfg['days'], (int) $cfg['min_macs'], (string) $cfg['keyword'], (array) $cfg['skip']));
-            $n += count(array_filter(self::multiPorts($db), fn ($r) => $r->new));
+            $ig = (array) ($cfg['ignore'] ?? []);
+            $n = count(array_filter(self::nomac($db, (int) $cfg['minutes'], null, $ig), fn ($r) => $r->long));
+            $n += count(self::multiMac($libre, $db, (int) $cfg['days'], (int) $cfg['min_macs'], (string) $cfg['keyword'], array_merge((array) $cfg['skip'], $ig)));
+            $n += count(array_filter(self::multiPorts($db, $ig), fn ($r) => $r->new));
 
             return $n;
         } catch (\Throwable) {

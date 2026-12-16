@@ -14,7 +14,27 @@
 @endphp
 @if($sError)<div class="alert alert-danger">{{ $sError }}</div>@endif
 
-<div class="panel panel-default">
+@php
+    $warnPorts = array_filter($sPorts, fn ($r) => count($r->new));
+    $total = count($longNomac) + count($sMulti) + count($warnPorts);
+@endphp
+<style>
+    .soho-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 14px; }
+    .soho-tile { border-radius: 6px; color: #fff; padding: 8px 12px; cursor: pointer; user-select: none; border: 2px solid transparent; }
+    .soho-tile b { font-size: 24px; display: block; line-height: 1.1; } .soho-tile.on { border-color: #222; box-shadow: 0 0 0 2px rgba(0,0,0,.2); }
+    .soho-all { background: #555; } .soho-n { background: #5bc0de; } .soho-m { background: #f0ad4e; } .soho-p { background: #337ab7; } .soho-w { background: #d9534f; }
+    .soho-tog { cursor: pointer; color: #337ab7; white-space: nowrap; } .soho-tog i { width: 10px; }
+    tr.soho-det > td { background: rgba(0,0,0,.03); padding: 6px 10px 6px 28px !important; }
+</style>
+<div class="soho-tiles" id="soho-tiles">
+    <div class="soho-tile soho-all" data-f="all"><b>{{ $total }}</b>{{ $t('soho.attention') }}</div>
+    <div class="soho-tile soho-n" data-f="nomac"><b>{{ count($longNomac) }}</b>{{ $t('soho.nomac_title') }}</div>
+    <div class="soho-tile soho-m" data-f="multi"><b>{{ count($sMulti) }}</b>{{ $t('soho.multi_title') }}</div>
+    <div class="soho-tile soho-p" data-f="ports"><b>{{ count($sPorts) }}</b>{{ $t('soho.ports_title') }}</div>
+    <div class="soho-tile soho-w" data-f="warn"><b>{{ count($warnPorts) }}</b>{{ $t('soho.warnings') }}</div>
+</div>
+
+<div class="panel panel-default soho-sec" data-s="settings">
     <div class="panel-heading"><strong><i class="fa fa-cog"></i> {{ $t('soho.settings') }}</strong></div>
     <div class="panel-body">
         <form method="post" action="{{ $base }}?tab=soho" class="form-horizontal">
@@ -23,6 +43,11 @@
                 <label class="col-sm-3 control-label">{{ $t('soho.keyword') }}</label>
                 <div class="col-sm-5"><input name="soho_keyword" value="{{ $settings['soho_keyword'] }}" class="form-control" placeholder="MultiPort" @disabled(! $isAdmin)>
                     <span class="help-block">{{ $t('soho.keyword_help') }}</span></div>
+            </div>
+            <div class="form-group">
+                <label class="col-sm-3 control-label">{{ $t('soho.ignore') }}</label>
+                <div class="col-sm-5"><textarea name="soho_ignore" rows="3" class="form-control" placeholder="UniFi&#10;WiFi" @disabled(! $isAdmin)>{{ $settings['soho_ignore'] }}</textarea>
+                    <span class="help-block">{{ $t('soho.ignore_help') }}</span></div>
             </div>
             <div class="form-group">
                 <label class="col-sm-3 control-label">{{ $t('soho.speeds') }}</label>
@@ -46,7 +71,7 @@
     </div>
 </div>
 
-<div class="panel panel-default">
+<div class="panel panel-default soho-sec" data-s="nomac">
     <div class="panel-heading"><strong><i class="fa fa-plug"></i> {{ $t('soho.nomac_title') }}</strong> <span class="badge">{{ count($sNomac) }}</span>
         <small class="text-muted">{{ $t('soho.nomac_help', ['min' => $sCfg['minutes']]) }}</small></div>
     @if($sNomac)
@@ -68,7 +93,7 @@
     @endif
 </div>
 
-<div class="panel panel-default">
+<div class="panel panel-default soho-sec" data-s="multi">
     <div class="panel-heading"><strong><i class="fa fa-sitemap"></i> {{ $t('soho.multi_title') }}</strong> <span class="badge">{{ count($sMulti) }}</span>
         <small class="text-muted">{{ $t('soho.multi_help', ['n' => $sCfg['min_macs'], 'days' => $sCfg['days']]) }}</small></div>
     @if($sMulti)
@@ -79,9 +104,10 @@
                 <td>@if($r->port_id)<a href="{{ url('device/device='.$r->librenms_device_id.'/tab=port/port='.$r->port_id).'/' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
                     <small class="text-muted">{{ $r->alias }}</small></td>
                 <td>{{ $r->occasions }}×</td><td>{{ $r->max }}</td><td>{{ $dt($r->last) }}</td>
-                <td class="small">@foreach(array_slice($r->macs, 0, 6) as $m)<a href="{{ $base }}?tab=mac&mac={{ $m }}"><code>{{ $mac($m) }}</code></a> @endforeach @if(count($r->macs) > 6)<span class="text-muted">+{{ count($r->macs) - 6 }}</span>@endif</td>
+                <td><span class="soho-tog"><i class="fa fa-caret-right"></i> {{ count($r->macs) }} MAC</span></td>
                 <td class="text-right">{!! $okBtn('multi', $r->librenms_device_id, $r->port_key) !!}</td>
             </tr>
+            <tr class="soho-det" style="display: none"><td colspan="7">@foreach($r->macs as $m)<a href="{{ $base }}?tab=mac&mac={{ $m }}"><code>{{ $mac($m) }}</code></a> @endforeach</td></tr>
         @endforeach
         </tbody></table>
     @else
@@ -89,23 +115,21 @@
     @endif
 </div>
 
-<div class="panel panel-default">
+<div class="panel panel-default soho-sec" data-s="ports">
     <div class="panel-heading"><strong><i class="fa fa-eye"></i> {{ $t('soho.ports_title') }}</strong> <span class="badge">{{ count($sPorts) }}</span>
         <small class="text-muted">{{ $t('soho.ports_help') }}</small></div>
     @if($sPorts)
         <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.watched_since') }}</th><th>{{ $t('soho.known') }}</th><th>{{ $t('soho.online_now') }}</th><th>{{ $t('soho.new_macs') }}</th><th></th></tr></thead><tbody>
         @foreach($sPorts as $r)
-            <tr @class(['danger' => count($r->new)])>
+            <tr @class(['danger' => count($r->new)]) data-warn="{{ count($r->new) ? 1 : 0 }}">
                 <td>{{ $r->switch_name }}</td>
                 <td>@if($r->librenms_port_id)<a href="{{ url('device/device='.$r->librenms_device_id.'/tab=port/port='.$r->librenms_port_id).'/' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
                     <small class="text-muted">{{ $r->alias }}</small></td>
                 <td>{{ $dt($r->since) }}</td><td>{{ $r->known }}</td><td>{{ $r->online }}</td>
-                <td>@if($r->new)<span class="label label-danger">{{ count($r->new) }}</span>
-                    @foreach(array_slice($r->new, 0, 6) as $e)<div class="small"><a href="{{ $base }}?tab=mac&mac={{ $e->mac_address }}"><code>{{ $mac($e->mac_address) }}</code></a> {{ $e->vendor }} <span class="text-muted">{{ $dt($e->first_seen) }}</span></div>@endforeach
-                    @if(count($r->new) > 6)<span class="text-muted small">+{{ count($r->new) - 6 }}</span>@endif
-                    @else<span class="text-muted">—</span>@endif</td>
+                <td>@if($r->new)<span class="soho-tog"><i class="fa fa-caret-right"></i> <span class="label label-danger"><i class="fa fa-exclamation-triangle"></i> {{ count($r->new) }}</span> {{ $t('soho.new_macs') }}</span>@else<span class="text-muted">—</span>@endif</td>
                 <td class="text-right">{!! $okBtn('multi', $r->librenms_device_id, $r->port_key) !!}</td>
             </tr>
+            @if($r->new)<tr class="soho-det" style="display: none" data-warn="1"><td colspan="7">@foreach($r->new as $e)<div class="small"><a href="{{ $base }}?tab=mac&mac={{ $e->mac_address }}"><code>{{ $mac($e->mac_address) }}</code></a> {{ $e->vendor }} <span class="text-muted">{{ $dt($e->first_seen) }}</span></div>@endforeach</td></tr>@endif
         @endforeach
         </tbody></table>
     @else
@@ -124,3 +148,33 @@
         </tbody></table>
     </div>
 @endif
+
+<script>
+    (function () {
+        document.addEventListener('click', function (ev) {
+            var tog = ev.target.closest('.soho-tog');
+            if (!tog) return;
+            var tr = tog.closest('tr'), det = tr.nextElementSibling;
+            if (!det || !det.classList.contains('soho-det')) return;
+            var open = det.style.display === 'none';
+            det.style.display = open ? '' : 'none';
+            tog.querySelector('.fa-caret-right,.fa-caret-down').className = 'fa ' + (open ? 'fa-caret-down' : 'fa-caret-right');
+        });
+        var tiles = document.getElementById('soho-tiles'), cur = 'all';
+        function apply() {
+            document.querySelectorAll('.soho-sec').forEach(function (s) {
+                var k = s.dataset.s;
+                s.style.display = (cur === 'all' || cur === k || (cur === 'warn' && k === 'ports') || k === 'settings' && cur === 'all') ? '' : 'none';
+            });
+            document.querySelectorAll('#soho-tiles .soho-tile').forEach(function (t) { t.classList.toggle('on', t.dataset.f === cur && cur !== 'all'); });
+            document.querySelectorAll('.soho-sec[data-s=ports] tr').forEach(function (tr) {
+                if (tr.dataset.warn === undefined) return;
+                tr.style.display = (cur === 'warn' && tr.dataset.warn !== '1') ? 'none' : (tr.classList.contains('soho-det') ? 'none' : '');
+            });
+        }
+        if (tiles) tiles.addEventListener('click', function (ev) {
+            var t = ev.target.closest('.soho-tile'); if (!t) return;
+            cur = (cur === t.dataset.f) ? 'all' : t.dataset.f; apply();
+        });
+    })();
+</script>

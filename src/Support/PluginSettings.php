@@ -50,6 +50,7 @@ class PluginSettings
         'hotspot_vlans' => '',               // hotspot VLANs for the cleanup (e.g. "422, 900-910")
         'hotspot_keep_days' => 183,          // cleanup keeps this many days back from today (rolling)
         'soho_keyword' => '',                // MultiPort ports: description contains this text (a small switch is known to be behind)
+        'soho_ignore' => '',                 // ports with these words in the description are not watched in the SOHO tab (one per line, e.g. Wi-Fi)
         'soho_speeds' => '100,1000',         // link speeds (Mb/s) checked for "link up, no MAC"
         'soho_nomac_minutes' => 60,          // no MAC at least this long = reported
         'soho_min_macs' => 2,                // MACs online at once = several MACs on a port
@@ -90,6 +91,7 @@ class PluginSettings
         'hotspot_vlans' => '#^[0-9 ,\-]{0,500}$#',
         'soho_keyword' => '#^[^\x00-\x1F<>]{0,100}$#u',
         'soho_speeds' => '#^[0-9,]{0,40}$#',
+        'soho_ignore' => '#^[^\x00-\x09\x0B\x0C\x0E-\x1F<>]{0,2000}$#u',
         'skip_port_alias' => '#^[^\x00-\x09\x0B\x0C\x0E-\x1F]{0,2000}$#u', // any text, < > allowed (LINK <<)
     ];
 
