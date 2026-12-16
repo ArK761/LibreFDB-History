@@ -52,6 +52,7 @@ class PluginSettings
         'soho_keyword' => '',                // MultiPort ports: description contains this text (a small switch is known to be behind)
         'soho_ignore' => '',                 // ports with these words in the description are not watched in the SOHO tab (one per line, e.g. Wi-Fi)
         'soho_ignore_sw' => '',              // switches whose name contains one of these words are not watched in the SOHO tab (one per line, e.g. AGG)
+        'soho_skip_install' => 0,            // 1 = ports marked as installation ports (already watched in that tab) are not checked in the SOHO tab
         'soho_speeds' => '100,1000',         // link speeds (Mb/s) checked for "link up, no MAC"
         'soho_nomac_minutes' => 60,          // no MAC at least this long = reported
         'soho_min_macs' => 2,                // MACs online at once = several MACs on a port
@@ -66,6 +67,7 @@ class PluginSettings
         'update_check' => [0, 1],
         'skip_no_vlan' => [0, 1],
         'skip_own_macs' => [0, 1],
+        'soho_skip_install' => [0, 1],
         'netbox_interfaces' => [0, 1],
         'netbox_verify_ssl' => [0, 1],
         'netbox_vlans' => [0, 1],

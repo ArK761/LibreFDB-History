@@ -16,6 +16,8 @@ return [
     'soho' => [
         'warnings' => 'Warnings',
         'ignore' => 'Do not watch ports with description',
+        'skip_install' => 'Installation ports',
+        'skip_install_help' => 'Yes = ports marked in the Installation ports tab (already watched there) are not checked in this tab.',
         'ignore_sw' => 'Do not watch switches named',
         'ignore_sw_help' => 'One word per line (at least 3 characters), e.g. AGG. Switches whose name contains one of them are not watched in this tab.',
         'ignore_help' => 'One word per line (at least 3 characters). Ports whose description contains one of them (e.g. Wi-Fi / UniFi) are not watched in this tab.',

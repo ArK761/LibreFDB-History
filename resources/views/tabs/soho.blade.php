@@ -60,6 +60,16 @@
                 </div>
             </div>
             <div class="form-group">
+                <label class="col-sm-3 control-label">{{ $t('soho.skip_install') }}</label>
+                <div class="col-sm-2">
+                    <select name="soho_skip_install" class="form-control" @disabled(! $isAdmin)>
+                        <option value="0" @selected((int) ($settings['soho_skip_install'] ?? 0) === 0)>{{ $t('settings.no') }}</option>
+                        <option value="1" @selected((int) ($settings['soho_skip_install'] ?? 0) === 1)>{{ $t('settings.yes') }}</option>
+                    </select>
+                </div>
+                <div class="col-sm-7"><span class="help-block" style="margin: 7px 0 0">{{ $t('soho.skip_install_help') }}</span></div>
+            </div>
+            <div class="form-group">
                 <label class="col-sm-3 control-label">{{ $t('soho.minutes') }}</label>
                 <div class="col-sm-2"><input type="number" min="1" max="10080" name="soho_nomac_minutes" value="{{ $settings['soho_nomac_minutes'] }}" class="form-control" @disabled(! $isAdmin)></div>
                 <label class="col-sm-2 control-label">{{ $t('soho.min_macs') }}</label>

@@ -258,3 +258,4 @@
 - 0.0.166 SOHO tab: a port has an active MAC when LibreNMS saw one within 2x "offline after" (a late FDB poll no longer makes an active MAC look missing).
 - 0.0.167 SOHO tab: new setting "do not watch switches named ..." (e.g. AGG); the detection settings are laid out side by side.
 - 0.0.168 SOHO tab: port links open the FDB view of the port directly (?view=fdb).
+- 0.0.169 SOHO tab: setting "Installation ports" yes/no - ports marked as installation ports are not checked in the SOHO tab (default no).

@@ -138,7 +138,8 @@ class FdbSync
                     \ArK761\LibreFdbHistory\Support\SohoDetect::speeds((string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_speeds')), $aliasKw ?: [], null,
                     \ArK761\LibreFdbHistory\Support\SohoDetect::keywords((string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_ignore')),
                     max(1, (int) \ArK761\LibreFdbHistory\Support\PluginSettings::get('offline_after')),
-                    \ArK761\LibreFdbHistory\Support\SohoDetect::keywords((string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_ignore_sw')));
+                    \ArK761\LibreFdbHistory\Support\SohoDetect::keywords((string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_ignore_sw')),
+                    (int) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_skip_install') === 1);
             } catch (\Throwable $e) {
                 $out('SOHO detection failed: '.$e->getMessage());
             }
