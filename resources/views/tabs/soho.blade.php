@@ -4,12 +4,6 @@
     $dt = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d.m.Y H:i') : '';
     $mac = fn ($h) => strtoupper(implode(':', str_split($h, 2)));
     $speedLabel = fn ($bps) => $bps >= 1000000000 ? rtrim(rtrim(number_format($bps / 1000000000, 1, '.', ''), '0'), '.').' Gb' : ($bps / 1000000).' Mb';
-    $okBtn = function ($kind, $dev, $pk) use ($base, $t, $isAdmin) {
-        if (! $isAdmin) { return ''; }
-        return '<form method="post" action="'.e($base).'?tab=soho" style="display: inline">'.csrf_field()
-            .'<input type="hidden" name="action" value="soho_ok"><input type="hidden" name="kind" value="'.e($kind).'"><input type="hidden" name="dev" value="'.(int) $dev.'"><input type="hidden" name="pk" value="'.e($pk).'">'
-            .'<button class="btn btn-default btn-xs" title="'.e($t('soho.ok_help')).'"><i class="fa fa-check"></i> '.e($t('soho.ok')).'</button></form>';
-    };
     $longNomac = array_filter($sNomac, fn ($r) => $r->long);
 @endphp
 @if($sError)<div class="alert alert-danger">{{ $sError }}</div>@endif
@@ -75,7 +69,7 @@
     <div class="panel-heading"><strong><i class="fa fa-plug"></i> {{ $t('soho.nomac_title') }}</strong> <span class="badge">{{ count($sNomac) }}</span>
         <small class="text-muted">{{ $t('soho.nomac_help', ['min' => $sCfg['minutes']]) }}</small></div>
     @if($sNomac)
-        <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.link') }}</th><th>{{ $t('soho.since') }}</th><th>{{ $t('soho.lasts') }}</th><th></th></tr></thead><tbody>
+        <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.link') }}</th><th>{{ $t('soho.since') }}</th><th>{{ $t('soho.lasts') }}</th></tr></thead><tbody>
         @foreach($sNomac as $r)
             <tr @class(['danger' => $r->long])>
                 <td>{{ $r->switch_name }}</td>
@@ -84,7 +78,6 @@
                 <td>{{ $speedLabel($r->speed) }}</td>
                 <td>{{ $dt($r->since) }}</td>
                 <td>@if($r->minutes >= 1440){{ intdiv($r->minutes, 1440) }} d @endif{{ intdiv($r->minutes % 1440, 60) }} h {{ $r->minutes % 60 }} min</td>
-                <td class="text-right">{!! $okBtn('nomac', $r->librenms_device_id, $r->port_key) !!}</td>
             </tr>
         @endforeach
         </tbody></table>
@@ -97,7 +90,7 @@
     <div class="panel-heading"><strong><i class="fa fa-sitemap"></i> {{ $t('soho.multi_title') }}</strong> <span class="badge">{{ count($sMulti) }}</span>
         <small class="text-muted">{{ $t('soho.multi_help', ['n' => $sCfg['min_macs'], 'days' => $sCfg['days']]) }}</small></div>
     @if($sMulti)
-        <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.occasions') }}</th><th>{{ $t('soho.max') }}</th><th>{{ $t('soho.last') }}</th><th>MAC</th><th></th></tr></thead><tbody>
+        <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.occasions') }}</th><th>{{ $t('soho.max') }}</th><th>{{ $t('soho.last') }}</th><th>MAC</th></tr></thead><tbody>
         @foreach($sMulti as $r)
             <tr>
                 <td>{{ $r->switch_name }}</td>
@@ -105,9 +98,8 @@
                     <small class="text-muted">{{ $r->alias }}</small></td>
                 <td>{{ $r->occasions }}×</td><td>{{ $r->max }}</td><td>{{ $dt($r->last) }}</td>
                 <td><span class="soho-tog"><i class="fa fa-caret-right"></i> {{ count($r->macs) }} MAC</span></td>
-                <td class="text-right">{!! $okBtn('multi', $r->librenms_device_id, $r->port_key) !!}</td>
             </tr>
-            <tr class="soho-det" style="display: none"><td colspan="7">@foreach($r->macs as $m)<a href="{{ $base }}?tab=mac&mac={{ $m }}"><code>{{ $mac($m) }}</code></a> @endforeach</td></tr>
+            <tr class="soho-det" style="display: none"><td colspan="6">@foreach($r->macs as $m)<a href="{{ $base }}?tab=mac&mac={{ $m }}"><code>{{ $mac($m) }}</code></a> @endforeach</td></tr>
         @endforeach
         </tbody></table>
     @else
@@ -119,7 +111,7 @@
     <div class="panel-heading"><strong><i class="fa fa-eye"></i> {{ $t('soho.ports_title') }}</strong> <span class="badge">{{ count($sPorts) }}</span>
         <small class="text-muted">{{ $t('soho.ports_help') }}</small></div>
     @if($sPorts)
-        <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.watched_since') }}</th><th>{{ $t('soho.known') }}</th><th>{{ $t('soho.online_now') }}</th><th>{{ $t('soho.new_macs') }}</th><th></th></tr></thead><tbody>
+        <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.watched_since') }}</th><th>{{ $t('soho.known') }}</th><th>{{ $t('soho.online_now') }}</th><th>{{ $t('soho.new_macs') }}</th></tr></thead><tbody>
         @foreach($sPorts as $r)
             <tr @class(['danger' => count($r->new)]) data-warn="{{ count($r->new) ? 1 : 0 }}">
                 <td>{{ $r->switch_name }}</td>
@@ -127,27 +119,14 @@
                     <small class="text-muted">{{ $r->alias }}</small></td>
                 <td>{{ $dt($r->since) }}</td><td>{{ $r->known }}</td><td>{{ $r->online }}</td>
                 <td>@if($r->new)<span class="soho-tog"><i class="fa fa-caret-right"></i> <span class="label label-danger"><i class="fa fa-exclamation-triangle"></i> {{ count($r->new) }}</span> {{ $t('soho.new_macs') }}</span>@else<span class="text-muted">—</span>@endif</td>
-                <td class="text-right">{!! $okBtn('multi', $r->librenms_device_id, $r->port_key) !!}</td>
             </tr>
-            @if($r->new)<tr class="soho-det" style="display: none" data-warn="1"><td colspan="7">@foreach($r->new as $e)<div class="small"><a href="{{ $base }}?tab=mac&mac={{ $e->mac_address }}"><code>{{ $mac($e->mac_address) }}</code></a> {{ $e->vendor }} <span class="text-muted">{{ $dt($e->first_seen) }}</span></div>@endforeach</td></tr>@endif
+            @if($r->new)<tr class="soho-det" style="display: none" data-warn="1"><td colspan="6">@foreach($r->new as $e)<div class="small"><a href="{{ $base }}?tab=mac&mac={{ $e->mac_address }}"><code>{{ $mac($e->mac_address) }}</code></a> {{ $e->vendor }} <span class="text-muted">{{ $dt($e->first_seen) }}</span></div>@endforeach</td></tr>@endif
         @endforeach
         </tbody></table>
     @else
         <div class="panel-body text-muted">{{ $sCfg['keyword'] === '' ? $t('soho.no_keyword') : $t('soho.none') }}</div>
     @endif
 </div>
-
-@if($sOk)
-    <div class="panel panel-default">
-        <div class="panel-heading"><strong><i class="fa fa-check"></i> {{ $t('soho.ok_title') }}</strong> <span class="badge">{{ count($sOk) }}</span></div>
-        <table class="table table-condensed" style="margin: 0"><tbody>
-        @foreach($sOk as $o)
-            <tr><td>#{{ $o->librenms_device_id }} · {{ $o->port_key }}</td><td>{{ $o->kind === 'multi' ? $t('soho.multi_title') : $t('soho.nomac_title') }}</td><td>{{ $dt($o->created_at) }}</td>
-                <td class="text-right">@if($isAdmin)<form method="post" action="{{ $base }}?tab=soho" style="display: inline">@csrf<input type="hidden" name="action" value="soho_unok"><input type="hidden" name="kind" value="{{ $o->kind }}"><input type="hidden" name="dev" value="{{ $o->librenms_device_id }}"><input type="hidden" name="pk" value="{{ $o->port_key }}"><button class="btn btn-default btn-xs">{{ $t('soho.unok') }}</button></form>@endif</td></tr>
-        @endforeach
-        </tbody></table>
-    </div>
-@endif
 
 <script>
     (function () {

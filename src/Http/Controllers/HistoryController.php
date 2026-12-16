@@ -291,20 +291,6 @@ class HistoryController extends Controller
 
             return $back->with('librefdb_status', $rejected ? 'error' : 'saved')->with('librefdb_rejected', $rejected);
         }
-        if ($tab === 'soho' && in_array($request->input('action'), ['soho_ok', 'soho_unok'], true)) {
-            $kind = $request->input('kind') === 'multi' ? 'multi' : 'nomac';
-            $q = DB::connection(P::DB_CONNECTION)->table('soho_ok')->where('librenms_device_id', (int) $request->input('dev'))->where('port_key', (string) $request->input('pk'))->where('kind', $kind);
-            if ($request->input('action') === 'soho_ok') {
-                $q->exists() || DB::connection(P::DB_CONNECTION)->table('soho_ok')->insert(['librenms_device_id' => (int) $request->input('dev'),
-                    'port_key' => (string) $request->input('pk'), 'kind' => $kind, 'created_at' => Carbon::now()]);
-            } else {
-                $q->delete();
-            }
-            \Illuminate\Support\Facades\Cache::forget('librefdb_soho_attn');
-
-            return $back;
-        }
-
         if ($tab === 'settings' && in_array($request->input('action'), ['hotspot_preview', 'hotspot_purge'], true)) {
             // hotspot cleanup: ONLY the plugin database. Preview reads only; the purge re-plans and needs the first VLAN typed.
             $rejected = PluginSettings::save($request->only(['hotspot_vlans', 'hotspot_keep_days']));
@@ -1085,14 +1071,13 @@ class HistoryController extends Controller
     private function sohoData(): array
     {
         $cfg = self::sohoCfg();
-        $out = ['sCfg' => $cfg, 'sNomac' => [], 'sMulti' => [], 'sPorts' => [], 'sOk' => [], 'sError' => null];
+        $out = ['sCfg' => $cfg, 'sNomac' => [], 'sMulti' => [], 'sPorts' => [], 'sError' => null];
         try {
             $db = DB::connection(P::DB_CONNECTION);
             $libre = DB::connection();
             $out['sNomac'] = \ArK761\LibreFdbHistory\Support\SohoDetect::nomac($db, $cfg['minutes'], null, $cfg['ignore']);
             $out['sMulti'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiMac($libre, $db, $cfg['days'], $cfg['min_macs'], $cfg['keyword'], array_merge($cfg['skip'], $cfg['ignore']));
             $out['sPorts'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiPorts($db, $cfg['ignore']);
-            $out['sOk'] = $db->table('soho_ok')->orderBy('created_at')->get()->all();
         } catch (Throwable $e) {
             $out['sError'] = $e->getMessage();
         }

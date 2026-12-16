@@ -12,7 +12,6 @@ use Illuminate\Support\Carbon;
  *  2) several MACs online AT THE SAME TIME on one port     -> multiMac() from the stored online/offline segments (also backwards)
  *  3) ports whose description contains the keyword         -> refresh() records them, multiPorts() lists NEW MACs on them
  * Uplinks (LLDP / CDP neighbours in LibreNMS `links`) and ports ignored by description are never reported;
- * ports marked "in order" (soho_ok) are not reported either.
  */
 class SohoDetect
 {
@@ -76,16 +75,6 @@ class SohoDetect
         return $out;
     }
 
-    private static function ok(ConnectionInterface $db, string $kind): array
-    {
-        $out = [];
-        foreach ($db->table('soho_ok')->where('kind', $kind)->get(['librenms_device_id', 'port_key']) as $o) {
-            $out[$o->librenms_device_id.'|'.$o->port_key] = true;
-        }
-
-        return $out;
-    }
-
     /**
      * Called after every FDB synchronization: records "link up, no MAC" ports (+ since) and MultiPort ports.
      *
@@ -100,7 +89,6 @@ class SohoDetect
         $fdbDevices = array_flip($db->table('fdb_entries')->distinct()->pluck('librenms_device_id')->all());
         $multiKw = self::keywords($multiKeyword);
         $linked = self::linked($libre);
-        $okNo = self::ok($db, 'nomac');
 
         $ports = $libre->table('ports')->where('deleted', 0)->where('disabled', 0)
             ->get(['port_id', 'device_id', 'ifName', 'ifDescr', 'ifAlias', 'ifSpeed', 'ifOperStatus', 'ifAdminStatus', 'ifType', 'ignore']);
@@ -136,7 +124,7 @@ class SohoDetect
             if ($p->ignore || $p->ifType !== 'ethernetCsmacd' || $p->ifOperStatus !== 'up' || $p->ifAdminStatus !== 'up' || ! in_array((int) $p->ifSpeed, $speedBps, true)) {
                 continue;
             }
-            if (isset($linked[$p->device_id.'|'.$p->port_id]) || ($skipKw && self::hasKeyword($p->ifAlias, $skipKw)) || isset($okNo[$key]) || ($online[$key] ?? 0) > 0) {
+            if (isset($linked[$p->device_id.'|'.$p->port_id]) || ($skipKw && self::hasKeyword($p->ifAlias, $skipKw)) || ($online[$key] ?? 0) > 0) {
                 continue;
             }
             $nomacKeep[$key] = true;
@@ -160,10 +148,9 @@ class SohoDetect
     public static function nomac(ConnectionInterface $db, int $minutes, ?Carbon $now = null, array $ignoreKw = []): array
     {
         $now ??= Carbon::now();
-        $ok = self::ok($db, 'nomac');
         $out = [];
         foreach ($db->table('soho_nomac')->orderBy('since')->get() as $r) {
-            if (isset($ok[$r->librenms_device_id.'|'.$r->port_key]) || ($ignoreKw && self::hasKeyword($r->alias, $ignoreKw))) {
+            if ($ignoreKw && self::hasKeyword($r->alias, $ignoreKw)) {
                 continue;
             }
             $r->minutes = (int) Carbon::parse($r->since)->diffInMinutes($now);
@@ -176,7 +163,7 @@ class SohoDetect
 
     /**
      * Ports where several different MACs were online at the same moment (from the stored online segments, also backwards).
-     * Ports of the MultiPort keyword, uplinks, ports ignored by description and ports "in order" are left out.
+     * Ports of the MultiPort keyword, uplinks and ports ignored by description are left out.
      *
      * @return array<int, object> device, port, alias, occasions, last, max, macs
      */
@@ -187,7 +174,6 @@ class SohoDetect
         $names = self::switchNames($db);
         $multiKw = self::keywords($multiKeyword);
         $linked = self::linked($libre);
-        $ok = self::ok($db, 'multi');
         $out = [];
 
         // cheap pre-filter: ports with enough different MACs in the period
@@ -195,9 +181,6 @@ class SohoDetect
             ->havingRaw('COUNT(DISTINCT mac_address) >= ?', [max(2, $minMacs)])->get(['librenms_device_id', 'port_key']);
         foreach ($cand as $c) {
             $key = $c->librenms_device_id.'|'.$c->port_key;
-            if (isset($ok[$key])) {
-                continue;
-            }
             $pid = str_starts_with($c->port_key, 'p') ? (int) substr($c->port_key, 1) : 0;
             if ($pid && isset($linked[$c->librenms_device_id.'|'.$pid])) {
                 continue;
@@ -265,10 +248,9 @@ class SohoDetect
     /** MultiPort ports: MACs that first appeared on the port after the watching of it started. */
     public static function multiPorts(ConnectionInterface $db, array $ignoreKw = []): array
     {
-        $ok = self::ok($db, 'multi');
         $out = [];
         foreach ($db->table('soho_multiport')->orderBy('switch_name')->orderBy('port_name')->get() as $r) {
-            if (isset($ok[$r->librenms_device_id.'|'.$r->port_key]) || ($ignoreKw && self::hasKeyword($r->alias, $ignoreKw))) {
+            if ($ignoreKw && self::hasKeyword($r->alias, $ignoreKw)) {
                 continue;
             }
             $q = fn () => $db->table('fdb_entries')->where('librenms_device_id', $r->librenms_device_id)->where('port_key', $r->port_key);
