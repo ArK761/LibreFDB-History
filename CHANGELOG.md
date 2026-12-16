@@ -254,3 +254,4 @@
 - 0.0.162 SOHO tab: removed the "in order" button and the hiding of ports (ports are always reported).
 - 0.0.163 SOHO tab: "link up, no MAC" now reads the FDB of LibreNMS itself (the plugin skips own MACs of switches / routers and ignored ports, so a port with a MAC could wrongly look empty).
 - 0.0.164 SOHO tab: a port counts as having a MAC when LibreNMS has any FDB row on it (updated_at of unchanged rows is not refreshed, so the 20-minute age test wrongly flagged static MACs).
+- 0.0.165 Reverts 0.0.164 (LibreNMS keeps vanished FDB rows as history and refreshes updated_at as last-seen, so the age test of 0.0.163 is the right one).
