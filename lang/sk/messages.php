@@ -16,6 +16,8 @@ return [
     'soho' => [
         'warnings' => 'Upozornenia',
         'ignore' => 'Nesledovať porty s popisom',
+        'ignore_sw' => 'Nesledovať switche s názvom',
+        'ignore_sw_help' => 'Jedno slovo na riadok (aspoň 3 znaky), napríklad AGG. Switche, ktorých názov obsahuje niektoré z nich, sa v tejto záložke nesledujú.',
         'ignore_help' => 'Jedno slovo na riadok (aspoň 3 znaky). Porty, ktorých popis obsahuje niektoré z nich (napríklad Wi-Fi / UniFi), sa v tejto záložke nesledujú.',
         'attention' => 'Porty na kontrolu',
         'settings' => 'Nastavenia detekcie',

@@ -256,3 +256,4 @@
 - 0.0.164 SOHO tab: a port counts as having a MAC when LibreNMS has any FDB row on it (updated_at of unchanged rows is not refreshed, so the 20-minute age test wrongly flagged static MACs).
 - 0.0.165 Reverts 0.0.164 (LibreNMS keeps vanished FDB rows as history and refreshes updated_at as last-seen, so the age test of 0.0.163 is the right one).
 - 0.0.166 SOHO tab: a port has an active MAC when LibreNMS saw one within 2x "offline after" (a late FDB poll no longer makes an active MAC look missing).
+- 0.0.167 SOHO tab: new setting "do not watch switches named ..." (e.g. AGG); the detection settings are laid out side by side.

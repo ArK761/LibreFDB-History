@@ -33,15 +33,22 @@
     <div class="panel-body">
         <form method="post" action="{{ $base }}?tab=soho" class="form-horizontal">
             @csrf <input type="hidden" name="action" value="soho_save">
-            <div class="form-group">
-                <label class="col-sm-3 control-label">{{ $t('soho.keyword') }}</label>
-                <div class="col-sm-5"><input name="soho_keyword" value="{{ $settings['soho_keyword'] }}" class="form-control" placeholder="MultiPort" @disabled(! $isAdmin)>
-                    <span class="help-block">{{ $t('soho.keyword_help') }}</span></div>
-            </div>
-            <div class="form-group">
-                <label class="col-sm-3 control-label">{{ $t('soho.ignore') }}</label>
-                <div class="col-sm-5"><textarea name="soho_ignore" rows="3" class="form-control" placeholder="UniFi&#10;WiFi" @disabled(! $isAdmin)>{{ $settings['soho_ignore'] }}</textarea>
-                    <span class="help-block">{{ $t('soho.ignore_help') }}</span></div>
+            <div class="row" style="margin-bottom: 8px">
+                <div class="col-md-4">
+                    <label>{{ $t('soho.keyword') }}</label>
+                    <input name="soho_keyword" value="{{ $settings['soho_keyword'] }}" class="form-control" placeholder="MultiPort" @disabled(! $isAdmin)>
+                    <span class="help-block">{{ $t('soho.keyword_help') }}</span>
+                </div>
+                <div class="col-md-4">
+                    <label>{{ $t('soho.ignore') }}</label>
+                    <textarea name="soho_ignore" rows="3" class="form-control" placeholder="UniFi&#10;WiFi" @disabled(! $isAdmin)>{{ $settings['soho_ignore'] }}</textarea>
+                    <span class="help-block">{{ $t('soho.ignore_help') }}</span>
+                </div>
+                <div class="col-md-4">
+                    <label>{{ $t('soho.ignore_sw') }}</label>
+                    <textarea name="soho_ignore_sw" rows="3" class="form-control" placeholder="AGG" @disabled(! $isAdmin)>{{ $settings['soho_ignore_sw'] ?? '' }}</textarea>
+                    <span class="help-block">{{ $t('soho.ignore_sw_help') }}</span>
+                </div>
             </div>
             <div class="form-group">
                 <label class="col-sm-3 control-label">{{ $t('soho.speeds') }}</label>
