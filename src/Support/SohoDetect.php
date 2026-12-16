@@ -88,7 +88,8 @@ class SohoDetect
         $names = self::switchNames($db);
         // the FDB is read from LibreNMS itself: the plugin does not store every MAC (own MACs of switches / routers, ports
         // ignored by description, "no VLAN"), so its own tables cannot tell whether a port has a MAC
-        $since = $now->copy()->subMinutes(max(1, $onlineMinutes))->toDateTimeString();
+        // twice the "offline after" time: one late FDB poll of LibreNMS must not make an active MAC look gone
+        $since = $now->copy()->subMinutes(max(1, $onlineMinutes) * 2)->toDateTimeString();
         $online = [];
         $fdbDevices = [];
         foreach ($libre->table('ports_fdb')->selectRaw('device_id, port_id, MAX(COALESCE(updated_at, created_at)) AS last, COUNT(*) AS n')->groupBy('device_id', 'port_id')->get() as $f) {
