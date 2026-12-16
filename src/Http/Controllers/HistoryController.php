@@ -28,6 +28,7 @@ class HistoryController extends Controller
         'mac' => 'fa-history',        // time statistics of one MAC (always shown)
         'watch' => 'fa-eye',          // NetBox quick check: what is checked in the background (only with NetBox)
         'install' => 'fa-wrench',     // installation ports: new MACs must show up elsewhere and in NetBox
+        'soho' => 'fa-sitemap',       // ports with an unknown small switch behind them / MultiPort watching
         'sync' => 'fa-refresh',
         'updates' => 'fa-cloud-download',
         'settings' => 'fa-cog',
@@ -138,6 +139,12 @@ class HistoryController extends Controller
         if ($tab === 'watch') {
             $data += $this->watchData($request);
         }
+        try { // ports that need attention (small switch suspected) -> number next to the tab, cached for 5 minutes
+            $data['sohoAttn'] = \Illuminate\Support\Facades\Cache::remember('librefdb_soho_attn', 300, fn () => \ArK761\LibreFdbHistory\Support\SohoDetect::attention(
+                DB::connection(), DB::connection(P::DB_CONNECTION), self::sohoCfg()));
+        } catch (Throwable) {
+            $data['sohoAttn'] = 0;
+        }
         try { // red cases (deployed but not in NetBox) -> number next to the tab
             $data['installRed'] = DB::connection(P::DB_CONNECTION)->table('install_cases')->whereNotNull('elsewhere_at')->whereNull('netbox_at')->count();
         } catch (Throwable) {
@@ -155,6 +162,10 @@ class HistoryController extends Controller
                 return $this->installPdf($request);
             }
             $data += $this->installData($request);
+        }
+
+        if ($tab === 'soho') {
+            $data += $this->sohoData();
         }
 
         if ($tab === 'overview') {
@@ -270,6 +281,28 @@ class HistoryController extends Controller
             $deleted = DB::connection(P::DB_CONNECTION)->table('fdb_entries')->where('vlan', 0)->delete(); // segments: ON DELETE CASCADE
 
             return $back->with('librefdb_status', 'deleted_no_vlan')->with('librefdb_count', $deleted);
+        }
+
+        if ($tab === 'soho' && $request->input('action') === 'soho_save') {
+            $input = $request->only(['soho_keyword', 'soho_nomac_minutes', 'soho_min_macs', 'soho_days']);
+            $input['soho_speeds'] = implode(',', \ArK761\LibreFdbHistory\Support\SohoDetect::speeds(implode(',', (array) $request->input('soho_speeds', []))));
+            $rejected = PluginSettings::save($input);
+            \Illuminate\Support\Facades\Cache::forget('librefdb_soho_attn');
+
+            return $back->with('librefdb_status', $rejected ? 'error' : 'saved')->with('librefdb_rejected', $rejected);
+        }
+        if ($tab === 'soho' && in_array($request->input('action'), ['soho_ok', 'soho_unok'], true)) {
+            $kind = $request->input('kind') === 'multi' ? 'multi' : 'nomac';
+            $q = DB::connection(P::DB_CONNECTION)->table('soho_ok')->where('librenms_device_id', (int) $request->input('dev'))->where('port_key', (string) $request->input('pk'))->where('kind', $kind);
+            if ($request->input('action') === 'soho_ok') {
+                $q->exists() || DB::connection(P::DB_CONNECTION)->table('soho_ok')->insert(['librenms_device_id' => (int) $request->input('dev'),
+                    'port_key' => (string) $request->input('pk'), 'kind' => $kind, 'created_at' => Carbon::now()]);
+            } else {
+                $q->delete();
+            }
+            \Illuminate\Support\Facades\Cache::forget('librefdb_soho_attn');
+
+            return $back;
         }
 
         if ($tab === 'settings' && in_array($request->input('action'), ['hotspot_preview', 'hotspot_purge'], true)) {
@@ -1037,6 +1070,33 @@ class HistoryController extends Controller
             .'_'.$data['iRange']['from'].'_'.$data['iRange']['to'].'.pdf';
 
         return response($pdf->output(), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$name.'"']);
+    }
+
+    /** Settings of the SOHO detection as the detector wants them. */
+    private static function sohoCfg(): array
+    {
+        return ['keyword' => (string) PluginSettings::get('soho_keyword'), 'minutes' => (int) PluginSettings::get('soho_nomac_minutes'), 'min_macs' => max(2, (int) PluginSettings::get('soho_min_macs')),
+            'days' => max(1, (int) PluginSettings::get('soho_days')), 'skip' => PluginSettings::portAliasKeywords(),
+            'speeds' => \ArK761\LibreFdbHistory\Support\SohoDetect::speeds((string) PluginSettings::get('soho_speeds'))];
+    }
+
+    /** Tab "SOHO detection": link up without MAC, several MACs at once, MultiPort ports. */
+    private function sohoData(): array
+    {
+        $cfg = self::sohoCfg();
+        $out = ['sCfg' => $cfg, 'sNomac' => [], 'sMulti' => [], 'sPorts' => [], 'sOk' => [], 'sError' => null];
+        try {
+            $db = DB::connection(P::DB_CONNECTION);
+            $libre = DB::connection();
+            $out['sNomac'] = \ArK761\LibreFdbHistory\Support\SohoDetect::nomac($db, $cfg['minutes']);
+            $out['sMulti'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiMac($libre, $db, $cfg['days'], $cfg['min_macs'], $cfg['keyword'], $cfg['skip']);
+            $out['sPorts'] = \ArK761\LibreFdbHistory\Support\SohoDetect::multiPorts($db);
+            $out['sOk'] = $db->table('soho_ok')->orderBy('created_at')->get()->all();
+        } catch (Throwable $e) {
+            $out['sError'] = $e->getMessage();
+        }
+
+        return $out;
     }
 
     /** Tab "NetBox watch": objects / MACs checked in the background, last checks. */

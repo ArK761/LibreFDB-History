@@ -49,6 +49,11 @@ class PluginSettings
         'netbox_watch_mac_skip' => '',       // VLANs never searched by MAC (e.g. hotspot): "422, 900-910"
         'hotspot_vlans' => '',               // hotspot VLANs for the cleanup (e.g. "422, 900-910")
         'hotspot_keep_days' => 183,          // cleanup keeps this many days back from today (rolling)
+        'soho_keyword' => '',                // MultiPort ports: description contains this text (a small switch is known to be behind)
+        'soho_speeds' => '100,1000',         // link speeds (Mb/s) checked for "link up, no MAC"
+        'soho_nomac_minutes' => 60,          // no MAC at least this long = reported
+        'soho_min_macs' => 2,                // MACs online at once = several MACs on a port
+        'soho_days' => 30,                   // how far back the several-MACs search looks
         'netbox_columns' => 'tenant',        // NetBox attributes shown in the NetBox column (comma separated)              // minutes between NetBox index refreshes       // minutes without being seen -> offline (FDB collected every ~10 min => 2 missed)         // 1 = do not import FDB rows without VLAN (VLAN 0 / empty)
     ];
 
@@ -83,6 +88,8 @@ class PluginSettings
         'netbox_watch_on' => '#^((move_sw|move_port|vlan|port_name|switch_name|new_mac)(,|$))*$#',
         'netbox_watch_mac_skip' => '#^[0-9 ,\-]{0,500}$#',
         'hotspot_vlans' => '#^[0-9 ,\-]{0,500}$#',
+        'soho_keyword' => '#^[^\x00-\x1F<>]{0,100}$#u',
+        'soho_speeds' => '#^[0-9,]{0,40}$#',
         'skip_port_alias' => '#^[^\x00-\x09\x0B\x0C\x0E-\x1F]{0,2000}$#u', // any text, < > allowed (LINK <<)
     ];
 
@@ -147,9 +154,9 @@ class PluginSettings
     }
 
     /** Limits of free numeric settings. */
-    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5, 'netbox_watch_cycles' => 1, 'netbox_watch_mac_cycles' => 1, 'install_deadline' => 1, 'hotspot_keep_days' => 1];
+    public const MIN = ['offline_after' => 1, 'netbox_refresh' => 5, 'netbox_watch_cycles' => 1, 'netbox_watch_mac_cycles' => 1, 'install_deadline' => 1, 'hotspot_keep_days' => 1, 'soho_nomac_minutes' => 1, 'soho_min_macs' => 2, 'soho_days' => 1];
 
-    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080, 'netbox_watch_cycles' => 24, 'netbox_watch_mac_cycles' => 24, 'install_deadline' => 365, 'hotspot_keep_days' => 3650]; // 1 week in minutes
+    public const MAX = ['offline_after' => 10080, 'netbox_refresh' => 10080, 'netbox_watch_cycles' => 24, 'netbox_watch_mac_cycles' => 24, 'install_deadline' => 365, 'hotspot_keep_days' => 3650, 'soho_nomac_minutes' => 10080, 'soho_min_macs' => 50, 'soho_days' => 365]; // 1 week in minutes
 
     private static ?array $cache = null;
 

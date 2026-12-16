@@ -249,3 +249,4 @@
 - 0.0.157 Hotspot cleanup preview: shows how many hotspot-only MACs disappear completely (before it wrongly showed all hotspot-only MACs).
 - 0.0.158 Hotspot cleanup: the Delete button only asks "Really delete?" (no VLAN number to type).
 - 0.0.159 Circular view: coming back online on the same switch + port + VLAN as the last place before the day is no change (no tree, "Last change" link instead).
+- 0.0.160 New tab "SOHO detection": ports with link up but no MAC (chosen speeds, since when), ports where several MACs were online at once (from stored history), MultiPort ports (keyword in the port description) with NEW MACs; ports can be marked "in order"; red number next to the tab. LibreNMS is only read.
