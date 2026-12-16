@@ -81,23 +81,27 @@ class SohoDetect
      * @param  string[]  $speedsMb  chosen speeds
      * @param  string[]  $skipKw  ports ignored by description (never reported)
      */
-    public static function refresh(ConnectionInterface $libre, ConnectionInterface $db, string $multiKeyword, array $speedsMb, array $skipKw, ?Carbon $now = null, array $ignoreKw = []): void
+    public static function refresh(ConnectionInterface $libre, ConnectionInterface $db, string $multiKeyword, array $speedsMb, array $skipKw, ?Carbon $now = null, array $ignoreKw = [], int $onlineMinutes = 20): void
     {
         $now ??= Carbon::now();
         $at = $now->toDateTimeString();
         $names = self::switchNames($db);
-        $fdbDevices = array_flip($db->table('fdb_entries')->distinct()->pluck('librenms_device_id')->all());
+        // the FDB is read from LibreNMS itself: the plugin does not store every MAC (own MACs of switches / routers, ports
+        // ignored by description, "no VLAN"), so its own tables cannot tell whether a port has a MAC
+        $since = $now->copy()->subMinutes(max(1, $onlineMinutes))->toDateTimeString();
+        $online = [];
+        $fdbDevices = [];
+        foreach ($libre->table('ports_fdb')->selectRaw('device_id, port_id, MAX(COALESCE(updated_at, created_at)) AS last, COUNT(*) AS n')->groupBy('device_id', 'port_id')->get() as $f) {
+            $fdbDevices[$f->device_id] = true;
+            if ($f->last !== null && $f->last >= $since) {
+                $online[$f->device_id.'|p'.$f->port_id] = (int) $f->n;
+            }
+        }
         $multiKw = self::keywords($multiKeyword);
         $linked = self::linked($libre);
 
         $ports = $libre->table('ports')->where('deleted', 0)->where('disabled', 0)
             ->get(['port_id', 'device_id', 'ifName', 'ifDescr', 'ifAlias', 'ifSpeed', 'ifOperStatus', 'ifAdminStatus', 'ifType', 'ignore']);
-
-        // MACs online per port now
-        $online = [];
-        foreach ($db->table('fdb_entries')->where('is_online', 1)->selectRaw('librenms_device_id, port_key, COUNT(DISTINCT mac_address) AS n')->groupBy('librenms_device_id', 'port_key')->get() as $o) {
-            $online[$o->librenms_device_id.'|'.$o->port_key] = (int) $o->n;
-        }
 
         $nomacKeep = [];
         $multiKeep = [];

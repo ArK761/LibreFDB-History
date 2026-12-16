@@ -136,7 +136,8 @@ class FdbSync
             try { // ports with an unknown small switch behind them (LibreNMS only read)
                 \ArK761\LibreFdbHistory\Support\SohoDetect::refresh(DB::connection(), $this->db, (string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_keyword'),
                     \ArK761\LibreFdbHistory\Support\SohoDetect::speeds((string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_speeds')), $aliasKw ?: [], null,
-                    \ArK761\LibreFdbHistory\Support\SohoDetect::keywords((string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_ignore')));
+                    \ArK761\LibreFdbHistory\Support\SohoDetect::keywords((string) \ArK761\LibreFdbHistory\Support\PluginSettings::get('soho_ignore')),
+                    max(1, (int) \ArK761\LibreFdbHistory\Support\PluginSettings::get('offline_after')));
             } catch (\Throwable $e) {
                 $out('SOHO detection failed: '.$e->getMessage());
             }
