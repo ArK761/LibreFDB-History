@@ -80,7 +80,7 @@
         @foreach($sNomac as $r)
             <tr @class(['danger' => $r->long])>
                 <td>{{ $r->switch_name }}</td>
-                <td>@if($r->librenms_port_id)<a href="{{ url('device/device='.$r->librenms_device_id.'/tab=port/port='.$r->librenms_port_id).'/' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
+                <td>@if($r->librenms_port_id)<a href="{{ url('device/'.$r->librenms_device_id.'/port/'.$r->librenms_port_id).'?view=fdb' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
                     <small class="text-muted">{{ $r->alias }}</small></td>
                 <td>{{ $speedLabel($r->speed) }}</td>
                 <td>{{ $dt($r->since) }}</td>
@@ -101,7 +101,7 @@
         @foreach($sMulti as $r)
             <tr>
                 <td>{{ $r->switch_name }}</td>
-                <td>@if($r->port_id)<a href="{{ url('device/device='.$r->librenms_device_id.'/tab=port/port='.$r->port_id).'/' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
+                <td>@if($r->port_id)<a href="{{ url('device/'.$r->librenms_device_id.'/port/'.$r->port_id).'?view=fdb' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
                     <small class="text-muted">{{ $r->alias }}</small></td>
                 <td>{{ $r->occasions }}×</td><td>{{ $r->max }}</td><td>{{ $dt($r->last) }}</td>
                 <td><span class="soho-tog"><i class="fa fa-caret-right"></i> {{ count($r->macs) }} MAC</span></td>
@@ -122,7 +122,7 @@
         @foreach($sPorts as $r)
             <tr @class(['danger' => count($r->new)]) data-warn="{{ count($r->new) ? 1 : 0 }}">
                 <td>{{ $r->switch_name }}</td>
-                <td>@if($r->librenms_port_id)<a href="{{ url('device/device='.$r->librenms_device_id.'/tab=port/port='.$r->librenms_port_id).'/' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
+                <td>@if($r->librenms_port_id)<a href="{{ url('device/'.$r->librenms_device_id.'/port/'.$r->librenms_port_id).'?view=fdb' }}" target="_blank" rel="noopener"><b>{{ $r->port_name }}</b> <i class="fa fa-external-link"></i></a>@else<b>{{ $r->port_name }}</b>@endif
                     <small class="text-muted">{{ $r->alias }}</small></td>
                 <td>{{ $dt($r->since) }}</td><td>{{ $r->known }}</td><td>{{ $r->online }}</td>
                 <td>@if($r->new)<span class="soho-tog"><i class="fa fa-caret-right"></i> <span class="label label-danger"><i class="fa fa-exclamation-triangle"></i> {{ count($r->new) }}</span> {{ $t('soho.new_macs') }}</span>@else<span class="text-muted">—</span>@endif</td>
