@@ -16,6 +16,10 @@ return [
     'soho' => [
         'warnings' => 'Upozornenia',
         'ignore' => 'Nesledovať porty s popisom',
+        'refresh' => 'Prekontrolovať',
+        'refresh_help' => 'Znova načíta z LibreNMS len porty v tomto okne (názov, popis, link, MAC) a hneď prepočíta zoznam.',
+        'refreshed' => 'Porty v okne boli prekontrolované.',
+        'refresh_error' => 'Kontrola zlyhala:',
         'skip_install' => 'Inštalačné porty',
         'skip_install_help' => 'Áno = porty označené v záložke Inštalačné porty (už sú sledované tam) sa v tejto záložke nekontrolujú.',
         'ignore_sw' => 'Nesledovať switche s názvom',

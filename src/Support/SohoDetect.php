@@ -92,7 +92,7 @@ class SohoDetect
      * @param  string[]  $speedsMb  chosen speeds
      * @param  string[]  $skipKw  ports ignored by description (never reported)
      */
-    public static function refresh(ConnectionInterface $libre, ConnectionInterface $db, string $multiKeyword, array $speedsMb, array $skipKw, ?Carbon $now = null, array $ignoreKw = [], int $onlineMinutes = 20, array $ignoreSw = [], bool $skipInstall = false): void
+    public static function refresh(ConnectionInterface $libre, ConnectionInterface $db, string $multiKeyword, array $speedsMb, array $skipKw, ?Carbon $now = null, array $ignoreKw = [], int $onlineMinutes = 20, array $ignoreSw = [], bool $skipInstall = false, ?string $only = null): void
     {
         $now ??= Carbon::now();
         $at = $now->toDateTimeString();
@@ -114,7 +114,18 @@ class SohoDetect
         $multiKw = self::keywords($multiKeyword);
         $linked = self::linked($libre);
 
+        // $only = 'nomac' | 'multiport': re-check ONLY the ports that are in that list now (read from LibreNMS again)
+        $onlyIds = null;
+        if ($only !== null) {
+            $onlyIds = [];
+            foreach ($db->table($only === 'nomac' ? 'soho_nomac' : 'soho_multiport')->get(['librenms_port_id']) as $r) {
+                if ($r->librenms_port_id) {
+                    $onlyIds[] = (int) $r->librenms_port_id;
+                }
+            }
+        }
         $ports = $libre->table('ports')->where('deleted', 0)->where('disabled', 0)
+            ->when($onlyIds !== null, fn ($q) => $q->whereIn('port_id', $onlyIds ?: [0]))
             ->get(['port_id', 'device_id', 'ifName', 'ifDescr', 'ifAlias', 'ifSpeed', 'ifOperStatus', 'ifAdminStatus', 'ifType', 'ignore']);
 
         $nomacKeep = [];
@@ -136,14 +147,26 @@ class SohoDetect
             }
             $row = ['librenms_device_id' => $p->device_id, 'port_key' => 'p'.$p->port_id, 'librenms_port_id' => $p->port_id, 'switch_name' => $names[$p->device_id] ?? null,
                 'port_name' => $p->ifName ?: $p->ifDescr, 'alias' => $p->ifAlias, 'checked_at' => $at];
+            if ($only === 'multiport' && ! ($multiKw && self::hasKeyword($p->ifAlias, $multiKw))) {
+                continue; // no longer a MultiPort port
+            }
             if ($multiKw && self::hasKeyword($p->ifAlias, $multiKw)) {
+                if ($only === 'nomac') {
+                    continue; // became a MultiPort port: it leaves this list (the MultiPort list is filled by the next synchronization)
+                }
                 $multiKeep[$key] = true;
                 if ($db->table('soho_multiport')->where('librenms_device_id', $p->device_id)->where('port_key', 'p'.$p->port_id)->exists()) {
                     $db->table('soho_multiport')->where('librenms_device_id', $p->device_id)->where('port_key', 'p'.$p->port_id)->update($row);
                 } else {
                     $db->table('soho_multiport')->insert($row + ['since' => $at]);
                 }
+                if ($only === 'multiport') {
+                    continue;
+                }
                 continue; // a MultiPort port is never a "no MAC" port
+            }
+            if ($only === 'multiport') {
+                continue;
             }
             if ($p->ignore || $p->ifType !== 'ethernetCsmacd' || $p->ifOperStatus !== 'up' || $p->ifAdminStatus !== 'up' || ! in_array((int) $p->ifSpeed, $speedBps, true)) {
                 continue;
@@ -160,12 +183,25 @@ class SohoDetect
         }
         // what no longer matches (MAC appeared, link down, keyword removed, ...) is forgotten
         foreach (['soho_nomac' => $nomacKeep, 'soho_multiport' => $multiKeep] as $table => $keep) {
+            if (($only === 'nomac' && $table !== 'soho_nomac') || ($only === 'multiport' && $table !== 'soho_multiport')) {
+                continue;
+            }
             foreach ($db->table($table)->get(['librenms_device_id', 'port_key']) as $r) {
                 if (! isset($keep[$r->librenms_device_id.'|'.$r->port_key])) {
                     $db->table($table)->where('librenms_device_id', $r->librenms_device_id)->where('port_key', $r->port_key)->delete();
                 }
             }
         }
+    }
+
+    /** refresh() with the plugin settings; $only = 'nomac' | 'multiport' re-checks just the ports of that list. */
+    public static function refreshNow(?string $only = null): void
+    {
+        $get = fn (string $k) => PluginSettings::get($k);
+        self::refresh(\Illuminate\Support\Facades\DB::connection(), \Illuminate\Support\Facades\DB::connection(\ArK761\LibreFdbHistory\LibreFdbHistoryProvider::DB_CONNECTION),
+            (string) $get('soho_keyword'), self::speeds((string) $get('soho_speeds')), array_map('mb_strtolower', PluginSettings::portAliasKeywords()), null,
+            self::keywords((string) $get('soho_ignore')), max(1, (int) $get('offline_after')), self::keywords((string) $get('soho_ignore_sw')),
+            (int) $get('soho_skip_install') === 1, $only);
     }
 
     /** Ports with link up and no MAC for at least $minutes. */
@@ -205,6 +241,13 @@ class SohoDetect
         // cheap pre-filter: ports with enough different MACs in the period
         $cand = $db->table('fdb_entries')->where('last_seen', '>=', $from)->groupBy('librenms_device_id', 'port_key')
             ->havingRaw('COUNT(DISTINCT mac_address) >= ?', [max(2, $minMacs)])->get(['librenms_device_id', 'port_key']);
+        $pids = [];
+        foreach ($cand as $c) {
+            if (str_starts_with($c->port_key, 'p')) {
+                $pids[] = (int) substr($c->port_key, 1);
+            }
+        }
+        $cur = $pids ? $libre->table('ports')->whereIn('port_id', $pids)->get(['port_id', 'ifName', 'ifDescr', 'ifAlias', 'deleted', 'disabled'])->keyBy('port_id') : collect();
         foreach ($cand as $c) {
             if (($ignoreSw && self::hasKeyword($names[$c->librenms_device_id] ?? '', $ignoreSw)) || isset($install[$c->librenms_device_id.'|'.$c->port_key])) {
                 continue;
@@ -215,6 +258,12 @@ class SohoDetect
                 continue;
             }
             $info = $db->table('fdb_entries')->where('librenms_device_id', $c->librenms_device_id)->where('port_key', $c->port_key)->orderByDesc('last_seen')->first(['port_ifname', 'port_ifalias']);
+            if ($pid && isset($cur[$pid])) { // the port as it is in LibreNMS now (name / description may have changed since the sync)
+                if ($cur[$pid]->deleted || $cur[$pid]->disabled) {
+                    continue;
+                }
+                $info = (object) ['port_ifname' => $cur[$pid]->ifName ?: $cur[$pid]->ifDescr, 'port_ifalias' => (string) $cur[$pid]->ifAlias];
+            }
             if (($multiKw && self::hasKeyword($info->port_ifalias ?? '', $multiKw)) || ($skipKw && self::hasKeyword($info->port_ifalias ?? '', $skipKw))) {
                 continue;
             }

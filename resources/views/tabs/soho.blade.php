@@ -7,6 +7,10 @@
     $longNomac = array_filter($sNomac, fn ($r) => $r->long);
 @endphp
 @if($sError)<div class="alert alert-danger">{{ $sError }}</div>@endif
+@if($status === 'soho_refreshed')<div class="alert alert-success">{{ $t('soho.refreshed') }}</div>@elseif($status === 'soho_refresh_error')<div class="alert alert-danger">{{ $t('soho.refresh_error') }} {{ $sohoErr ?? '' }}</div>@endif
+@php
+    $rf = fn ($section) => $isAdmin ? '<form method="post" action="'.$base.'?tab=soho" style="display:inline; float:right; margin:-3px 0 0">'.csrf_field().'<input type="hidden" name="action" value="soho_refresh"><input type="hidden" name="section" value="'.$section.'"><button class="btn btn-default btn-xs" title="'.e($t('soho.refresh_help')).'"><i class="fa fa-refresh"></i> '.e($t('soho.refresh')).'</button></form>' : '';
+@endphp
 
 @php
     $warnPorts = array_filter($sPorts, fn ($r) => count($r->new));
@@ -83,7 +87,7 @@
 </div>
 
 <div class="panel panel-default soho-sec" data-s="nomac">
-    <div class="panel-heading"><strong><i class="fa fa-plug"></i> {{ $t('soho.nomac_title') }}</strong> <span class="badge">{{ count($sNomac) }}</span>
+    <div class="panel-heading"><strong><i class="fa fa-plug"></i> {{ $t('soho.nomac_title') }}</strong> <span class="badge">{{ count($sNomac) }}</span> {!! $rf('nomac') !!}
         <small class="text-muted">{{ $t('soho.nomac_help', ['min' => $sCfg['minutes']]) }}</small></div>
     @if($sNomac)
         <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.link') }}</th><th>{{ $t('soho.since') }}</th><th>{{ $t('soho.lasts') }}</th></tr></thead><tbody>
@@ -104,7 +108,7 @@
 </div>
 
 <div class="panel panel-default soho-sec" data-s="multi">
-    <div class="panel-heading"><strong><i class="fa fa-sitemap"></i> {{ $t('soho.multi_title') }}</strong> <span class="badge">{{ count($sMulti) }}</span>
+    <div class="panel-heading"><strong><i class="fa fa-sitemap"></i> {{ $t('soho.multi_title') }}</strong> <span class="badge">{{ count($sMulti) }}</span> {!! $rf('multi') !!}
         <small class="text-muted">{{ $t('soho.multi_help', ['n' => $sCfg['min_macs'], 'days' => $sCfg['days']]) }}</small></div>
     @if($sMulti)
         <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.occasions') }}</th><th>{{ $t('soho.max') }}</th><th>{{ $t('soho.last') }}</th><th>MAC</th></tr></thead><tbody>
@@ -125,7 +129,7 @@
 </div>
 
 <div class="panel panel-default soho-sec" data-s="ports">
-    <div class="panel-heading"><strong><i class="fa fa-eye"></i> {{ $t('soho.ports_title') }}</strong> <span class="badge">{{ count($sPorts) }}</span>
+    <div class="panel-heading"><strong><i class="fa fa-eye"></i> {{ $t('soho.ports_title') }}</strong> <span class="badge">{{ count($sPorts) }}</span> {!! $rf('ports') !!}
         <small class="text-muted">{{ $t('soho.ports_help') }}</small></div>
     @if($sPorts)
         <table class="table table-condensed" style="margin: 0"><thead><tr><th>{{ $t('col.switch') }}</th><th>{{ $t('col.port') }}</th><th>{{ $t('soho.watched_since') }}</th><th>{{ $t('soho.known') }}</th><th>{{ $t('soho.online_now') }}</th><th>{{ $t('soho.new_macs') }}</th></tr></thead><tbody>

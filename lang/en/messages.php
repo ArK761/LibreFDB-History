@@ -16,6 +16,10 @@ return [
     'soho' => [
         'warnings' => 'Warnings',
         'ignore' => 'Do not watch ports with description',
+        'refresh' => 'Re-check',
+        'refresh_help' => 'Reads only the ports of this window from LibreNMS again (name, description, link, MAC) and recalculates the list at once.',
+        'refreshed' => 'The ports of the window were re-checked.',
+        'refresh_error' => 'The check failed:',
         'skip_install' => 'Installation ports',
         'skip_install_help' => 'Yes = ports marked in the Installation ports tab (already watched there) are not checked in this tab.',
         'ignore_sw' => 'Do not watch switches named',

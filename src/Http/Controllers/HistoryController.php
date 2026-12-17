@@ -128,6 +128,7 @@ class HistoryController extends Controller
             'options' => PluginSettings::OPTIONS,
             'isAdmin' => (bool) $request->user()?->can('admin'),
             'status' => session('librefdb_status'),
+            'sohoErr' => session('librefdb_soho_error'),
             'nextSync' => PluginSettings::nextSync(),
             'headerRun' => $this->lastRun(),
             'dataState' => $this->dataState(),
@@ -290,6 +291,22 @@ class HistoryController extends Controller
             \Illuminate\Support\Facades\Cache::forget('librefdb_soho_attn');
 
             return $back->with('librefdb_status', $rejected ? 'error' : 'saved')->with('librefdb_rejected', $rejected);
+        }
+        if ($tab === 'soho' && $request->input('action') === 'soho_refresh') {
+            // re-check only the ports of ONE list (read from LibreNMS again, written only to the plugin database)
+            $section = (string) $request->input('section');
+            try {
+                if ($section === 'nomac') {
+                    \ArK761\LibreFdbHistory\Support\SohoDetect::refreshNow('nomac');
+                } elseif ($section === 'ports') {
+                    \ArK761\LibreFdbHistory\Support\SohoDetect::refreshNow('multiport');
+                } // 'multi' is read from LibreNMS on every page load: reloading the page is the re-check
+                \Illuminate\Support\Facades\Cache::forget('librefdb_soho_attn');
+
+                return $back->with('librefdb_status', 'soho_refreshed');
+            } catch (Throwable $e) {
+                return $back->with('librefdb_status', 'soho_refresh_error')->with('librefdb_soho_error', $e->getMessage());
+            }
         }
         if ($tab === 'settings' && in_array($request->input('action'), ['hotspot_preview', 'hotspot_purge'], true)) {
             // hotspot cleanup: ONLY the plugin database. Preview reads only; the purge re-plans and needs the first VLAN typed.
