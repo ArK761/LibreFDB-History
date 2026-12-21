@@ -1,6 +1,7 @@
-(^|\.)netflix\.[a-z]{2,3}(\.[a-z]{2})?$
-(^|\.)nflx(video|img|ext|so|search)\.(net|com)$
-(^|\.)nflx\.net$
+(^|\.)netflix\.(com|net|ca)$
+(^|\.)netflix(investor|techblog)\.com$
+(^|\.)fast\.com$
+(^|\.)nflx(ext|so|search|video|img)\.(net|com)$
 (^|\.)netflixdnstest([0-9]|10)\.com$
-(^|\.)netflix(studios|investor|partners|anywhere|techblog)\.com$
-(^|\.)(fast|tudum|nflxsecurity)\.com$
+(^|\.)netflix\.com\.edgesuite\.net$
+(^|\.)(apiproxy-device-prod-nlb-|apiproxy-website-nlb-prod-|dualstack\.apiproxy-|dualstack\.ichnaea-web-).+\.amazonaws\.com$
