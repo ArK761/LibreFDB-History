@@ -1,1 +1,6 @@
-(^|\.)(netflix\.(com|net)|nflx(video|img)\.(net|com)|nflxext\.com|nflxso\.net|nflxsearch\.(net|com)|netflixdnstest([0-9]|10)\.com|fast\.com|netflix(studios|investor|partners)\.com|nflxsecurity\.com|nflx\.net)$
+(^|\.)netflix\.[a-z]{2,3}(\.[a-z]{2})?$
+(^|\.)nflx(video|img|ext|so|search)\.(net|com)$
+(^|\.)nflx\.net$
+(^|\.)netflixdnstest([0-9]|10)\.com$
+(^|\.)netflix(studios|investor|partners|anywhere|techblog)\.com$
+(^|\.)(fast|tudum|nflxsecurity)\.com$
