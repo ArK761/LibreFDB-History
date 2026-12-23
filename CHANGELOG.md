@@ -261,3 +261,4 @@
 - 0.0.169 SOHO tab: setting "Installation ports" yes/no - ports marked as installation ports are not checked in the SOHO tab (default no).
 - 0.0.170 SOHO tab: "Re-check" button in each list window - reads only the ports of that window from LibreNMS again (name, description, link, MAC) and recalculates it at once; "several MACs" list uses the current port name / description from LibreNMS.
 - 0.0.171 NetBox: where a MAC has no NetBox object, a small clock next to "—" (and the tooltip of the live-lookup icon) shows when NetBox was read last and when it is read next.
+- 0.0.172 NetBox tooltip: also says whether this MAC is searched by MAC, when next and until when.

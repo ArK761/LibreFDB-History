@@ -1144,15 +1144,33 @@ class HistoryController extends Controller
             return null;
         }
         try {
-            $last = DB::connection(P::DB_CONNECTION)->table('netbox_syncs')->where('status', 'ok')->orderByDesc('id')->value('started_at');
+            $db = DB::connection(P::DB_CONNECTION);
+            // MACs that are searched in NetBox BY MAC right now: when next, until when
+            $every = PluginSettings::watchEvery('mac');
+            $watch = [];
+            if ($every > 0) {
+                $now = Carbon::now();
+                foreach ($db->table('netbox_watch_mac')->where(fn ($w) => $w->whereNull('until')->orWhere('until', '>=', $now))
+                    ->orderByDesc('since')->limit(2000)->get(['mac_address', 'every', 'checked_at', 'until']) as $w) {
+                    $min = max(1, (int) ($w->every ?? $every));
+                    // netbox-watch runs every minute; a row is due "every" minutes (minus 20 s) after its last check
+                    $due = max($w->checked_at ? Carbon::parse($w->checked_at)->getTimestamp() + $min * 60 - 20 : 0, $now->getTimestamp() + 1);
+                    $next = Carbon::createFromTimestamp((int) (ceil($due / 60) * 60), $now->getTimezone());
+                    if (! $w->until || $next->lte(Carbon::parse($w->until))) {
+                        $watch[$w->mac_address] = ['every' => $min, 'next' => $next->format('H:i'), 'until' => $w->until ? Carbon::parse($w->until)->format('H:i') : null];
+                    }
+                }
+            }
+            $last = $db->table('netbox_syncs')->where('status', 'ok')->orderByDesc('id')->value('started_at');
             if (! $last) {
-                return ['at' => null, 'next' => null];
+                return ['at' => null, 'next' => null, 'every' => $every, 'watch' => $watch];
             }
             // netbox-sync runs on every 5th minute and only when "netbox_refresh" minutes have passed
             $due = Carbon::parse($last)->addMinutes(max(5, (int) PluginSettings::get('netbox_refresh')))->getTimestamp();
             $due = max($due, Carbon::now()->getTimestamp() + 1);
 
-            return ['at' => Carbon::parse($last)->format('d.m. H:i'), 'next' => Carbon::createFromTimestamp((int) (ceil($due / 300) * 300), Carbon::now()->getTimezone())->format('H:i')];
+            return ['at' => Carbon::parse($last)->format('d.m. H:i'), 'next' => Carbon::createFromTimestamp((int) (ceil($due / 300) * 300), Carbon::now()->getTimezone())->format('H:i'),
+                'every' => $every, 'watch' => $watch];
         } catch (Throwable) {
             return null;
         }
