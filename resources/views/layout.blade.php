@@ -114,6 +114,9 @@
         var url = @js(url('plugin/librefdb-history').'?tab=search');
         var L = @js(['not_found' => $t('netbox.not_found'), 'open' => $t('netbox.open'), 'tenant' => $t('netbox.tenant'), 'site' => $t('netbox.site'), 'role' => $t('netbox.role'), 'via' => $t('netbox.via'), 'deleted' => $t('netbox.deleted'), 'removed' => $t('netbox.removed'), 'now_has' => $t('netbox.now_has'), 'former' => $t('device.former'), 'since' => $t('netbox.since'), 'changes' => $t('netbox.changes'), 'all_fields' => $t('netbox.all_fields'), 'src_db' => $t('netbox.src_db'), 'src_live' => $t('netbox.src_live')]);
         var F = @js(\ArK761\LibreFdbHistory\Support\T::fields());
+        // when the NetBox index was read / is read next - shown only where a MAC has no NetBox object
+        var IDX = @js(($nbIdx ?? null) ? ($nbIdx['at'] ? [$t('netbox.idx_at', ['at' => $nbIdx['at']]), $t('netbox.idx_next', ['time' => $nbIdx['next']])] : [$t('netbox.idx_never')]) : []);
+        var IDXH = @js($t('netbox.idx_now'));
         var COLS = @js(array_values(array_filter(array_map('trim', explode(',', (string) ($settings['netbox_columns'] ?? 'tenant'))))));
         function attr(m, k) { return ['tenant', 'site', 'role', 'type', 'status', 'field'].indexOf(k) >= 0 ? (k === 'field' ? m.via : m[k]) : (m.details || {})[k]; }
         // chosen fields for this object ("dcim/devices|site" = only that object, plain "tenant" = every object)
@@ -163,7 +166,7 @@
                 + (m.now_macs && m.now_macs.length ? '<br><small class="text-muted">' + esc(L.now_has) + ': ' + m.now_macs.map(esc).join(', ') + '</small>' : '');
         }
         function short(list) {
-            if (!list || !list.length) return '<span class="text-muted">—</span>';
+            if (!list || !list.length) return '<span class="text-muted"' + (IDX.length ? ' title="' + esc(IDX.concat(IDXH).join('\n')).replace(/"/g, '&quot;') + '" style="cursor: help; white-space: nowrap">— <i class="fa fa-clock-o"></i>' : '>—') + '</span>';
             return list.map(function (m) {
                 var name = m.url && (!m.deleted || m.removed) ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name);
                 if (m.removed) return '<span class="text-muted">' + name + '</span> ' + removedLabel(m) + formerNames(m);
@@ -172,7 +175,7 @@
             }).join('<br>');
         }
         function detail(list) {
-            if (!list || !list.length) return '<span class="text-muted"><i class="fa fa-times"></i> ' + esc(L.not_found) + '</span>';
+            if (!list || !list.length) return '<span class="text-muted"><i class="fa fa-times"></i> ' + esc(L.not_found) + '</span>' + (IDX.length ? '<br><small class="text-muted"><i class="fa fa-clock-o"></i> ' + esc(IDX.join(' · ')) + '</small>' : '');
             return list.map(function (m) {
                 var hist = (m.history || []).map(function (h) {
                     var ch = (h.changes || []).map(function (c) {

@@ -133,6 +133,7 @@ class HistoryController extends Controller
             'headerRun' => $this->lastRun(),
             'dataState' => $this->dataState(),
             'netboxOn' => NetBox::enabled(),
+            'nbIdx' => self::nbIndex(),
         ];
         if (! $data['netboxOn']) {
             unset($data['tabs']['watch']);
@@ -1134,6 +1135,27 @@ class HistoryController extends Controller
         }
 
         return $out;
+    }
+
+    /** When the NetBox MAC index was read last and when the scheduler reads it next (tooltip next to "—"). */
+    private static function nbIndex(): ?array
+    {
+        if (! NetBox::enabled()) {
+            return null;
+        }
+        try {
+            $last = DB::connection(P::DB_CONNECTION)->table('netbox_syncs')->where('status', 'ok')->orderByDesc('id')->value('started_at');
+            if (! $last) {
+                return ['at' => null, 'next' => null];
+            }
+            // netbox-sync runs on every 5th minute and only when "netbox_refresh" minutes have passed
+            $due = Carbon::parse($last)->addMinutes(max(5, (int) PluginSettings::get('netbox_refresh')))->getTimestamp();
+            $due = max($due, Carbon::now()->getTimestamp() + 1);
+
+            return ['at' => Carbon::parse($last)->format('d.m. H:i'), 'next' => Carbon::createFromTimestamp((int) (ceil($due / 300) * 300), Carbon::now()->getTimezone())->format('H:i')];
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** NetBox state of one MAC for the MAC page: quick check running for it? full refresh running / last / next. */

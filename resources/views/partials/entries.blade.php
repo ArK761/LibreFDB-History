@@ -29,7 +29,7 @@
                 <a href="{{ url('plugin/librefdb-history') }}?tab=mac&mac={{ $e->mac_address }}" title="{{ $t('story.title') }}"><i class="fa fa-history"></i></a>
                 @if($netboxOn ?? false)
                     <a href="#" class="librefdb-nb-db" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look_db') }}"><i class="fa fa-caret-right"></i></a>
-                    <a href="#" class="librefdb-nb-live" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look') }}"><i class="fa fa-refresh"></i></a>
+                    <a href="#" class="librefdb-nb-live" data-mac="{{ $e->mac_address }}" title="{{ $t('netbox.look') }}{{ ($nbIdx ?? null) ? "\n".($nbIdx['at'] ? $t('netbox.idx_at', ['at' => $nbIdx['at']])."\n".$t('netbox.idx_next', ['time' => $nbIdx['next']]) : $t('netbox.idx_never')) : '' }}"><i class="fa fa-refresh"></i></a>
                 @endif
             </td>
                 <td data-col="vendor">{{ $e->vendor }}</td>
