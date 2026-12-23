@@ -330,20 +330,38 @@
                             <label style="margin: 0"><input type="checkbox" name="netbox_watch_mac" value="1" id="librefdb-wmac-on" @checked((int) $settings['netbox_watch_mac'] === 1)>
                                 <strong><i class="fa fa-question-circle text-warning"></i> {{ $t('netbox.unknown') }}</strong></label> <span class="small text-muted">{{ $t('netbox.unknown_help') }}</span>
                             <div id="librefdb-wmac-sub">
-                                <div class="librefdb-wrow">
-                                    <select name="netbox_watch_mac_every" class="form-control input-sm">
-                                        @foreach([1, 2, 5, 10, 15, 30, 60] as $m)
-                                            <option value="{{ $m }}" @selected((int) $settings['netbox_watch_mac_every'] === $m)>{{ $t('netbox.watch_every', ['min' => $m]) }}</option>
-                                        @endforeach
-                                    </select>
-                                    <select name="netbox_watch_mac_until" class="form-control input-sm librefdb-wu" data-k="mac">
-                                        @foreach(['refresh', 'cycles', '1', '4', '8', 'eod'] as $u)
-                                            <option value="{{ $u }}" @selected((string) $settings['netbox_watch_mac_until'] === $u)>{{ $t('netbox.u_'.(ctype_digit($u) ? 'h' : $u), ['h' => $u]) }}</option>
-                                        @endforeach
-                                    </select>
-                                    <span class="librefdb-wc" data-k="mac"><input type="number" name="netbox_watch_mac_cycles" min="1" max="24" value="{{ min(24, (int) $settings['netbox_watch_mac_cycles']) }}" class="form-control input-sm" style="width: 70px"> × {{ $refresh }} min</span>
+                                <div class="librefdb-step">
+                                    <span class="librefdb-num librefdb-num1">1</span>
+                                    <div class="librefdb-step-body">
+                                        <div class="librefdb-step-title">{{ $t('netbox.s1') }}</div>
+                                        <div class="librefdb-fields">
+                                            <label>{{ $t('netbox.s1_for') }}
+                                                <select name="netbox_watch_mac_until" class="form-control input-sm" id="librefdb-mac-for">
+                                                    @foreach(['2', '4', '8', 'eod'] as $u)
+                                                        <option value="{{ $u }}" @selected((string) $settings['netbox_watch_mac_until'] === $u)>{{ $u === 'eod' ? $t('netbox.u_eod') : $t('netbox.s1_hours', ['h' => $u]) }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                            <label>{{ $t('netbox.s1_every') }}
+                                                <select name="netbox_watch_mac_every" class="form-control input-sm" id="librefdb-mac-every">
+                                                    @foreach([1, 2, 5, 10, 15, 20, 25, 30, 60] as $m)
+                                                        <option value="{{ $m }}" @selected((int) $settings['netbox_watch_mac_every'] === $m)>{{ $m }} min</option>
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="small librefdb-wi" data-k="mac"></div>
+                                <div class="librefdb-step">
+                                    <span class="librefdb-num librefdb-num2">2</span>
+                                    <div class="librefdb-step-body">
+                                        <div class="librefdb-step-title">{{ $t('netbox.s2') }}</div>
+                                        <div class="small text-muted">{{ $t('netbox.s2_text', ['min' => $refresh]) }}</div>
+                                    </div>
+                                </div>
+                                <div class="librefdb-bar"><span class="librefdb-bar1"></span><span class="librefdb-bar2"></span></div>
+                                <div class="librefdb-bar-legend small text-muted"><span id="librefdb-mac-from"></span><span id="librefdb-mac-end"></span></div>
+                                <div class="small text-warning" id="librefdb-mac-midnight" style="display: none"><i class="fa fa-exclamation-triangle"></i> {{ $t('netbox.cy_midnight') }}</div>
                                 <div class="checkbox" style="margin: 4px 0"><label><input type="checkbox" name="netbox_watch_on[]" value="new_mac" @checked(in_array('new_mac', $wOn, true))> {{ $t('netbox.w_new_mac') }}</label></div>
                                 <div class="input-group" style="max-width: 320px">
                                     <span class="input-group-addon">{{ $t('netbox.watch_mac_skip') }}</span>
@@ -352,10 +370,23 @@
                                 </div>
                             </div>
                         </div>
+                        <style>
+                            .librefdb-step { display: flex; gap: 10px; margin-top: 10px; }
+                            .librefdb-num { flex: 0 0 22px; height: 22px; border-radius: 50%; color: #fff; text-align: center; line-height: 22px; font-weight: 700; font-size: 12px; }
+                            .librefdb-num1 { background: #f0ad4e; } .librefdb-num2 { background: #999; }
+                            .librefdb-step-body { flex: 1; min-width: 0; } .librefdb-step-title { font-weight: 700; line-height: 22px; }
+                            .librefdb-fields { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; }
+                            .librefdb-fields label { display: flex; align-items: center; gap: 6px; font-weight: normal; margin: 0; white-space: nowrap; }
+                            .librefdb-fields select { width: auto; }
+                            .librefdb-bar { display: flex; gap: 2px; height: 6px; margin: 12px 0 2px; }
+                            .librefdb-bar1 { flex: 3; background: #f0ad4e; border-radius: 3px 0 0 3px; }
+                            .librefdb-bar2 { flex: 2; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(90deg, #999 0 5px, transparent 5px 9px); }
+                            .librefdb-bar-legend { display: flex; justify-content: space-between; margin-bottom: 6px; }
+                        </style>
                         <style>.librefdb-wbox { border: 1px solid rgba(0,0,0,.1); border-radius: 6px; padding: 8px 10px; margin-top: 8px; } .librefdb-wrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; } .librefdb-wrow select { width: auto; }</style>
                         <script>
                             (function () {
-                                var refresh = {{ $refresh }}, T = @js(['info' => $t('netbox.cy_info2'), 'midnight' => $t('netbox.cy_midnight'), 'short' => $t('netbox.cy_short2'), 'refresh' => $t('netbox.cy_refresh', ['min' => $refresh])]);
+                                var refresh = {{ $refresh }}, T = @js(['info' => $t('netbox.cy_info2'), 'midnight' => $t('netbox.cy_midnight'), 'short' => $t('netbox.cy_short2'), 'refresh' => $t('netbox.cy_refresh', ['min' => $refresh]), 'from' => $t('netbox.s_from'), 'until' => $t('netbox.s_until')]);
                                 function pad(n) { return (n < 10 ? '0' : '') + n; }
                                 function dur(m) { var h = Math.floor(m / 60), x = m % 60; return (h ? h + ' h ' : '') + (x || !h ? x + ' min' : ''); }
                                 function upd(k) {
@@ -372,7 +403,20 @@
                                     if (mins < 60) html += '<br><span class="text-warning"><i class="fa fa-exclamation-triangle"></i> ' + T.short + '</span>';
                                     info.innerHTML = html;
                                 }
-                                ['id', 'mac'].forEach(function (k) {
+                                // unknown MACs: show when a change "now" would stop being searched
+                                function updMac() {
+                                    var v = document.getElementById('librefdb-mac-for').value, now = new Date(),
+                                        last = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59),
+                                        end = v === 'eod' ? last : new Date(now.getTime() + parseInt(v, 10) * 3600000), cut = v !== 'eod' && end > last;
+                                    if (end > last) end = last;
+                                    var hm = function (d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+                                    document.getElementById('librefdb-mac-from').textContent = T.from.replace(':time', hm(now));
+                                    document.getElementById('librefdb-mac-end').textContent = T.until.replace(':time', hm(end));
+                                    document.getElementById('librefdb-mac-midnight').style.display = cut ? '' : 'none';
+                                }
+                                document.getElementById('librefdb-mac-for').addEventListener('change', updMac);
+                                updMac();
+                                ['id'].forEach(function (k) {
                                     document.querySelectorAll('[data-k=' + k + '] select, [data-k=' + k + '] input, select.librefdb-wu[data-k=' + k + ']').forEach(function (x) {
                                         x.addEventListener('change', function () { upd(k); }); x.addEventListener('input', function () { upd(k); });
                                     });

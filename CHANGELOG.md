@@ -262,3 +262,4 @@
 - 0.0.170 SOHO tab: "Re-check" button in each list window - reads only the ports of that window from LibreNMS again (name, description, link, MAC) and recalculates it at once; "several MACs" list uses the current port name / description from LibreNMS.
 - 0.0.171 NetBox: where a MAC has no NetBox object, a small clock next to "—" (and the tooltip of the live-lookup icon) shows when NetBox was read last and when it is read next.
 - 0.0.172 NetBox tooltip: also says whether this MAC is searched by MAC, when next and until when.
+- 0.0.173 NetBox settings, unknown MACs: two clear steps (quick search for 2 / 4 / 8 h or to the end of day, every 1-60 min incl. 20 and 25; then the normal NetBox refresh) with a small time bar.

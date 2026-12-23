@@ -44,7 +44,7 @@ class PluginSettings
         // UNKNOWN MACs (not in NetBox yet, searched BY MAC)
         'netbox_watch_mac' => 0,             // 1 = search NetBox by MAC for MACs not in NetBox yet
         'netbox_watch_mac_every' => 5,       // minutes between searches
-        'netbox_watch_mac_until' => 'refresh', // refresh | cycles (full NetBox refresh cycles) | 1 | 4 | 8 (hours) | eod
+        'netbox_watch_mac_until' => '4',    // how long an unknown MAC is searched: 2 | 4 | 8 (hours) | eod
         'netbox_watch_mac_cycles' => 1,
         'netbox_watch_mac_skip' => '',       // VLANs never searched by MAC (e.g. hotspot): "422, 900-910"
         'hotspot_vlans' => '',               // hotspot VLANs for the cleanup (e.g. "422, 900-910")
@@ -76,8 +76,8 @@ class PluginSettings
         'install_service' => ['case', 'info'],
         'install_no_netbox' => ['case', 'info'],
         'netbox_watch_until' => ['refresh', 'cycles'],
-        'netbox_watch_mac_every' => [1, 2, 5, 10, 15, 30, 60],
-        'netbox_watch_mac_until' => ['refresh', 'cycles', '1', '4', '8', 'eod'],
+        'netbox_watch_mac_every' => [1, 2, 5, 10, 15, 20, 25, 30, 60],
+        'netbox_watch_mac_until' => ['2', '4', '8', 'eod'],
         'sync_offset' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
     ];
@@ -176,6 +176,11 @@ class PluginSettings
                 // plugin DB not installed yet -> defaults
             }
             self::$cache = array_merge(self::DEFAULTS, array_intersect_key($stored, self::DEFAULTS));
+            // older choices ("until the refresh", "N cycles", 1 h) no longer exist for unknown MACs
+            $mu = (string) self::$cache['netbox_watch_mac_until'];
+            if (! in_array($mu, self::OPTIONS['netbox_watch_mac_until'], true)) {
+                self::$cache['netbox_watch_mac_until'] = $mu === '1' ? '2' : '4';
+            }
             $token = (string) self::$cache['netbox_token'];
             if (str_starts_with($token, 'enc:')) {
                 try {
