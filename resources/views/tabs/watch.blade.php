@@ -13,8 +13,10 @@
         default => '<span class="text-muted">'.e($t('watch.r_wait')).'</span>',
     };
     $hm = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d.m. H:i') : '—';
-    $every = (int) $settings['netbox_watch'];
-    $gear = function ($w, $kind) use ($t, $isAdmin, $every, $hm) {
+    $gear = function ($w, $kind) use ($t, $isAdmin, $settings, $hm) {
+        // known and unknown MACs have their own global interval and choices
+        $every = (int) $settings[$kind === 'mac' ? 'netbox_watch_mac_every' : 'netbox_watch'];
+        $choices = $kind === 'mac' ? \ArK761\LibreFdbHistory\Support\PluginSettings::OPTIONS['netbox_watch_mac_every'] : [1, 2, 5, 10, 15, 30, 60];
         $own = $w->every ? $t('netbox.watch_every', ['min' => $w->every]) : $t('netbox.watch_every', ['min' => $every]).' ('.$t('watch.global').')';
         $html = '<span class="small">'.e($own).($w->custom ? ' · <span class="text-info">'.e($t('watch.individual')).'</span>' : '').'</span>';
         if ($isAdmin) {
@@ -24,7 +26,7 @@
                 .'<input type="hidden" name="_token" value="'.e(csrf_token()).'"><input type="hidden" name="action" value="watch_set"><input type="hidden" name="kind" value="'.$kind.'">'
                 .'<input type="hidden" name="mac" value="'.e($w->mac_address).'"><input type="hidden" name="object" value="'.e($w->object ?? '').'"><input type="hidden" name="object_id" value="'.e($w->object_id ?? '').'">'
                 .'<select name="every" class="form-control input-sm"><option value="0">'.e($t('watch.global')).' ('.$every.' min)</option>';
-            foreach ([1, 2, 5, 10, 15, 30, 60] as $m) {
+            foreach ($choices as $m) {
                 $html .= '<option value="'.$m.'"'.((int) $w->every === $m ? ' selected' : '').'>'.e($t('netbox.watch_every', ['min' => $m])).'</option>';
             }
             $html .= '</select> <select name="until_mode" class="form-control input-sm">'

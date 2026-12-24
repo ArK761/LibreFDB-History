@@ -385,7 +385,8 @@ class HistoryController extends Controller
                 return $back;
             }
             $every = (int) $request->input('every', 0);
-            $every = in_array($every, [1, 2, 5, 10, 15, 30, 60], true) ? $every : null; // null = global interval
+            $choices = $request->input('kind') === 'mac' ? PluginSettings::OPTIONS['netbox_watch_mac_every'] : [1, 2, 5, 10, 15, 30, 60];
+            $every = in_array($every, $choices, true) ? $every : null; // null = global interval
             $n = max(1, min(1000, (int) $request->input('until_n', 1)));
             $now = Carbon::now();
             $max = $now->copy()->addDay(); // individual watching: never longer than 24 h

@@ -263,3 +263,4 @@
 - 0.0.171 NetBox: where a MAC has no NetBox object, a small clock next to "—" (and the tooltip of the live-lookup icon) shows when NetBox was read last and when it is read next.
 - 0.0.172 NetBox tooltip: also says whether this MAC is searched by MAC, when next and until when.
 - 0.0.173 NetBox settings, unknown MACs: two clear steps (quick search for 2 / 4 / 8 h or to the end of day, every 1-60 min incl. 20 and 25; then the normal NetBox refresh) with a small time bar.
+- 0.0.174 Fixes: MultiPort no longer reports a known MAC as NEW when it appears in another VLAN; "watched since" survives a temporary filter; NetBox watch tab shows the unknown-MAC global interval and offers 20 / 25 min; "not searched separately" only for MACs without a NetBox object.

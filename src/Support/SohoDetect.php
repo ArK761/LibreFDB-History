@@ -132,40 +132,30 @@ class SohoDetect
         $multiKeep = [];
         $speedBps = array_map(fn ($m) => $m * 1000000, $speedsMb);
         foreach ($ports as $p) {
-            if (! isset($fdbDevices[$p->device_id])) {
-                continue; // not a device with a FDB
-            }
-            if ($ignoreSw && self::hasKeyword($names[$p->device_id] ?? '', $ignoreSw)) {
-                continue; // chosen not to be watched: switch name (e.g. AGG)
-            }
             $key = $p->device_id.'|p'.$p->port_id;
-            if (isset($install[$key])) {
-                continue; // an installation port: already watched in the Installation ports tab
-            }
-            if ($ignoreKw && self::hasKeyword($p->ifAlias, $ignoreKw)) {
-                continue; // chosen not to be watched in this tab (e.g. Wi-Fi ports)
-            }
+            // not to be watched now: no FDB on the device, switch name (e.g. AGG), installation port, description (e.g. Wi-Fi)
+            $filtered = ! isset($fdbDevices[$p->device_id])
+                || ($ignoreSw && self::hasKeyword($names[$p->device_id] ?? '', $ignoreSw))
+                || isset($install[$key])
+                || ($ignoreKw && self::hasKeyword($p->ifAlias, $ignoreKw));
             $row = ['librenms_device_id' => $p->device_id, 'port_key' => 'p'.$p->port_id, 'librenms_port_id' => $p->port_id, 'switch_name' => $names[$p->device_id] ?? null,
                 'port_name' => $p->ifName ?: $p->ifDescr, 'alias' => $p->ifAlias, 'checked_at' => $at];
-            if ($only === 'multiport' && ! ($multiKw && self::hasKeyword($p->ifAlias, $multiKw))) {
-                continue; // no longer a MultiPort port
-            }
             if ($multiKw && self::hasKeyword($p->ifAlias, $multiKw)) {
                 if ($only === 'nomac') {
-                    continue; // became a MultiPort port: it leaves this list (the MultiPort list is filled by the next synchronization)
+                    continue; // a MultiPort port leaves this list (the MultiPort list is filled by the next synchronization)
                 }
-                $multiKeep[$key] = true;
-                if ($db->table('soho_multiport')->where('librenms_device_id', $p->device_id)->where('port_key', 'p'.$p->port_id)->exists()) {
-                    $db->table('soho_multiport')->where('librenms_device_id', $p->device_id)->where('port_key', 'p'.$p->port_id)->update($row);
-                } else {
+                // "since" is the start of the watching: a port that is only hidden for a while keeps it (the list filters it)
+                $q = fn () => $db->table('soho_multiport')->where('librenms_device_id', $p->device_id)->where('port_key', 'p'.$p->port_id);
+                if ($q()->exists()) {
+                    $multiKeep[$key] = true;
+                    $q()->update($row);
+                } elseif (! $filtered) {
+                    $multiKeep[$key] = true;
                     $db->table('soho_multiport')->insert($row + ['since' => $at]);
-                }
-                if ($only === 'multiport') {
-                    continue;
                 }
                 continue; // a MultiPort port is never a "no MAC" port
             }
-            if ($only === 'multiport') {
+            if ($only === 'multiport' || $filtered) {
                 continue;
             }
             if ($p->ignore || $p->ifType !== 'ethernetCsmacd' || $p->ifOperStatus !== 'up' || $p->ifAdminStatus !== 'up' || ! in_array((int) $p->ifSpeed, $speedBps, true)) {
@@ -333,11 +323,12 @@ class SohoDetect
                 continue;
             }
             $q = fn () => $db->table('fdb_entries')->where('librenms_device_id', $r->librenms_device_id)->where('port_key', $r->port_key);
-            $r->known = (int) $q()->where('first_seen', '<=', $r->since)->distinct()->count('mac_address');
+            $old = $q()->where('first_seen', '<=', $r->since)->distinct()->pluck('mac_address')->flip()->all();
+            $r->known = count($old);
             $r->online = (int) $q()->where('is_online', 1)->distinct()->count('mac_address');
             $new = [];
             foreach ($q()->where('first_seen', '>', $r->since)->orderBy('first_seen')->get(['mac_address', 'vendor', 'first_seen', 'is_online']) as $e) {
-                if (! isset($new[$e->mac_address])) {
+                if (! isset($old[$e->mac_address]) && ! isset($new[$e->mac_address])) {
                     $new[$e->mac_address] = $e; // earliest entry of that MAC on this port
                 }
             }

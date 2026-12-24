@@ -198,6 +198,13 @@
             return fetch(url + '&netbox=' + mode + '&macs=' + encodeURIComponent(macs.join(',')), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
                 .then(function (r) { return r.json(); });
         }
+        // tooltip of the live-lookup icon: "not searched separately" only for a MAC without a NetBox object
+        function markTip(tr, mac, list) {
+            var a = tr && tr.querySelector('.librefdb-nb-live');
+            if (!a || !NOW_W || W[mac]) return;
+            a.title = a.title.replace('\n' + NOW_W, '');
+            if (!list || !list.length) a.title = a.title.replace('\n', '\n' + NOW_W + '\n');
+        }
         window.librefdbNetboxFill = function () {
             var cells = Array.prototype.slice.call(document.querySelectorAll('.librefdb-nb-cell:not([data-done])'));
             if (!cells.length) return;
@@ -205,6 +212,7 @@
             get('lookup', cells.map(function (c) { return c.dataset.mac; })).then(function (d) {
                 cells.forEach(function (c) {
                     c.innerHTML = d.error ? '<span class="text-warning" title="' + esc(d.error) + '"><i class="fa fa-exclamation-triangle"></i></span>' : short((d.results || {})[c.dataset.mac], c.dataset.mac);
+                    if (!d.error) markTip(c.closest('tr'), c.dataset.mac, (d.results || {})[c.dataset.mac]);
                 });
             }).catch(function () { cells.forEach(function (c) { c.innerHTML = '<i class="fa fa-exclamation-triangle text-warning"></i>'; }); });
         };
@@ -236,6 +244,7 @@
                 row.firstChild.innerHTML = src + (res.error ? '<span class="text-danger">' + esc(res.error) + '</span>' : detail(list, a.dataset.mac));
                 var cell = tr.querySelector('.librefdb-nb-cell');
                 if (cell && !res.error) cell.innerHTML = short(list, a.dataset.mac);
+                if (!res.error) markTip(tr, a.dataset.mac, list);
             }).catch(function () { row.firstChild.innerHTML = '<span class="text-danger">NetBox ?</span>'; });
         });
         window.librefdbNetboxFill();

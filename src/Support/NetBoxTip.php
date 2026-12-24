@@ -16,8 +16,9 @@ class NetBoxTip
     public static function lines(array $idx, ?string $mac, callable $t): array
     {
         $out = [];
-        if ($mac !== null && ($idx['every'] ?? 0) > 0) {
-            $out[] = isset($idx['watch'][$mac]) ? self::watch($idx['watch'][$mac], $t) : $t('netbox.idx_nowatch');
+        // "not searched" is added by the page only after it knows the MAC has no NetBox object
+        if ($mac !== null && isset($idx['watch'][$mac])) {
+            $out[] = self::watch($idx['watch'][$mac], $t);
         }
         if ($idx['at']) {
             $out[] = $t('netbox.idx_at', ['at' => $idx['at']]);
